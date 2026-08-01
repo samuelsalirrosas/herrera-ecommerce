@@ -1,0 +1,4284 @@
+/*
+* Template Name: UntreeStore
+* Template Author: Untree.co
+* Author URI: https://untree.co/
+* License: https://creativecommons.org/licenses/by/3.0/
+*/
+@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap");
+
+:root {
+  /* Paleta única del sitio: 3 colores + neutros. Nada fuera de esto. */
+  /* Regla de uso: los colores de marca (Stormy Teal, Golden Bronze) se reservan para
+     elementos que necesitan destacar de verdad (CTAs principales, precio, logo). Los
+     estados de hover/selección de listas y menús (categorías, dropdowns) van con fondo
+     gris/tinte muy sutil + texto en color de marca — nunca un bloque sólido grande. */
+  --color-primary: #0A5A57;
+  /* Stormy Teal — marca/dominante: navbar, botones principales, textos destacados */
+  --color-primary-rgb: 10, 90, 87;
+  --color-primary-dark: #094D4A;
+  /* Teal oscurecido — solo para feedback de :active/presión en elementos cuyo fondo ya es Stormy Teal */
+  --color-primary-light: #17948C;
+  /* Teal claro — variante clara de la marca para elementos chicos sobre fondos oscuros/foto (ej. botón circular flotante), donde Stormy Teal sólido se pierde */
+  --add-btn-color: var(--color-primary-light);
+  /* Color base del círculo flotante de agregar al carrito -- de vuelta a verde (se probó dorado y no gustó). Alias, no un hex propio, para que un futuro cambio de paleta lo siga automáticamente */
+  --color-primary-hover: #CBA258;
+  /* Golden Bronze — acento/detalles que necesiten resaltar; también fondo de los CTAs principales (Agregar al carrito, Comprar, Continuar) */
+  --color-primary-hover-rgb: 203, 162, 88;
+  --color-primary-hover-dark: #A9853F;
+  /* Bronze oscurecido — solo para el estado :hover de los CTAs cuyo fondo por defecto ya es Golden Bronze */
+  --color-text-on-accent: #FFFBF8;
+  /* Snow: texto sobre el acento (nunca blanco puro) */
+  --color-bg-soft: #FFFBF8;
+  /* Snow: fondo de tarjetas/secciones claras */
+  --color-modal-bg: #FFFFFF;
+  /* Fondo de los modales (login/onboarding, etc.) */
+
+  /* Bootstrap usa .text-warning/.bg-warning con este mismo color por defecto.
+     Sobreescribimos su variable para que herede el acento sin tocar el vendor. */
+  --bs-warning-rgb: 10, 90, 87;
+
+  --color-text-main: #2f2f2f;
+  /* Gris muy oscuro para lectura */
+  --color-text-muted: #6a6a6a;
+  /* Gris medio para subtítulos */
+
+  /* Paleta de Alternancia */
+  --color-bg-white: #ffffff;
+  --color-bg-cream: #FFFBF8;
+  /* Snow — antes un crema distinto (#FCF8E8), unificado a la paleta */
+  --color-bg-dark: var(--color-primary);
+  /* Navbar, footer y demás superficies oscuras: el mismo Stormy Teal, no un tono aparte */
+
+  --font-main: 'Roboto', sans-serif;
+
+  /* El ritmo espacial: La medida exacta para todos los "pasillos" */
+  --space-md: 16px;
+  --space-lg: 32px;
+  --space-xl: 80px;
+  /* Padding generoso y estricto para toda sección — legado, se mantiene tal cual
+     porque ya rige el ritmo vertical grande de las páginas (secciones completas).
+     Para todo lo nuevo (gaps entre tarjetas, separación de bloques/ítems), usar
+     la escala --spacing-* de abajo en su lugar. */
+
+  /* =========================================================
+     SISTEMA DE TOKENS — fuente única de verdad para radios,
+     tamaños de botón, spacing, tipografía, sombras e iconos.
+     No es Tailwind (el sitio público no carga el build de Vite/
+     Tailwind — ver nota en app.css); son CSS custom properties,
+     mismo mecanismo que ya usa la paleta de arriba.
+     ========================================================= */
+
+  /* --- Colores de marca, con alias semántico explícito --- */
+  --color-brand-teal: var(--color-primary);
+  /* Stormy Teal  #0A5A57 */
+  --color-brand-bronze: var(--color-primary-hover);
+  /* Golden Bronze #CBA258 */
+  --color-brand-snow: var(--color-bg-soft);
+  /* Snow #FFFBF8 */
+  --color-card-bg: #FFFFFF;
+  /* colors.brand.card — blanco puro, deliberadamente distinto de Snow. Uso: fondo
+     del CONTENIDO de tarjetas de producto (y equivalentes) sobre fondo Snow de
+     página, para que la tarjeta se distinga sin necesitar sombra. No reutilizar
+     --color-bg-soft/--color-brand-snow acá — ese sigue siendo solo para el fondo
+     general de la página. */
+
+  /* --- Bordes: tono neutro cálido, coherente con Snow como fondo (no un
+     gris genérico). Es el mismo tono que ya usaban pd-variant-card, el
+     selector custom y el divisor del detalle de producto — formalizado
+     acá como único origen. Cards de contenido usan borde, no sombra. --- */
+  --color-border-subtle: #e5ded4;
+
+  /* --- Border-radius --- */
+  --radius-sm: 8px;
+  /* badges, inputs, checkboxes */
+  --radius-md: 12px;
+  /* botones de formulario, chips/cards pequeñas */
+  --radius-lg: 16px;
+  /* dropdowns, tarjetas secundarias, sidebar */
+  --radius-xl: 24px;
+  /* tarjetas de producto, modales */
+  --radius-full: 9999px;
+  /* pills, avatares rectangulares, bullets de carrusel */
+  /* Nota: los botones circulares (favoritos, flechas de carrusel) usan 50%
+     directo, no --radius-full — 50% es lo correcto para hacer un círculo a
+     partir de un elemento cuadrado sin importar su tamaño exacto. */
+
+  /* --- Botones: 3 tamaños coherentes (alto, padding-x, texto, radio) --- */
+  --btn-sm-height: 34px;
+  --btn-sm-padding-x: 12px;
+  --btn-sm-font-size: var(--text-xs);
+  --btn-sm-radius: var(--radius-full);
+
+  --btn-md-height: 42px;
+  --btn-md-padding-x: 20px;
+  --btn-md-font-size: var(--text-sm);
+  --btn-md-radius: var(--radius-full);
+
+  --btn-lg-height: 50px;
+  --btn-lg-padding-x: 28px;
+  --btn-lg-font-size: var(--text-base);
+  --btn-lg-radius: var(--radius-full);
+
+  /* --- Spacing: gaps entre tarjetas/ítems, separación entre bloques --- */
+  --spacing-xxs: 2px;
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-2xl: 48px;
+
+  /* --- Tipografía: escala de tamaños --- */
+  --text-xxs: 0.625rem; 
+  /* 10px - badges */
+  --text-xs: 0.75rem;
+  /* 12px — labels chicos, precio anterior tachado */
+  --text-sm: 0.875rem;
+  /* 14px — texto secundario, nombre de producto en tarjeta */
+  --text-base: 1rem;
+  /* 16px — cuerpo de texto */
+  --text-lg: 1.125rem;
+  /* 18px */
+  --text-xl: 1.25rem;
+  /* 20px */
+  --text-2xl: 1.5rem;
+  /* 24px — títulos de sección */
+  --text-3xl: 2rem;
+  /* 32px — precio destacado */
+
+  /* --- Sombras / elevación --- */
+  --shadow-sm: 0 1px 6px rgba(0, 0, 0, 0.07);
+  /* tarjetas en reposo */
+  --shadow-md: 0 10px 22px rgba(0, 0, 0, 0.09);
+  /* hover de tarjetas */
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.14);
+  /* modales, dropdown abierto */
+
+  /* --- Iconos: tamaños vía font-size (los íconos del sitio son de fuente,
+     FontAwesome/Material Symbols, no SVG) --- */
+  --icon-sm: 0.8rem;
+  /* flechas de carrusel, chevrons chicos */
+  --icon-md: 1.1rem;
+  /* favoritos, íconos estándar */
+  --icon-lg: 1.4rem;
+  /* íconos de navbar/destacados */
+}
+
+body {
+  overflow-x: hidden;
+  position: relative;
+}
+
+body {
+  font-family: var(--font-main);
+  font-weight: 400;
+  line-height: 28px;
+  color: #6a6a6a;
+  font-size: 14px;
+  background-color: var(--color-bg-cream);
+}
+
+/* Esta versión de Bootstrap (5.1.3) no trae fw-medium ni fw-semibold — las definimos
+   acá, un solo lugar, para no repetir font-weight inline en cada componente. */
+.fw-medium {
+  font-weight: 500 !important;
+}
+
+.fw-semibold {
+  font-weight: 600 !important;
+}
+
+a {
+  text-decoration: none;
+  -webkit-transition: .3s all ease;
+  -o-transition: .3s all ease;
+  transition: .3s all ease;
+  color: #2f2f2f;
+  text-decoration: underline;
+}
+
+a:hover {
+  color: #2f2f2f;
+  text-decoration: none;
+}
+
+a.more {
+  font-weight: 600;
+}
+
+.custom-navbar {
+  background: var(--color-bg-dark) !important;
+  padding-top: 20px;
+  padding-bottom: 20px;
+}
+
+.custom-navbar .navbar-brand {
+  font-size: 32px;
+  font-weight: 600;
+}
+
+.custom-navbar .navbar-brand>span {
+  opacity: .4;
+}
+
+.custom-navbar .navbar-toggler {
+  border-color: transparent;
+}
+
+.custom-navbar .navbar-toggler:active,
+.custom-navbar .navbar-toggler:focus {
+  -webkit-box-shadow: none;
+  box-shadow: none;
+  outline: none;
+}
+
+@media (min-width: 992px) {
+  .custom-navbar .custom-navbar-nav li {
+    margin-left: 15px;
+    margin-right: 15px;
+  }
+}
+
+.custom-navbar .custom-navbar-nav li a {
+  font-weight: 500;
+  color: #ffffff !important;
+  opacity: .5;
+  -webkit-transition: .3s all ease;
+  -o-transition: .3s all ease;
+  transition: .3s all ease;
+  position: relative;
+}
+
+@media (min-width: 768px) {
+  .custom-navbar .custom-navbar-nav li a:before {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 8px;
+    right: 8px;
+    background: var(--color-primary);
+    height: 5px;
+    opacity: 1;
+    visibility: visible;
+    width: 0;
+    -webkit-transition: .15s all ease-out;
+    -o-transition: .15s all ease-out;
+    transition: .15s all ease-out;
+  }
+}
+
+.custom-navbar .custom-navbar-nav li a:hover {
+  opacity: 1;
+}
+
+.custom-navbar .custom-navbar-nav li a:hover:before {
+  width: calc(100% - 16px);
+}
+
+.custom-navbar .custom-navbar-nav li.active a {
+  opacity: 1;
+}
+
+.custom-navbar .custom-navbar-nav li.active a:before {
+  width: calc(100% - 16px);
+}
+
+.custom-navbar .custom-navbar-cta {
+  margin-left: 0 !important;
+  -webkit-box-orient: horizontal;
+  -webkit-box-direction: normal;
+  -ms-flex-direction: row;
+  flex-direction: row;
+}
+
+@media (min-width: 768px) {
+  .custom-navbar .custom-navbar-cta {
+    margin-left: 40px !important;
+  }
+}
+
+.custom-navbar .custom-navbar-cta > li {
+  margin-left: 0px;
+  margin-right: 0px;
+}
+
+/* ">" (hijo directo) es imprescindible -- sin él, este selector también
+   matchea el <li> "ES" dentro del menú desplegado del selector de idioma
+   (por ser el first-child de ESE <ul>), agregándole un margin-right no
+   deseado y descuadrando el panel. Mismo problema que ya se corrigió en
+   el li:last-child de más abajo. */
+.custom-navbar .custom-navbar-cta > li:first-child {
+  margin-right: 20px;
+}
+
+.hero {
+  background: #3b5d50;
+  padding: calc(4rem - 30px) 0 0rem 0;
+}
+
+@media (min-width: 768px) {
+  .hero {
+    padding: calc(4rem - 30px) 0 4rem 0;
+  }
+}
+
+@media (min-width: 992px) {
+  .hero {
+    padding: calc(8rem - 30px) 0 8rem 0;
+  }
+}
+
+.hero .intro-excerpt {
+  position: relative;
+  z-index: 4;
+}
+
+@media (min-width: 992px) {
+  .hero .intro-excerpt {
+    max-width: 450px;
+  }
+}
+
+.hero h1 {
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 30px;
+}
+
+@media (min-width: 1400px) {
+  .hero h1 {
+    font-size: 54px;
+  }
+}
+
+.hero p {
+  color: rgba(255, 255, 255, 0.5);
+  margin-botom: 30px;
+}
+
+.hero .hero-img-wrap {
+  position: relative;
+}
+
+.hero .hero-img-wrap img {
+  position: relative;
+  top: 0px;
+  right: 0px;
+  z-index: 2;
+  max-width: 780px;
+  left: -20px;
+}
+
+@media (min-width: 768px) {
+  .hero .hero-img-wrap img {
+    right: 0px;
+    left: -100px;
+  }
+}
+
+@media (min-width: 992px) {
+  .hero .hero-img-wrap img {
+    left: 0px;
+    top: -80px;
+    position: absolute;
+    right: -50px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .hero .hero-img-wrap img {
+    left: 0px;
+    top: -80px;
+    right: -100px;
+  }
+}
+
+.hero .hero-img-wrap:after {
+  content: "";
+  position: absolute;
+  width: 255px;
+  height: 217px;
+  background-image: url("../images/dots-light.svg");
+  background-size: contain;
+  background-repeat: no-repeat;
+  right: -100px;
+  top: -0px;
+}
+
+@media (min-width: 1200px) {
+  .hero .hero-img-wrap:after {
+    top: -40px;
+  }
+}
+
+/* Estilos base unificados para todos los botones */
+.btn {
+  font-weight: 600;
+  padding: 8px 24px;
+  /* Padding vertical reducido de 12px a 8px para hacerlo más delgado. Menos ancho también.*/
+  border-radius: 20px;
+  /* Radio reducido de 30px a 20px para un aspecto más nítido y delicado */
+  color: #ffffff;
+  background: #2f2f2f;
+  border-color: #2f2f2f;
+  transition: all 0.2s ease;
+  font-size: var(--btn-md-font-size);
+  /* Ligeramente más pequeño para delicadeza */
+}
+
+.btn:hover {
+  color: #ffffff;
+  background: #222222;
+  border-color: #222222;
+  transform: translateY(-1px);
+  /* Sutil efecto de hover */
+}
+
+.btn:active,
+.btn:focus {
+  outline: none !important;
+  -webkit-box-shadow: none;
+  box-shadow: none;
+}
+
+/* Variaciones de botones estándar */
+.btn.btn-primary {
+  background: #3b5d50;
+  border-color: #3b5d50;
+}
+
+.btn.btn-primary:hover {
+  background: #314d43;
+  border-color: #314d43;
+}
+
+.btn.btn-secondary {
+  color: var(--color-text-on-accent);
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+  height: var(--btn-md-height);
+  padding: 0 var(--btn-md-padding-x);
+  border-radius: var(--btn-md-radius);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn.btn-secondary:hover {
+  color: var(--color-text-on-accent);
+  background-color: var(--color-primary-hover-dark);
+  border-color: var(--color-primary-hover-dark);
+}
+
+/* Botón cerrar (X) compartido por TODOS los modales del sitio (auth-modal, quick-view
+   de producto, selector de variantes, detalle de reclamo en el admin) -- 32x32px
+   EXACTOS (círculo de fondo incluido, no solo el ícono), con hover circular gris más
+   oscuro. Se arma con un <i class="fas fa-xmark"> de 16x16px adentro, NO con la clase
+   ".btn-close" de Bootstrap: esa clase dimensiona su ícono de fondo (un SVG embebido) en
+   unidades "em" atadas al font-size, lo que hacía imposible controlar el tamaño total del
+   círculo con precisión de píxel -- confirmado en el navegador: con
+   "width:2.25rem;height:2.25rem" inline (36px), el botón real medía 43x43px. */
+.icon-close-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background-color: #e9ecef;
+  color: #2b170f;
+  line-height: 1;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: background-color 0.15s ease;
+}
+
+.icon-close-btn:hover {
+  background-color: #dee2e6;
+}
+
+.icon-close-btn i {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Botón volver (←), mismo tamaño/hover que ".icon-close-btn" pero SIN fondo en reposo --
+   el círculo gris queda solo en cerrar a propósito, para que sea la acción visualmente
+   dominante; volver es secundaria. */
+.icon-back-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  flex: 0 0 auto;
+  transition: background-color 0.15s ease;
+}
+
+.icon-back-btn:hover {
+  background-color: #e9ecef;
+}
+
+.btn.btn-white-outline {
+  background: transparent;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  /* Borde semitransparente elegante */
+  color: #ffffff;
+}
+
+.btn.btn-white-outline:hover {
+  background: #ffffff;
+  /* Se rellena de blanco sólido */
+  border-color: #ffffff;
+  /* El borde se vuelve blanco sólido */
+  color: #2b170f !important;
+  /* Forzamos el texto al marrón oscuro de tu marca para contraste perfecto */
+}
+
+/* Botón de Favoritos — secundario a propósito: borde fino, sin relleno de color,
+   nunca compite con el CTA "Agregar" (Golden Bronze). Solo se permite un toque de
+   color de marca cuando ya está marcado como favorito, y sigue siendo discreto. */
+.btn-favorite-minimal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: transparent;
+  border: 1.5px solid rgba(var(--color-primary-rgb), 0.3);
+  border-radius: 50%;
+  color: var(--color-primary);
+  transition: all 0.2s ease;
+  cursor: pointer;
+  padding: 0;
+  font-size: var(--icon-md);
+}
+
+.btn-favorite-minimal:hover {
+  background-color: rgba(var(--color-primary-rgb), 0.06);
+  border-color: var(--color-primary);
+}
+
+.btn-favorite-minimal.is-favorited {
+  border-color: var(--color-primary);
+}
+
+.section-title {
+  font-family: var(--font-main);
+  font-weight: 700;
+  color: var(--color-text-main);
+  margin-bottom: var(--space-lg);
+  color: #2b170f;
+}
+
+.product-section {
+  padding: 7rem 0;
+}
+
+.product-section .product-item {
+  text-align: center;
+  text-decoration: none;
+  display: block;
+  position: relative;
+  padding-bottom: 50px;
+  cursor: pointer;
+}
+
+.product-section .product-item .product-thumbnail {
+  margin-bottom: 30px;
+  position: relative;
+  top: 0;
+  -webkit-transition: .3s all ease;
+  -o-transition: .3s all ease;
+  transition: .3s all ease;
+}
+
+.product-section .product-item h3 {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.product-section .product-item strong {
+  font-weight: 800 !important;
+  font-size: 18px !important;
+}
+
+.product-section .product-item h3,
+.product-section .product-item strong {
+  color: #2f2f2f;
+  text-decoration: none;
+}
+
+.product-section .product-item .icon-cross {
+  position: absolute;
+  width: 35px;
+  height: 35px;
+  display: inline-block;
+  background: #2f2f2f;
+  bottom: 15px;
+  left: 50%;
+  -webkit-transform: translateX(-50%);
+  -ms-transform: translateX(-50%);
+  transform: translateX(-50%);
+  margin-bottom: -17.5px;
+  border-radius: 50%;
+  opacity: 0;
+  visibility: hidden;
+  -webkit-transition: .3s all ease;
+  -o-transition: .3s all ease;
+  transition: .3s all ease;
+}
+
+.product-section .product-item .icon-cross img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  -webkit-transform: translate(-50%, -50%);
+  -ms-transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%);
+}
+
+.product-section .product-item:before {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  position: absolute;
+  content: "";
+  background: #dce5e4;
+  height: 0%;
+  z-index: -1;
+  border-radius: 10px;
+  -webkit-transition: .3s all ease;
+  -o-transition: .3s all ease;
+  transition: .3s all ease;
+}
+
+.product-section .product-item:hover .product-thumbnail {
+  top: -25px;
+}
+
+.product-section .product-item:hover .icon-cross {
+  bottom: 0;
+  opacity: 1;
+  visibility: visible;
+}
+
+.product-section .product-item:hover:before {
+  height: 70%;
+}
+
+.why-choose-section {
+  padding: 7rem 0;
+}
+
+.why-choose-section .img-wrap {
+  position: relative;
+}
+
+.why-choose-section .img-wrap:before {
+  position: absolute;
+  content: "";
+  width: 255px;
+  height: 217px;
+  background-image: url("../images/dots-yellow.svg");
+  background-repeat: no-repeat;
+  background-size: contain;
+  -webkit-transform: translate(-40%, -40%);
+  -ms-transform: translate(-40%, -40%);
+  transform: translate(-40%, -40%);
+  z-index: -1;
+}
+
+.why-choose-section .img-wrap img {
+  border-radius: 20px;
+}
+
+.feature {
+  margin-bottom: 30px;
+}
+
+.feature .icon {
+  display: inline-block;
+  position: relative;
+  margin-bottom: 20px;
+}
+
+.feature .icon:before {
+  content: "";
+  width: 33px;
+  height: 33px;
+  position: absolute;
+  background: rgba(59, 93, 80, 0.2);
+  border-radius: 50%;
+  right: -8px;
+  bottom: 0;
+}
+
+.feature h3 {
+  font-size: 14px;
+  color: #2f2f2f;
+}
+
+.feature p {
+  font-size: 14px;
+  line-height: 22px;
+  color: #6a6a6a;
+}
+
+.we-help-section {
+  padding: 7rem 0;
+}
+
+.we-help-section .imgs-grid {
+  display: -ms-grid;
+  display: grid;
+  -ms-grid-columns: (1fr)[27];
+  grid-template-columns: repeat(27, 1fr);
+  position: relative;
+}
+
+.we-help-section .imgs-grid:before {
+  position: absolute;
+  content: "";
+  width: 255px;
+  height: 217px;
+  background-image: url("../images/dots-green.svg");
+  background-size: contain;
+  background-repeat: no-repeat;
+  -webkit-transform: translate(-40%, -40%);
+  -ms-transform: translate(-40%, -40%);
+  transform: translate(-40%, -40%);
+  z-index: -1;
+}
+
+.we-help-section .imgs-grid .grid {
+  position: relative;
+}
+
+.we-help-section .imgs-grid .grid img {
+  border-radius: 20px;
+  max-width: 100%;
+}
+
+.we-help-section .imgs-grid .grid.grid-1 {
+  -ms-grid-column: 1;
+  -ms-grid-column-span: 18;
+  grid-column: 1 / span 18;
+  -ms-grid-row: 1;
+  -ms-grid-row-span: 27;
+  grid-row: 1 / span 27;
+}
+
+.we-help-section .imgs-grid .grid.grid-2 {
+  -ms-grid-column: 19;
+  -ms-grid-column-span: 27;
+  grid-column: 19 / span 27;
+  -ms-grid-row: 1;
+  -ms-grid-row-span: 5;
+  grid-row: 1 / span 5;
+  padding-left: 20px;
+}
+
+.we-help-section .imgs-grid .grid.grid-3 {
+  -ms-grid-column: 14;
+  -ms-grid-column-span: 16;
+  grid-column: 14 / span 16;
+  -ms-grid-row: 6;
+  -ms-grid-row-span: 27;
+  grid-row: 6 / span 27;
+  padding-top: 20px;
+}
+
+.custom-list {
+  width: 100%;
+}
+
+.custom-list li {
+  display: inline-block;
+  width: calc(50% - 20px);
+  margin-bottom: 12px;
+  line-height: 1.5;
+  position: relative;
+  padding-left: 20px;
+}
+
+.custom-list li:before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid #3b5d50;
+  position: absolute;
+  left: 0;
+  top: 8px;
+}
+
+.popular-product {
+  padding: 0 0 7rem 0;
+}
+
+.popular-product .product-item-sm h3 {
+  font-size: 14px;
+  font-weight: 700;
+  color: #2f2f2f;
+}
+
+.popular-product .product-item-sm a {
+  text-decoration: none;
+  color: #2f2f2f;
+  -webkit-transition: .3s all ease;
+  -o-transition: .3s all ease;
+  transition: .3s all ease;
+}
+
+.popular-product .product-item-sm a:hover {
+  color: rgba(47, 47, 47, 0.5);
+}
+
+.popular-product .product-item-sm p {
+  line-height: 1.4;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.popular-product .product-item-sm .thumbnail {
+  margin-right: 10px;
+  -webkit-box-flex: 0;
+  -ms-flex: 0 0 120px;
+  flex: 0 0 120px;
+  position: relative;
+}
+
+.popular-product .product-item-sm .thumbnail:before {
+  content: "";
+  position: absolute;
+  border-radius: 20px;
+  background: #dce5e4;
+  width: 98px;
+  height: 98px;
+  top: 50%;
+  left: 50%;
+  -webkit-transform: translate(-50%, -50%);
+  -ms-transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%);
+  z-index: -1;
+}
+
+.testimonial-section {
+  padding: 3rem 0 7rem 0;
+}
+
+.testimonial-slider-wrap {
+  position: relative;
+}
+
+.testimonial-slider-wrap .tns-inner {
+  padding-top: 30px;
+}
+
+.testimonial-slider-wrap .item .testimonial-block blockquote {
+  font-size: 16px;
+}
+
+@media (min-width: 768px) {
+  .testimonial-slider-wrap .item .testimonial-block blockquote {
+    line-height: 32px;
+    font-size: 18px;
+  }
+}
+
+.testimonial-slider-wrap .item .testimonial-block .author-info .author-pic {
+  margin-bottom: 20px;
+}
+
+.testimonial-slider-wrap .item .testimonial-block .author-info .author-pic img {
+  max-width: 80px;
+  border-radius: 50%;
+}
+
+.testimonial-slider-wrap .item .testimonial-block .author-info h3 {
+  font-size: 14px;
+  font-weight: 700;
+  color: #2f2f2f;
+  margin-bottom: 0;
+}
+
+.testimonial-slider-wrap #testimonial-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 99;
+  width: 100%;
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .testimonial-slider-wrap #testimonial-nav {
+    display: block;
+  }
+}
+
+.testimonial-slider-wrap #testimonial-nav>span {
+  cursor: pointer;
+  position: absolute;
+  width: 58px;
+  height: 58px;
+  line-height: 58px;
+  border-radius: 50%;
+  background: rgba(59, 93, 80, 0.1);
+  color: #2f2f2f;
+  -webkit-transition: .3s all ease;
+  -o-transition: .3s all ease;
+  transition: .3s all ease;
+}
+
+.testimonial-slider-wrap #testimonial-nav>span:hover {
+  background: #3b5d50;
+  color: #ffffff;
+}
+
+.testimonial-slider-wrap #testimonial-nav .prev {
+  left: -10px;
+}
+
+.testimonial-slider-wrap #testimonial-nav .next {
+  right: 0;
+}
+
+.testimonial-slider-wrap .tns-nav {
+  position: absolute;
+  bottom: -50px;
+  left: 50%;
+  -webkit-transform: translateX(-50%);
+  -ms-transform: translateX(-50%);
+  transform: translateX(-50%);
+}
+
+.testimonial-slider-wrap .tns-nav button {
+  background: none;
+  border: none;
+  display: inline-block;
+  position: relative;
+  width: 0 !important;
+  height: 7px !important;
+  margin: 2px;
+}
+
+.testimonial-slider-wrap .tns-nav button:active,
+.testimonial-slider-wrap .tns-nav button:focus,
+.testimonial-slider-wrap .tns-nav button:hover {
+  outline: none;
+  -webkit-box-shadow: none;
+  box-shadow: none;
+  background: none;
+}
+
+.testimonial-slider-wrap .tns-nav button:before {
+  display: block;
+  width: 7px;
+  height: 7px;
+  left: 0;
+  top: 0;
+  position: absolute;
+  content: "";
+  border-radius: 50%;
+  -webkit-transition: .3s all ease;
+  -o-transition: .3s all ease;
+  transition: .3s all ease;
+  background-color: #d6d6d6;
+}
+
+.testimonial-slider-wrap .tns-nav button:hover:before,
+.testimonial-slider-wrap .tns-nav button.tns-nav-active:before {
+  background-color: #3b5d50;
+}
+
+.before-footer-section {
+  padding: 7rem 0 12rem 0 !important;
+}
+
+.blog-section {
+  padding: 7rem 0 12rem 0;
+}
+
+.blog-section .post-entry a {
+  text-decoration: none;
+}
+
+.blog-section .post-entry .post-thumbnail {
+  display: block;
+  margin-bottom: 20px;
+}
+
+.blog-section .post-entry .post-thumbnail img {
+  border-radius: 20px;
+  -webkit-transition: .3s all ease;
+  -o-transition: .3s all ease;
+  transition: .3s all ease;
+}
+
+.blog-section .post-entry .post-content-entry {
+  padding-left: 15px;
+  padding-right: 15px;
+}
+
+.blog-section .post-entry .post-content-entry h3 {
+  font-size: 16px;
+  margin-bottom: 0;
+  font-weight: 600;
+  margin-bottom: 7px;
+}
+
+.blog-section .post-entry .post-content-entry .meta {
+  font-size: 14px;
+}
+
+.blog-section .post-entry .post-content-entry .meta a {
+  font-weight: 600;
+}
+
+.blog-section .post-entry:hover .post-thumbnail img,
+.blog-section .post-entry:focus .post-thumbnail img {
+  opacity: .7;
+}
+
+/* --- FOOTER STYLES (Estilo Natura Artis) --- */
+.footer-section {
+  background-color: var(--color-bg-dark);
+  padding-top: 80px;
+  padding-bottom: 20px;
+}
+
+/* Títulos de las columnas (COMPRAR, EMPRESA, BOLETÍN) */
+.footer-title {
+  color: var(--color-primary);
+  font-size: 0.75rem;
+  letter-spacing: 1.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  margin-bottom: 1.5rem;
+}
+
+/* Textos generales y enlaces */
+.footer-text,
+.footer-links a {
+  color: rgba(255, 255, 255, 0.65);
+  /* Texto semitransparente elegante */
+  font-size: 0.9rem;
+  text-decoration: none;
+  transition: color 0.3s ease;
+  line-height: 1.6;
+}
+
+.footer-links li {
+  margin-bottom: 12px;
+}
+
+.footer-links a:hover {
+  color: #ffffff;
+  /* Brilla al pasar el mouse */
+}
+
+/* Redes Sociales minimalistas */
+.footer-social a {
+  color: #e0dcd9;
+  /* Un tono arena/crema muy suave */
+  font-size: 1.3rem;
+  /* Un poquito más grandes para que destaquen */
+  transition: all 0.3s ease;
+}
+
+.footer-social a:hover {
+  color: var(--color-primary-hover);
+  transform: translateY(-3px);
+  /* Saltito suave hacia arriba */
+}
+
+.footer-section .footer-logo-wrap .footer-logo {
+  font-size: 32px;
+  font-weight: 600;
+  text-decoration: none;
+  color: #fff;
+}
+
+/* Formulario del Boletín */
+.newsletter-input {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  width: 100%;
+  padding: 8px 30px 8px 0;
+  outline: none;
+  font-size: 0.9rem;
+  border-radius: 0;
+}
+
+.newsletter-input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.newsletter-input:focus {
+  border-bottom-color: var(--color-primary-hover);
+}
+
+.newsletter-btn {
+  background: transparent;
+  border: none;
+  color: var(--color-primary);
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: pointer;
+  font-size: 1rem;
+  transition: transform 0.2s ease;
+}
+
+.newsletter-btn:hover {
+  transform: translateY(-50%) translateX(3px);
+}
+
+/* Barra inferior (Copyright y legales) */
+.footer-bottom {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  margin-top: 60px;
+  padding-top: 30px;
+  padding-bottom: 70px;
+}
+
+.footer-copyright,
+.footer-bottom-links a {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  text-decoration: none;
+}
+
+.footer-bottom-links a:hover {
+  color: #ffffff;
+}
+
+.untree_co-section {
+  padding: 7rem 0;
+}
+
+.form-control {
+  height: 50px;
+  border-radius: 10px;
+  font-family: var(--font-main);
+}
+
+.form-control:active,
+.form-control:focus {
+  outline: none;
+  -webkit-box-shadow: none;
+  box-shadow: none;
+  border-color: #3b5d50;
+  -webkit-box-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.2);
+  box-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.2);
+}
+
+.form-control::-webkit-input-placeholder {
+  font-size: 14px;
+}
+
+.form-control::-moz-placeholder {
+  font-size: 14px;
+}
+
+.form-control:-ms-input-placeholder {
+  font-size: 14px;
+}
+
+.form-control:-moz-placeholder {
+  font-size: 14px;
+}
+
+.service {
+  line-height: 1.5;
+}
+
+.service .service-icon {
+  border-radius: 10px;
+  -webkit-box-flex: 0;
+  -ms-flex: 0 0 50px;
+  flex: 0 0 50px;
+  height: 50px;
+  line-height: 50px;
+  text-align: center;
+  background: #3b5d50;
+  margin-right: 20px;
+  color: #ffffff;
+}
+
+textarea {
+  height: auto !important;
+}
+
+.site-blocks-table {
+  overflow: auto;
+}
+
+.site-blocks-table .product-thumbnail {
+  width: 200px;
+}
+
+.site-blocks-table .btn {
+  padding: 2px 10px;
+}
+
+.site-blocks-table thead th {
+  padding: 30px;
+  text-align: center;
+  border-width: 0px !important;
+  vertical-align: middle;
+  color: rgba(0, 0, 0, 0.8);
+  font-size: 18px;
+}
+
+.site-blocks-table td {
+  padding: 20px;
+  text-align: center;
+  vertical-align: middle;
+  color: rgba(0, 0, 0, 0.8);
+}
+
+.site-blocks-table tbody tr:first-child td {
+  border-top: 1px solid #3b5d50 !important;
+}
+
+.site-blocks-table .btn {
+  background: none !important;
+  color: #000000;
+  border: none;
+  height: auto !important;
+}
+
+.site-block-order-table th {
+  border-top: none !important;
+  border-bottom-width: 1px !important;
+}
+
+.site-block-order-table td,
+.site-block-order-table th {
+  color: #000000;
+}
+
+.couponcode-wrap input {
+  border-radius: 10px !important;
+}
+
+.text-primary {
+  color: #3b5d50 !important;
+}
+
+.thankyou-icon {
+  position: relative;
+  color: #3b5d50;
+}
+
+.thankyou-icon:before {
+  position: absolute;
+  content: "";
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: rgba(59, 93, 80, 0.2);
+}
+
+/* Animación para el fondo */
+@keyframes slowZoomBackground {
+  0% {
+    transform: scale(1);
+  }
+
+  100% {
+    transform: scale(1.1);
+  }
+
+  /* 10% de zoom es ideal para fondos */
+}
+
+/* Capa de la imagen de fondo */
+.bg-zoom-effect {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  z-index: 0;
+  /* Se queda hasta atrás */
+
+  /* La animación de 15 segundos suave */
+  animation: slowZoomBackground 15s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* Capa oscura (Overlay) para mejorar la lectura del texto */
+.hero-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.4);
+  /* 40% de oscuridad. Cámbialo si lo quieres más claro o más oscuro */
+  z-index: 1;
+  /* Encima del fondo, pero debajo del texto */
+}
+
+/* Aseguramos que el contenedor hero no deje escapar el zoom */
+.hero {
+  position: relative;
+  overflow: hidden;
+}
+
+/* --- ESTILOS DEL CARRUSEL Y FONDOS --- */
+/* --- ELIMINAR ESPACIOS VERDES DEL BANNER --- */
+.hero.carousel {
+  padding: 0 !important;
+  /* Quita el relleno superior e inferior original */
+  background: transparent !important;
+  /* Quita el fondo verde original */
+  height: calc(100vh - 75px);
+  /* Ocupa toda la pantalla menos la barra de navegación */
+  min-height: 500px;
+  width: 100%;
+}
+
+.carousel-inner,
+.carousel-item {
+  height: 100%;
+}
+
+.bg-zoom-effect {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-size: cover;
+  background-position: center;
+  z-index: 0;
+}
+
+/* La animación solo se ejecuta cuando el slide está activo */
+.carousel-item.active .bg-zoom-effect {
+  animation: slowZoomBackground 10s ease-in-out forwards;
+}
+
+@keyframes slowZoomBackground {
+  0% {
+    transform: scale(1);
+  }
+
+  100% {
+    transform: scale(1.08);
+  }
+}
+
+.hero-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  /* Oscurece el fondo un 50% */
+  z-index: 1;
+}
+
+.hero-product-img {
+  max-height: 450px;
+  object-fit: contain;
+  filter: drop-shadow(0 15px 25px rgba(0, 0, 0, 0.3));
+  /* Sombra elegante a los productos */
+}
+
+
+/* --- BOTONES CIRCULARES LATERALES --- */
+.custom-control {
+  width: 8%;
+  /* Reducimos un poco el área de clic para que no estorbe */
+  z-index: 10;
+}
+
+.control-circle {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 38px;
+  /* Más pequeño (antes 50px) */
+  height: 38px;
+  /* Más pequeño */
+  background-color: rgba(255, 255, 255, 0.15);
+  /* Fondo blanco casi transparente */
+  color: rgba(255, 255, 255, 0.7);
+  /* Flecha blanca tenue */
+  font-size: 1rem;
+  /* Icono más pequeño */
+  border-radius: 50%;
+  box-shadow: none;
+  /* Le quitamos la sombra para que se fusione con el fondo */
+  backdrop-filter: blur(4px);
+  /* Le da un toque sutil de cristal */
+  transition: all 0.3s ease;
+}
+
+/* Efecto al pasar el mouse por encima */
+.custom-control:hover .control-circle {
+  transform: scale(1.05);
+  /* Un zoom mucho más delicado */
+  background-color: rgba(255, 255, 255, 0.4);
+  /* Se vuelve un poco más visible */
+  color: #ffffff;
+  /* La flecha se vuelve blanca sólida */
+}
+
+
+/* --- INDICADORES CON BARRA DE PROGRESO TIPO YAPE/STORIES --- */
+.custom-progress-indicators {
+  margin-bottom: 2rem;
+  z-index: 10;
+  gap: 10px;
+  /* Espacio entre los puntitos */
+}
+
+/* Estado inactivo: Bolitas pequeñas y semitransparentes */
+.custom-progress-indicators button {
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 50% !important;
+  /* Las hace circulares */
+  background-color: rgba(255, 255, 255, 0.3) !important;
+  border: none !important;
+  margin: 0 !important;
+  padding: 0;
+  position: relative;
+  overflow: hidden;
+  /* Mantiene el color de relleno dentro del borde */
+  transition: width 0.4s ease, border-radius 0.4s ease;
+}
+
+/* Estado activo: Se estira a forma de pastilla */
+.custom-progress-indicators button.active {
+  width: 50px !important;
+  /* El largo de la pastilla */
+  border-radius: 10px !important;
+  background-color: rgba(255, 255, 255, 0.3) !important;
+  /* Fondo de la pastilla */
+}
+
+/* La barra blanca de progreso interna optimizada para GPU */
+.custom-progress-indicators button .progress-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 100%;
+  /* Ahora ocupa el 100% por defecto */
+  background-color: #ffffff;
+  border-radius: 10px;
+
+  /* MAGIA FLUIDA: Le decimos que crezca desde el lado izquierdo */
+  transform-origin: left center;
+  transform: scaleX(0);
+  /* Empieza en 0 (invisible) */
+  will-change: transform;
+  /* Le avisa a la tarjeta gráfica que va a animarse */
+}
+
+/* Animación: Solo se llena cuando el botón tiene la clase .active */
+.custom-progress-indicators button.active .progress-fill {
+  animation: fillProgressBar 5s linear forwards;
+}
+
+/* Keyframes optimizados usando scaleX en lugar de width */
+@keyframes fillProgressBar {
+  0% {
+    transform: scaleX(0);
+  }
+
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+/* =========================================
+   Buscador del Navbar (Herrera)
+   ========================================= */
+.navbar-search-form {
+  width: 260px;
+}
+
+.search-icon {
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  color: #adb5bd;
+  pointer-events: none;
+  /* Evita que la lupa bloquee el clic en el input */
+}
+
+.search-input {
+  background-color: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding-left: 38px;
+  padding-right: 38px;
+  font-size: 0.9rem;
+  transition: all 0.3s ease;
+}
+
+.search-input::placeholder {
+  color: #adb5bd;
+}
+
+.search-input:focus {
+  background-color: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.search-clear-btn {
+  top: 50%;
+  right: 10px;
+  line-height: 1.2;
+  transform: translateY(-50%);
+  color: #adb5bd;
+  transition: color 0.2s ease;
+
+  /* Reglas para la circunferencia perfecta */
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+}
+
+.search-clear-btn:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+/* Unificamos alturas del botón y el input del buscador */
+.btn-nav-category,
+.search-input {
+  height: 42px !important;
+}
+
+/* Estilos elegantes y sutiles para el botón */
+.btn-nav-category {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(255, 255, 255, 0.08);
+  /* Fondo translúcido sutil */
+  color: #e9ecef;
+  /* Texto gris claro, no blanco puro */
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0 1.25rem;
+  font-weight: 500;
+  transition: all 0.2s ease-in-out;
+}
+
+/* Que mantenga el estilo al pasar el mouse o al abrir el menú */
+.btn-nav-category:hover,
+.btn-nav-category[aria-expanded="true"] {
+  background-color: rgba(255, 255, 255, 0.15);
+  /* Brilla un poco al interactuar */
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* Asegurar que el input del buscador también tenga ese fondo si aún no lo tiene */
+.search-input {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+.search-input:focus {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+  color: #fff !important;
+}
+
+/* =========================================================
+   Navbar CTA (desktop) — selector de idioma, "Iniciar sesión"
+   y carrito. Todo lo nuevo va dentro de @media (min-width: 768px)
+   a propósito: el navbar mobile reusa este mismo markup dentro del
+   collapse (#navbarsFurni), así que cualquier regla sin ese gate
+   también le pegaría al menú hamburguesa — que debe quedar intacto.
+   Base (sin media query) = clases nuevas sin estilos propios, heredan
+   el look actual (.btn/.btn-nav-category) tal cual hasta ahora.
+   ========================================================= */
+
+.cart-badge {
+  background-color: var(--color-primary);
+  color: var(--color-text-on-accent);
+  font-size: 0.70rem;
+  font-weight: 600;
+  border: 2px solid #212529;
+}
+
+@media (min-width: 768px) {
+  /* Selector de idioma: sin círculo oscuro, bandera + código, bajo
+     contraste (menos protagonismo que carrito/login). */
+  .custom-navbar .custom-navbar-cta .locale-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: var(--btn-md-height);
+    padding: 0 12px;
+    background-color: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: var(--radius-full);
+    color: rgba(255, 255, 255, 0.55);
+    font-weight: 400;
+    font-size: var(--text-xs);
+  }
+
+  .custom-navbar .custom-navbar-cta .locale-toggle:hover,
+  .custom-navbar .custom-navbar-cta .locale-toggle[aria-expanded="true"] {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.32);
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  .custom-navbar .custom-navbar-cta .locale-toggle .locale-toggle-flag {
+    font-size: 0.8rem;
+    border-radius: 2px;
+    flex: 0 0 auto;
+  }
+
+  .custom-navbar .custom-navbar-cta .locale-toggle .locale-toggle-code {
+    line-height: 1;
+  }
+
+  /* Panel del selector de idioma: mismo look de tarjeta clara (Snow +
+     borde sutil + sombra) que .herrera-dropdown-menu, en vez del blanco
+     plano/azul de Bootstrap por defecto que no encaja con la marca. */
+  .locale-dropdown-menu {
+    background-color: var(--color-bg-soft);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    padding: 6px;
+    min-width: 130px;
+  }
+
+  /* Sin esto, los <li> quedan pegados uno al otro y solo el padding interno de
+     cada item los separa -- con hover/active de fondo, se ven fusionados. */
+  .locale-dropdown-menu li+li {
+    margin-top: 4px;
+  }
+
+  .locale-dropdown-menu .locale-dropdown-item {
+    display: flex;
+    align-items: center;
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    color: var(--color-text-main);
+    font-size: var(--text-sm);
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .locale-dropdown-menu .locale-dropdown-item:hover,
+  .locale-dropdown-menu .locale-dropdown-item:focus {
+    background-color: rgba(var(--color-primary-rgb), 0.07);
+    color: var(--color-primary);
+  }
+
+  .locale-dropdown-menu .locale-dropdown-item.active {
+    background-color: var(--color-primary);
+    color: var(--color-text-on-accent);
+    font-weight: 600;
+  }
+
+  /* "Iniciar sesión": de pill sólido a ghost/outline — menos peso que
+     antes, mismo radius/tipografía del resto de botones del sitio. */
+  .custom-navbar .custom-navbar-cta .login-nav-link {
+    background-color: transparent;
+    border-color: rgba(255, 255, 255, 0.24);
+    color: rgba(255, 255, 255, 0.75);
+    font-weight: 400;
+  }
+
+  .custom-navbar .custom-navbar-cta .login-nav-link:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.4);
+    color: #ffffff;
+  }
+
+  /* Carrito: hover ausente hoy -> halo circular sutil, sin sombra,
+     consistente con .icon-close-btn/.icon-back-btn del resto del sitio.
+     El tamaño/hitbox se fija en el <a> (no en .cart-icon-wrap) para que
+     coincida exactamente con la altura de "Iniciar sesión"/selector de
+     idioma -- se sobreescribe "display" con !important porque el propio
+     markup trae ".d-inline-block" (utilidad de Bootstrap, también
+     !important) para no afectar el mobile, que sigue usando ese mismo
+     markup dentro del collapse. */
+  .custom-navbar .custom-navbar-cta .cart-nav-link {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: var(--btn-md-height);
+    height: var(--btn-md-height);
+    border-radius: var(--radius-full);
+    border: 1px solid transparent;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .custom-navbar .custom-navbar-cta .cart-nav-link:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+
+  /* Badge del carrito: antes usaba el mismo teal del navbar (se
+     mimetizaba). Ahora Golden Bronze sobre texto Stormy Teal — máximo
+     contraste posible dentro de la paleta de marca. */
+  .custom-navbar .custom-navbar-cta .cart-badge {
+    background-color: var(--color-primary-hover);
+    color: var(--color-primary);
+    border-color: var(--color-primary);
+    /* Desplazado hacia afuera de la esquina del ícono (no encima) -- con
+       top/right positivos el badge quedaba centrado sobre el ícono y lo
+       tapaba por completo. */
+    top: -3px !important;
+    right: -3px !important;
+  }
+
+  /* Selector de idioma, "Iniciar sesión" y carrito comparten la misma
+     altura de hitbox (--btn-md-height) para leerse como un mismo grupo
+     alineado. Más separación entre login y carrito para que no se
+     sientan como un solo bloque comprimido. ">" (hijo directo) es
+     imprescindible -- sin él, este selector también matchea el <li>
+     "EN" dentro del menú desplegado del selector de idioma (por ser
+     el last-child de ESE <ul>), empujándolo con un margin-left no
+     deseado y descuadrando el panel. */
+  .custom-navbar .custom-navbar-cta > li:last-child {
+    margin-left: 24px;
+  }
+}
+
+/* =========================================================
+   Navbar mobile — barra superior siempre visible (buscar,
+   carrito, hamburguesa) + drawer lateral. Todo gated a < md
+   (768px, mismo breakpoint de navbar-expand-md) para no rozar
+   un solo estilo del navbar desktop, que sigue viviendo dentro
+   de #navbarsFurni tal cual estaba.
+   ========================================================= */
+
+.mobile-topbar-actions {
+  gap: 2px;
+}
+
+.mobile-topbar-actions li {
+  display: flex;
+}
+
+.topbar-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background-color: transparent;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: var(--icon-md);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.topbar-icon-btn:hover,
+.topbar-icon-btn:active {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+/* Carrito dentro de la barra mobile: mismo componente Livewire que el desktop,
+   solo re-dimensionado a la hitbox circular de 40px de esta barra. */
+.mobile-topbar-actions .cart-nav-link {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: var(--radius-full);
+  transition: background-color 0.2s ease;
+}
+
+.mobile-topbar-actions .cart-nav-link:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.mobile-topbar-actions .cart-badge {
+  background-color: var(--color-primary-hover);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+  /* Mismo criterio que la versión desktop: hacia afuera de la esquina, no
+     encima del ícono. */
+  top: -1px !important;
+  right: -3px !important;
+}
+
+/* Fila 2 de la barra superior mobile: buscador siempre expandido + hamburguesa,
+   mismo fondo que la fila 1 (misma superficie del navbar, solo una segunda
+   línea dentro de él, no un panel aparte). */
+.mobile-topbar-row2 {
+  /* <nav class="navbar"> es display:flex (Bootstrap) y esta fila es hija
+     directa suya, hermana de ".container" -- sin un ancho explícito, al ser
+     un item flex sin flex-grow queda del ancho de su contenido (~316px en vez
+     de los 452px de la fila 1), dejando el hueco vacío antes de la
+     hamburguesa que se reportó en el rediseño. */
+  width: 100%;
+  background-color: var(--color-bg-dark);
+  padding: var(--spacing-sm) var(--space-md) 0;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.mobile-search-form {
+  margin: 0;
+  flex: 1 1 auto;
+  /* Sin esto, el mínimo por defecto de un item flex es el ancho de su
+     contenido ("auto"), lo que le impide crecer para llenar la fila y deja el
+     hueco vacío antes de la hamburguesa que se reportó en el rediseño. */
+  min-width: 0;
+}
+
+.mobile-topbar-row2 .search-icon {
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.mobile-topbar-row2 .search-input {
+  width: 100%;
+  padding-left: 40px;
+}
+
+.mobile-topbar-row2 .topbar-icon-btn {
+  flex: 0 0 40px;
+}
+
+/* --- Overlay + panel deslizante (hermanos de <nav>, ver comentario en el
+   Blade) --- */
+.mobile-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .6);
+  z-index: 1040;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s ease;
+}
+
+.mobile-drawer-overlay.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.mobile-drawer-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1041;
+  width: 100%;
+  max-width: 320px;
+  background-color: var(--color-bg-soft);
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform .35s cubic-bezier(.25, .8, .25, 1);
+}
+
+.mobile-drawer-panel.is-open {
+  transform: translateX(0);
+}
+
+.mobile-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  /* padding-top generoso: el panel arranca en top:0 pero la barra superior de
+     2 filas (logo/carrito + buscador/hamburguesa), con z-index 1050 por
+     encima del drawer, la tapa visualmente -- este padding evita que la
+     primera sección quede oculta debajo. */
+  padding: calc(var(--space-md) + 148px) var(--spacing-lg) var(--spacing-lg);
+}
+
+.mobile-drawer-section {
+  margin-bottom: var(--spacing-lg);
+}
+
+.mobile-drawer-divider {
+  height: 1px;
+  background-color: var(--color-border-subtle);
+  margin: var(--spacing-lg) 0;
+}
+
+/* "Categorías": tarjeta con borde propio + fondo blanco puro (distinto del
+   Snow del panel) para que se lea como un control/selector desplegable, no
+   como un link de navegación directa -- a diferencia de .mobile-drawer-nav. */
+.mobile-drawer-categories {
+  background-color: var(--color-card-bg);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-md);
+}
+
+.mobile-drawer-cat-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-weight: 600;
+  font-size: var(--text-sm);
+  color: var(--color-text-main);
+}
+
+.mobile-drawer-cat-toggle-label {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.mobile-drawer-cat-icon {
+  font-size: var(--icon-sm);
+  color: var(--color-text-muted);
+}
+
+.mobile-drawer-cat-chevron {
+  font-size: var(--icon-sm);
+  color: var(--color-text-muted);
+  transition: transform .2s ease;
+}
+
+.mobile-drawer-cat-chevron.is-rotated {
+  transform: rotate(180deg);
+}
+
+.mobile-drawer-cat-list {
+  margin: var(--spacing-md) 0 0;
+  padding-top: var(--spacing-md);
+  border-top: 1px solid var(--color-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+}
+
+.mobile-drawer-cat-list a {
+  display: block;
+  padding: var(--spacing-sm) var(--spacing-sm);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-main);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+.mobile-drawer-cat-list a:hover {
+  background-color: rgba(var(--color-primary-rgb), 0.07);
+  color: var(--color-primary);
+}
+
+.mobile-drawer-cat-list .mobile-drawer-cat-all {
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+/* Divisor sutil entre filas del menú de primer nivel -- neutro, no un acento
+   (excepción documentada en CLAUDE.md: separadores estructurales sí pueden
+   ser de un solo lado). Va en el <li>, no en el <a>, para no interferir con
+   el borde completo del acento activo. */
+.mobile-drawer-nav li:not(:last-child) {
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.mobile-drawer-nav a {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-md) var(--spacing-sm);
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  color: var(--color-text-main);
+  font-weight: 500;
+  font-size: var(--text-base);
+  text-decoration: none;
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+
+.mobile-drawer-nav a i {
+  width: 20px;
+  flex-shrink: 0;
+  font-size: var(--icon-sm);
+  color: var(--color-text-muted);
+  text-align: center;
+  transition: color .15s ease;
+}
+
+.mobile-drawer-nav a:hover {
+  background-color: rgba(var(--color-primary-rgb), 0.06);
+}
+
+/* Ítem activo: acento real (fondo + borde completo en Golden Bronze), no solo
+   negrita -- pedido explícito del rediseño. Regla del proyecto: nunca un
+   acento de borde en un solo lado (ver CLAUDE.md) -- por eso es un borde
+   completo en los 4 lados, no solo "border-left". */
+.mobile-drawer-nav li.is-active a {
+  background-color: rgba(var(--color-primary-rgb), 0.08);
+  border-color: var(--color-primary-hover);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.mobile-drawer-nav li.is-active a i {
+  color: var(--color-primary);
+}
+
+.mobile-drawer-account {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  margin-bottom: var(--spacing-md);
+}
+
+.mobile-drawer-avatar {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  background-color: var(--color-primary);
+  color: var(--color-text-on-accent);
+  font-weight: 600;
+  flex: 0 0 auto;
+}
+
+.mobile-drawer-account-name {
+  font-weight: 600;
+  font-size: var(--text-base);
+  color: var(--color-text-main);
+}
+
+.mobile-drawer-account-link {
+  display: block;
+  width: 100%;
+  padding: var(--spacing-sm) 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  transition: color .15s ease;
+}
+
+.mobile-drawer-account-link:hover {
+  color: var(--color-primary);
+}
+
+.mobile-drawer-logout-btn {
+  color: #dc3545;
+}
+
+.mobile-drawer-login-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--btn-md-height);
+  border: none;
+  border-radius: var(--btn-md-radius);
+  background-color: var(--color-primary-hover);
+  color: var(--color-primary);
+  font-weight: 600;
+  font-size: var(--btn-md-font-size);
+  margin-bottom: var(--spacing-md);
+  transition: background-color .2s ease;
+}
+
+.mobile-drawer-login-btn:hover {
+  background-color: var(--color-primary-hover-dark);
+}
+
+.mobile-drawer-locale {
+  display: flex;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-md);
+}
+
+.mobile-drawer-locale-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.mobile-drawer-locale-item:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.mobile-drawer-locale-item.active {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-text-on-accent);
+}
+
+/* =========================================
+   Efecto Hover Premium para el Menú
+   ========================================= */
+.category-hover-item {
+  color: var(--color-text-main) !important;
+  /* Gris oscuro neutro — el panel ahora tiene fondo claro, no oscuro */
+  border-radius: 8px;
+  /* Aquí está el borde redondeado del rectángulo */
+  transition: all 0.25s ease-in-out;
+  margin-bottom: 4px;
+  /* Un pequeño respiro entre cada botón */
+}
+
+/* El estado Hover (al pasar el ratón): tinte suave de Stormy Teal, nunca sólido */
+.category-hover-item:hover,
+.category-hover-item:focus {
+  background-color: rgba(var(--color-primary-rgb), 0.08) !important;
+  color: var(--color-primary) !important;
+  transform: translateX(4px);
+  /* Un levísimo movimiento a la derecha que se siente súper pro */
+}
+
+/* "Ver todo el catálogo" — ítem más destacado de la lista: acento en Stormy Teal */
+a.category-hover-item.text-white {
+  color: var(--color-primary) !important;
+}
+
+a.category-hover-item.text-white:hover {
+  color: var(--color-primary-hover) !important;
+}
+
+/* =========================================
+   Estilos del Dropdown Mega Menú
+   ========================================= */
+/* Fondo claro (Snow) en vez de Stormy Teal sólido: separa el panel del navbar
+   por contraste de color, sin sombra. El borde marca la unión con el navbar. */
+.custom-dropdown-brown {
+  background-color: var(--color-bg-cream) !important;
+  color: var(--color-text-main);
+  border: 1px solid var(--color-border-subtle);
+}
+
+/* Divisores internos del panel (columna de categorías / lista interna): con
+   fondo oscuro usaban blanco al 10%; sobre el nuevo fondo claro necesitan el
+   mismo tono neutro que ya usan los bordes de tarjeta. */
+.mega-menu-col-divider {
+  border-right: 1px solid var(--color-border-subtle);
+}
+
+.mega-menu-divider {
+  border-top: 1px solid var(--color-border-subtle);
+  opacity: 1;
+}
+
+/* Tarjetas de "Favoritos de la semana": mismo blanco puro + borde sutil que
+   ya usan las tarjetas de /tienda (.product-card-ui), para que se distingan
+   del fondo Snow del panel aunque ambos sean claros. */
+.mega-menu-fav-card {
+  background-color: var(--color-card-bg);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  transition: border-color 0.2s ease;
+}
+
+.mega-menu-fav-card:hover {
+  border-color: var(--color-primary-hover);
+}
+
+/* La imagen no llega al borde inferior de la tarjeta (debajo va el card-body),
+   así que el overflow:hidden de .mega-menu-fav-card solo redondea sus 2 esquinas
+   superiores -- las 2 inferiores necesitan el radio puesto acá explícitamente. */
+.mega-menu-fav-card-image {
+  border-radius: var(--radius-xl);
+}
+
+/* Un pequeño efecto para que las imágenes de los productos hagan zoom al pasar el mouse */
+.transition-scale {
+  transition: transform 0.3s ease;
+}
+
+.card:hover .transition-scale {
+  transform: scale(1.05);
+}
+
+/* Ajustes finos para los botones dentro del mega menú */
+.custom-dropdown-brown .btn-warning {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.custom-dropdown-brown .btn-warning:hover {
+  background-color: var(--color-primary-hover);
+  transform: translateY(-2px);
+  /* Se levanta al pasar el mouse */
+  transition: all 0.2s ease;
+}
+
+.custom-dropdown-brown .btn-outline-warning:hover {
+  color: #2b170f;
+  /* El texto se vuelve marrón al hacer hover en el botón outline */
+  transform: translateY(-2px);
+  transition: all 0.2s ease;
+}
+
+/* =========================================
+   Skeleton Loader (shimmer) — reutilizable en toda la app
+   Grises neutros, nunca colores de marca, para no competir
+   visualmente con el contenido real que está por llegar.
+   ========================================= */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: #e9e6e1;
+  border-radius: 8px;
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
+  animation: skeleton-shimmer 1.5s infinite;
+}
+
+@keyframes skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+  }
+}
+
+/* =========================================
+   Skeleton de página completa — Home (/)
+   El home no es un componente Livewire (ruta closure + Blade), así que
+   no hay wire:loading que hookear: el overlay tapa la pantalla completa
+   hasta que window 'load' confirma que imágenes/assets terminaron de cargar.
+   ========================================= */
+#home-content-wrapper {
+  position: relative;
+}
+
+/* html.skeleton-loading se agrega desde el Blade (layouts/app.blade.php, solo en
+   route('home')) para bloquear scroll desde el primer byte de HTML, sin esperar
+   a que app.js se ejecute. Se quita en el mismo punto donde hoy se agrega
+   home-skeleton--hidden (evento 'load' de window, ver app.js). */
+html.skeleton-loading,
+html.skeleton-loading body {
+  overflow: hidden;
+}
+
+/* El navbar real usa sticky-top (position:sticky). "Sticky" se calcula contra el
+   scrollport del ancestro con overflow distinto de visible más cercano -- con
+   html.skeleton-loading, ese ancestro pasa a ser body (overflow:hidden de la regla
+   de arriba). Si el navegador ya movió el scroll antes de que el overflow:hidden
+   surta efecto (el mismo motivo por el que #home-skeleton necesitaba pasar a fixed,
+   ver abajo), el navbar podía terminar "pegado" fuera del viewport visible en vez de
+   arriba del todo, dejando una franja en blanco. Forzarlo a fixed durante la carga
+   lo ancla al viewport real (no al scrollport de body) y garantiza que el navbar
+   real siga visible sobre el skeleton (z-index:1050 > 15), dando la sensación de
+   que solo el contenido está cargando y no toda la página. */
+html.skeleton-loading .custom-navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+#home-skeleton {
+  /* position:fixed + vw/vh (no absolute+inset:0 sobre #home-content-wrapper):
+     ese wrapper mide lo mismo que el contenido real (varias pantallas de alto),
+     así que un overlay absoluto dentro de él tapaba la porción del documento
+     que correspondía al scroll actual, no el viewport -- al recargar con
+     scroll hacia abajo se veía el skeleton de secciones inferiores en vez de
+     taparlo todo desde arriba. Fijo al viewport, siempre tapa la pantalla
+     completa sin importar en qué scroll esté el usuario. */
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  /* 15 y no 5: .custom-control / .custom-progress-indicators (controles del
+     hero carousel, contenido real dentro de este mismo wrapper) usan
+     z-index:10 y ni #heroCarousel ni #home-content-wrapper crean su propio
+     stacking context (position:relative sin z-index/transform), así que ese
+     z-index:10 competía directamente contra el de este overlay. Con z-index:5
+     esos controles quedaban pintados (y clickeables) por ENCIMA del skeleton.
+     El navbar real (sticky-top, z-index:1050 en app.blade.php) sigue por
+     encima de este overlay sin necesidad de tocar su z-index. */
+  z-index: 15;
+  overflow: hidden;
+  background-color: var(--color-bg-cream);
+  transition: opacity 0.4s ease;
+  /* display:flex + flex-column: permite que el bloque final (subscription +
+     testimonials, de altura variable en el contenido real) use flex-fill
+     para ocupar TODO el espacio restante y no dejar un hueco en blanco al
+     final si el contenido real resulta más alto que lo estimado arriba. */
+  display: flex;
+  flex-direction: column;
+}
+
+#home-skeleton.home-skeleton--hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.skeleton-navbar {
+  height: 70px;
+  width: 100%;
+}
+
+.home-skeleton-hero {
+  /* #home-skeleton ahora es fixed y ocupa los 100vh del viewport desde y:0 (ver arriba),
+     así que solo restamos los 70px de .skeleton-navbar (el bloque de arriba, dentro del
+     mismo overlay) para que el hero-skeleton ocupe el resto sin generar overflow extra.
+     El navbar real se dibuja encima de esos 70px por su z-index más alto (sticky-top,
+     1050), no hace falta reservarle espacio aparte. */
+  height: calc(100vh - 70px);
+  min-height: 500px;
+  width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #home-skeleton {
+    transition: none;
+  }
+}
+
+/* =========================================
+   Selector custom (trigger + lista propia) — reutilizable
+   Reemplaza <select> nativos para poder controlar el estilo
+   de la lista desplegable, algo que un <select> real no permite.
+   ========================================= */
+.herrera-select {
+  height: 38px;
+  padding: 0 0.9rem;
+  border: 1px solid #e5ded4;
+  border-radius: var(--radius-md);
+  background-color: #fff;
+  color: #2b170f;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.herrera-select:hover {
+  border-color: var(--color-primary-hover);
+}
+
+.herrera-select:focus,
+.herrera-select.is-open {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.12);
+}
+
+.herrera-dropdown-menu {
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  background: var(--color-bg-soft);
+  border: 1px solid #e5ded4;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 6px;
+}
+
+.herrera-dropdown-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--spacing-xs);
+  font-size: var(--text-sm);
+  color: #2b170f;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.herrera-dropdown-item:last-child {
+  margin-bottom: 0;
+}
+
+.herrera-dropdown-item:hover,
+.herrera-dropdown-item.is-active {
+  color: var(--color-primary);
+  background-color: rgba(var(--color-primary-rgb), 0.07);
+}
+
+.herrera-dropdown-item.is-active {
+  font-weight: 600;
+}
+
+/* =========================================
+   Tarjeta de producto (x-product-card) — reutilizada en
+   /tienda, el slider del home y "más opciones similares"
+   del detalle de producto. Único lugar donde se define
+   su apariencia para que las tres queden consistentes.
+   ========================================= */
+@keyframes cartBounce {
+  0% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.3) translateY(-4px);
+  }
+
+  100% {
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animating-cart {
+  animation: cartBounce 0.4s ease-in-out;
+}
+
+/* Badge informativo chico — mismo componente visual en la tarjeta de listado
+   y en el detalle de producto. El color por tipo viene de Product::badgeColorMap() */
+.pd-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xxs);
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  line-height: 1.5;
+  white-space: nowrap;
+  flex-shrink: 0;
+  /* Sin esto, como flex item por defecto se puede achicar (flex-shrink:1) y el texto
+     envuelve dentro del badge en vez de desbordar la fila -- .badge-row nunca detecta
+     que "no entra" porque el badge se hace más angosto/alto en vez de más ancho. */
+}
+
+/* Las 3 variantes de color del catálogo Badge (color_variant), fijadas UNA sola vez
+   acá -- ya no se elige color por producto. "-soft" es la versión pastel que usan
+   los badges Secundarios (debajo del precio); la versión normal es para Principales
+   (sobre la imagen). Badge::cssClass() decide cuál de las dos según el grupo. */
+.badge-default {
+  background: #FFFFFF;
+  color: var(--color-text-main);
+  border: 1px solid var(--color-text-main);
+}
+
+.badge-default-soft {
+  background: #FFFFFF;
+  color: #D9BC85;
+  border: 1px solid #D9BC85;
+}
+
+.badge-special {
+  background: linear-gradient(135deg, var(--color-brand-teal) 0%, var(--color-brand-bronze) 100%);
+  color: #FFFFFF;
+  border: none;
+}
+
+.badge-special-soft {
+  background: linear-gradient(
+    135deg, 
+    color-mix(in srgb, var(--color-brand-teal) 30%, white) 0%, 
+    color-mix(in srgb, var(--color-brand-bronze) 30%, white) 100%
+  );
+  color: var(--color-brand-teal); /* Texto oscuro para mejor contraste */
+  border: none;
+}
+
+.badge-info {
+  background: #2E2E2E;
+  color: #FFFFFF;
+  border: none;
+}
+
+.badge-info-soft {
+  background: #E5E5E5;
+  color: #3b3d43;
+  border: none;
+}
+
+/* Oscurece la foto mientras la pill de agregar/cantidad está expandida. z-index:1 la
+   deja por encima de la imagen (auto/0) pero por debajo de badges (2), flechas (2) y
+   el botón circular/pill (3) -- esos siguen viéndose con su contraste normal encima. */
+.product-card-image-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-color: rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+/* Base genérica de <x-badge-row>: una sola fila, sin wrap, corta cualquier exceso
+   (el JS del componente oculta el 2do badge ANTES de que llegue a recortarse acá,
+   este overflow:hidden es solo la red de seguridad). */
+.badge-row {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  align-items: center;
+}
+
+.product-card-badges {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  /* right:10px acota el ancho disponible -- sin esto, un contenedor absolute sin
+     ancho definido crece para acomodar ambos badges y el JS de fit() nunca
+     detectaría que el 2do no entra. */
+  gap: var(--spacing-xs);
+  z-index: 2;
+}
+
+
+/* =========================================================
+   Botón circular flotante de agregar/cantidad — esquina
+   inferior derecha de la foto (el favorito va en la superior
+   derecha, los badges en la superior izquierda, los bullets
+   del carrusel centrados abajo: las cuatro zonas no se pisan).
+   ========================================================= */
+.product-card-add {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  z-index: 3;
+}
+
+/* Vidrio esmerilado (glassmorphism): blur del fondo + relleno semi-transparente +
+   "canto de vidrio" -- un highlight simulado con box-shadow inset (más brillante
+   arriba, más tenue abajo). border-image con gradiente NO sirve acá: no respeta
+   border-radius (queda con esquinas cuadradas en un círculo/pill), por eso el
+   highlight se resuelve con box-shadow inset en vez del border-image sugerido.
+   Si Samuel quiere ajustar la intensidad después, son estos valores (blur(Npx),
+   el % del color-mix, y los rgba() del inset), sin tocar estructura ni lógica. */
+.product-card-add-circle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--add-btn-color) 85%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--color-text-on-accent);
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+/* Hover/active oscurecen el color base actual (filter, no un color fijo) -- si el
+   fondo cambia por otra razón en el futuro, el hover lo sigue automáticamente en vez
+   de quedar pisado por un dorado que no tiene relación con el color de ese momento. */
+.product-card-add-circle:hover {
+  filter: brightness(0.85);
+}
+
+.product-card-add-circle:active {
+  transform: scale(0.9);
+  filter: brightness(0.7);
+}
+
+.product-card-add-pill {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-full);
+  background-color: color-mix(in srgb, var(--color-primary) 85%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--color-text-on-accent);
+  padding: 0 3px;
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Entrada/salida del pill con leve rebote (cubic-bezier), en vez del modificador
+   corto de Alpine — este sitio público no carga Tailwind, así que las clases
+   ease-[cubic-bezier(...)] no compilarían a nada; se define la curva a mano. */
+.product-card-add-pill-enter-active {
+  transition: opacity 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.product-card-add-pill-enter-from {
+  opacity: 0;
+  transform: scale(0.95);
+}
+.product-card-add-pill-enter-to {
+  opacity: 1;
+  transform: scale(1);
+}
+.product-card-add-pill-leave-active {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.product-card-add-pill-leave-from {
+  opacity: 1;
+  transform: scale(1);
+}
+.product-card-add-pill-leave-to {
+  opacity: 0;
+  transform: scale(0.95);
+}
+
+.product-card-add-side {
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  color: var(--color-text-on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: opacity 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+.product-card-add-side:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.product-card-add-side:active:not(:disabled) {
+  transform: scale(0.88);
+}
+
+.product-card-add-side:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.product-card-add-qty {
+  flex: 1;
+  text-align: center;
+  font-weight: 600;
+}
+
+.product-card-add-spinner {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.product-card-add-spinner::after {
+  content: "";
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: product-card-add-spin 0.7s linear infinite;
+}
+
+@keyframes product-card-add-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =========================================================
+   Control de cantidad del drawer y de /carrito -- mismo
+   lenguaje visual que el botón circular de arriba (tacho en
+   vez de "-" al llegar a qty=1, spinner de carga, +), pero
+   embebido en el flujo de una fila en vez de flotar sobre una
+   foto: outline (borde verde, SIN relleno), sin blur ni
+   box-shadow. Reusa la misma animación @keyframes
+   product-card-add-spin de arriba.
+
+   width:fit-content es obligatorio: sin esto, al vivir dentro
+   de columnas flex (.cart-drawer-item-info) el pill hereda
+   align-items:stretch del padre y se estira a ocupar todo el
+   ancho de la fila en vez de quedar compacto.
+
+   height (no min-height) FIJO -- guarda absoluta contra el
+   colapso durante el loading (ver .flex en wire:loading del
+   spinner en cart-qty-pill.blade.php, la causa raíz original de
+   ese colapso; este height es la segunda barrera, ya no depende
+   de que los hijos internos midan bien). Un solo tamaño, sin
+   variante "compact": drawer y /carrito comparten esta misma
+   clase, así que ya quedan con el mismo ancho/alto por
+   construcción -- no hay dos implementaciones que mantener
+   sincronizadas. */
+.cart-qty-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  height: 32px;
+  gap: 2px;
+  padding: 0 3px;
+  border-radius: var(--radius-full);
+  background-color: transparent;
+  border: 1.5px solid var(--color-primary);
+  color: var(--color-primary);
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.cart-qty-pill-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .68rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: opacity 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+.cart-qty-pill-btn:hover:not(:disabled) {
+  background-color: rgba(var(--color-primary-rgb), 0.1);
+}
+
+.cart-qty-pill-btn:active:not(:disabled) {
+  transform: scale(0.88);
+}
+
+.cart-qty-pill-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cart-qty-pill-value {
+  min-width: 18px;
+  text-align: center;
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.cart-qty-pill-spinner {
+  min-width: 18px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cart-qty-pill-spinner::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--color-primary-rgb), 0.25);
+  border-top-color: var(--color-primary);
+  animation: product-card-add-spin 0.7s linear infinite;
+}
+
+/* Botón "Vaciar carrito" -- link discreto, no compite con "Proceder al Pago". */
+.cart-clear-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: color .15s ease;
+}
+
+.cart-clear-btn:hover:not(:disabled) {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.cart-clear-btn:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+/* Los 3 bloques visuales de la card-body (marca+nombre / precio / badges grises):
+   .product-card-body agrupa los bloques con espaciado "normal", cada .product-card-block
+   agrupa sus propias filas con espaciado "reducido" -- dos niveles, ambos con tokens
+   ya definidos, no valores sueltos. */
+.product-card-body {
+  gap: var(--spacing-sm);
+}
+
+.product-card-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xxs);
+}
+
+/* Cada fila de abajo usa height (no min-height): con min-height, el contenido real
+   (que hereda line-height:28px de body, ver linea ~168) supera el mínimo y la fila
+   queda más alta que cuando está vacía -- eso es lo que hacía "subir" al elemento
+   siguiente cuando faltaba un dato. height fijo + line-height explícito por elemento
+   asegura la misma altura con o sin contenido. */
+.product-card-row-brand {
+  height: 14px;
+}
+
+.product-card-brand {
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--color-primary);
+  line-height: 1.3;
+}
+
+.product-card-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 400;
+  line-height: 1.3;
+  margin: 0; /* es un <h6>: sin esto hereda margin-bottom de Bootstrap y desalinea el gap del bloque */
+}
+
+/* Tooltip custom para nombres truncados — reemplaza title="" nativo.
+   Reutilizable vía <x-truncate-tooltip>, no exclusivo de la tarjeta de producto.
+   position:fixed + coordenadas calculadas en JS (ver componente): el tooltip se
+   teletransporta a <body>, así que no puede depender de un ancestro relative — y
+   position:fixed es justo lo que necesita para no quedar recortado por el
+   overflow:hidden de la card (.product-card-ui). */
+.truncate-tooltip {
+  position: fixed;
+  z-index: 1000;
+  max-width: 220px;
+  width: max-content;
+  background: var(--color-primary);
+  color: var(--color-text-on-accent);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  line-height: 1.35;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.truncate-tooltip-arrow {
+  position: absolute;
+  left: 16px;
+  width: 8px;
+  height: 8px;
+  background: var(--color-primary);
+  transform: rotate(45deg);
+}
+
+.truncate-tooltip.is-top .truncate-tooltip-arrow {
+  bottom: -4px;
+}
+
+.truncate-tooltip.is-bottom .truncate-tooltip-arrow {
+  top: -4px;
+}
+
+.product-card-row-oldprice {
+  height: 16px;
+}
+
+/* Fila de variante elegida (carrito, Bloque 1.5): mismo criterio que
+   .product-card-row-oldprice -- height fijo, no min-height, para que la fila
+   ocupe lo mismo vacía (sin variante) que con texto. */
+.product-card-row-variant {
+  height: 16px;
+}
+
+.product-card-old-price {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+  line-height: 1.3;
+}
+
+.product-card-row-fromlabel {
+  display: flex;
+  align-items: center;
+}
+
+.product-card-from-label {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--color-text-muted);
+  line-height: 1.3;
+}
+
+.product-card-row-price {
+  display: flex;
+  align-items: center;
+}
+
+/* Bootstrap fs-5/fs-6 no trae line-height propio -- sin esto también heredaría el
+   line-height:28px de body y volvería impredecible la altura fija de arriba. */
+.product-price {
+  line-height: 1.2;
+}
+
+/* Fila de badges informativos (posición 6): espacio reservado incluso vacía, para
+   que la altura de la card no dependa de si el producto tiene badges o no. */
+.product-card-row-infobadges {
+  min-height: 24px;
+}
+
+/* Badge de % de descuento — mismo tinte de Golden Bronze que usan varios badges
+   del catálogo Badge (color_variant "default"), reutilizado a propósito para no sumar
+   un color nuevo. Reutiliza el tamaño/padding/radio de .pd-badge. */
+.discount-badge {
+  background: #F7EEDD;
+  color: #7A5C29;
+  white-space: nowrap;
+}
+
+/* Estado de confirmación tras "Agregar" — un solo elemento, nunca un stepper
+   con partes clickeables/no-clickeables mezcladas. Ajustar cantidad se hace
+   en /carrito, no acá. */
+.btn-added-confirm {
+  /* display:flex vive acá, no como clase d-flex de Bootstrap (que es !important y
+     le gana al display:none inline que pone x-show — por eso se veía siempre visible). */
+  display: flex;
+  background-color: var(--color-primary);
+  color: var(--color-text-on-accent);
+  border-radius: var(--btn-md-radius);
+  font-size: var(--btn-md-font-size);
+}
+
+/* Envuelve cada par de estados que se cross-fadean (Agregar/cantidad, cantidad/Agregado).
+   Los hijos se superponen con position:absolute para que la transición nunca sume alturas
+   ni haga saltar el contenedor mientras uno entra y el otro sale al mismo tiempo. */
+.product-card-swap {
+  position: relative;
+}
+
+.product-card-swap>* {
+  position: absolute;
+  inset: 0;
+}
+
+.product-card-ui {
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  border: 1px solid var(--color-border-subtle);
+  background-color: var(--color-card-bg);
+  transition: border-color 0.2s ease;
+}
+
+/* Sin transform: la tarjeta no se mueve/levanta en hover. Feedback mínimo:
+   el borde pasa a Golden Bronze. */
+.product-card-ui:hover {
+  border-color: var(--color-primary-hover);
+}
+
+.product-card-image-wrap {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  background-color: #f4f1ea;
+  /* Aísla su propio stacking context: la imagen y los controles del carrusel
+     se recortan y componen acá adentro, sin depender de cómo el contenedor
+     padre esté siendo transformado en ese instante. */
+  isolation: isolate;
+}
+
+.product-card-image-wrap img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Carrusel con drag/inercia (estilo webflow.io): viewport recorta, track es la fila
+   de fotos que se traduce en X vía JS (requestAnimationFrame), cada slide ocupa
+   el 100% del ancho. touch-action:pan-y deja que el scroll vertical de la página
+   siga funcionando normal; el arrastre horizontal lo captura JS via pointer events. */
+.product-card-carousel-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.product-card-carousel-viewport:active {
+  cursor: grabbing;
+}
+
+.product-card-carousel-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+.product-card-carousel-slide {
+  flex: 0 0 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.card-carousel-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.85);
+  color: #2b170f;
+  font-size: var(--icon-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.2s ease, background-color 0.2s ease;
+  z-index: 2;
+}
+
+.product-card-ui:hover .card-carousel-arrow {
+  opacity: 1;
+}
+
+.card-carousel-arrow:hover {
+  background: #fff;
+}
+
+.card-carousel-prev {
+  left: 8px;
+}
+
+.card-carousel-next {
+  right: 8px;
+}
+
+/* Dispositivos sin hover (touch): las flechas quedan siempre visibles */
+@media (hover: none) {
+  .card-carousel-arrow {
+    opacity: 1;
+  }
+}
+
+/* =========================================
+   Componente: Slider de Productos (Tiny Slider)
+   ========================================= */
+
+/* Flechas de Navegación Customizadas */
+.btn-slider-nav {
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  background-color: white;
+  color: #2b170f;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+  transition: all 0.3s ease;
+}
+
+.btn-slider-nav:hover {
+  background-color: #2b170f;
+  color: var(--color-primary-hover);
+  border-color: #2b170f;
+}
+
+/* Controles de cantidad recuadrados */
+.btn-qty-rect {
+  border-color: #ced4da;
+  color: #2b170f;
+  background-color: #f8f9fa;
+  transition: all 0.2s ease;
+}
+
+.btn-qty-rect:hover {
+  background-color: #e2dcd9;
+  color: #2b170f;
+}
+
+/* Botón de Agregar al Carrito (Alto Contraste) */
+.btn-add-cart {
+  background-color: #2b170f;
+  color: #ffffff;
+  /* Texto blanco para asegurar legibilidad */
+  border-radius: 8px;
+  transition: all 0.3s ease;
+}
+
+.btn-add-cart:hover {
+  background-color: #4a2c1e;
+  /* Marrón ligeramente más claro */
+  color: var(--color-primary-hover);
+}
+
+/* =========================================
+   Estilo de los "Dots" (Círculos inferiores)
+   ========================================= */
+.tns-nav {
+  text-align: center;
+  margin-top: 15px;
+}
+
+.tns-nav button {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: #d1c9c6;
+  border: none;
+  margin: 0 6px;
+  padding: 0;
+  transition: background-color 0.3s ease;
+}
+
+.tns-nav button.tns-nav-active {
+  background-color: #2b170f;
+}
+
+/* =========================================
+   Control de texto (2 líneas y ellipsis)
+   ========================================= */
+.product-title-lines {
+  font-weight: 600;
+  line-height: 1.4;
+  height: 2.8em;
+  /* Alto fijo para 2 líneas */
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* =========================================
+   Botón Favorito (Alineado con "Agregar")
+   ========================================= */
+.btn-favorite-inline {
+  width: 42px;
+  /* Misma altura que tu botón de agregar / qty selector */
+  height: 42px;
+  border-radius: 50%;
+  /* Mantenemos tu idea circular */
+  background-color: #fcfcfc;
+  border: 1px solid #e0dcd9;
+  color: #2b170f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.btn-favorite-inline:hover {
+  background-color: #2b170f;
+  color: var(--color-primary-hover);
+  border-color: #2b170f;
+}
+
+/* --- SECCIÓN CATEGORÍAS (Estilo Boutique) --- */
+.categories-section {
+  padding: var(--space-xl) 0;
+  background-color: #ffffff;
+}
+
+.section-subtitle {
+  color: var(--color-primary);
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+/* Tarjetas rectangulares verticales */
+.category-card {
+  position: relative;
+  display: block;
+  border-radius: 12px;
+  overflow: hidden;
+  aspect-ratio: 3/4;
+  /* Hace que sean más altas que anchas */
+  text-decoration: none;
+}
+
+.category-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s ease;
+  /* Transición súper suave */
+}
+
+/* Zoom elegante al pasar el mouse */
+.category-card:hover .category-img {
+  transform: scale(1.08);
+}
+
+/* Sombra inferior para que el texto sea legible */
+.category-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(to top, rgba(43, 23, 15, 0.9), transparent);
+  padding: 40px 20px 20px;
+  text-align: center;
+}
+
+.category-name {
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 1.25rem;
+  margin: 0;
+  letter-spacing: 1px;
+}
+
+/* --- FRANJA DE BENEFICIOS (Trust Banner) --- */
+.trust-banner {
+  padding: var(--space-lg) 0;
+  background-color: var(--color-bg-cream);
+}
+
+.trust-item {
+  text-align: center;
+  color: #2b170f;
+  /* Texto e íconos en tu marrón oscuro */
+  padding: 0 15px;
+}
+
+.trust-icon {
+  font-size: 2.2rem !important;
+  /* Tamaño del ícono */
+  margin-bottom: 12px;
+  color: var(--color-primary);
+  /* Tu marrón oscuro */
+  /* Esta es la magia de Google para que el ícono sea sólido en lugar de solo el borde */
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 48;
+}
+
+.trust-title {
+  font-weight: 600;
+  font-size: 1.1rem;
+  margin-bottom: 8px;
+}
+
+.trust-desc {
+  font-size: 0.9rem;
+  opacity: 0.85;
+  /* Un poco más claro para no competir con el título */
+  margin: 0;
+}
+
+/* Separadores entre los beneficios (solo visibles en pantallas grandes) */
+@media (min-width: 992px) {
+  .trust-item {
+    border-right: 1px solid rgba(43, 23, 15, 0.15);
+  }
+
+  .trust-item:last-child {
+    border-right: none;
+  }
+}
+
+/* --- SECCIÓN TESTIMONIOS (Estilo Premium) --- */
+.testimonials-section {
+  padding: var(--space-xl) 0;
+  background-color: #F8F5F0;
+  /* Fondo crema avena para que resalten las tarjetas blancas */
+}
+
+.testimonial-card {
+  background: #ffffff;
+  padding: 40px 30px;
+  border-radius: 16px;
+  box-shadow: 0 15px 40px rgba(43, 23, 15, 0.04);
+  height: 100%;
+  display: flex;
+  /* <-- Activamos flexbox */
+  flex-direction: column;
+  /* <-- Apilamos de arriba hacia abajo */
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.testimonial-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 20px 50px rgba(43, 23, 15, 0.08);
+}
+
+/* El texto ahora empujará el contenido sobrante hacia abajo */
+.testimonial-text {
+  font-size: 1.05rem;
+  line-height: 1.7;
+  color: rgba(43, 23, 15, 0.75);
+  font-style: italic;
+  margin-bottom: 30px;
+  position: relative;
+  flex-grow: 1;
+  /* <-- ESTA ES LA MAGIA: Ocupa todo el espacio vacío */
+}
+
+/* Estrellas Doradas */
+.testimonial-stars {
+  color: var(--color-primary);
+  margin-bottom: 20px;
+  display: flex;
+  gap: 4px;
+}
+
+.testimonial-stars span {
+  font-size: 1.2rem;
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 48;
+  /* Usa las estrellas sólidas de Google */
+}
+
+/* Texto del comentario */
+.testimonial-text {
+  font-size: 1.05rem;
+  line-height: 1.7;
+  color: rgba(43, 23, 15, 0.75);
+  /* Marrón oscuro suavizado */
+  font-style: italic;
+  margin-bottom: 30px;
+  position: relative;
+}
+
+/* Perfil del Autor */
+/* Aseguramos que el perfil siempre se quede anclado abajo */
+.testimonial-author {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  border-top: 1px solid rgba(43, 23, 15, 0.08);
+  padding-top: 20px;
+  margin-top: auto;
+  /* <-- Margen automático para pegarse al fondo */
+}
+
+.author-img {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #F8F5F0;
+}
+
+.author-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.author-name {
+  font-weight: 600;
+  font-size: 1rem;
+  color: #2b170f;
+  margin: 0 0 3px 0;
+}
+
+.author-role {
+  font-size: 0.75rem;
+  color: var(--color-primary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 500;
+  margin: 0;
+}
+
+/* --- SECCIÓN SUSCRIPCIÓN PREMIUM --- */
+.subscription-section {
+  padding: var(--space-xl) 0;
+  background-color: #F8F5F0;
+  /* Fondo crema para que la tarjeta blanca resalte */
+}
+
+.product-slider-section {
+  padding: var(--space-xl) 0;
+  background-color: #F8F5F0;
+  /* Fondo crema para que la tarjeta blanca resalte */
+}
+
+/* Layout de respaldo mientras tiny-slider (tns()) todavía no inicializa: sin esto,
+   los .slider-item quedan apilados a lo alto (display:block por defecto) y "saltan"
+   a una fila horizontal recién cuando tns() corre en DOMContentLoaded. tiny-slider
+   marca el contenedor con la clase .tns-slider al inicializar, así que :not(.tns-slider)
+   deja de aplicar automáticamente ni bien la librería toma el control — sin conflicto
+   con los estilos/anchos que tns() calcula después. */
+.tns-product-slider:not(.tns-slider),
+.lista-productos-estatica:not(.tns-slider) {
+  display: flex;
+  overflow: hidden;
+}
+
+.tns-product-slider:not(.tns-slider) > .slider-item,
+.lista-productos-estatica:not(.tns-slider) > .slider-item {
+  flex: 0 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (min-width: 576px) {
+  .tns-product-slider:not(.tns-slider) > .slider-item,
+  .lista-productos-estatica:not(.tns-slider) > .slider-item { width: 50%; }
+}
+@media (min-width: 768px) {
+  .tns-product-slider:not(.tns-slider) > .slider-item,
+  .lista-productos-estatica:not(.tns-slider) > .slider-item { width: 33.3333%; }
+}
+@media (min-width: 992px) {
+  .tns-product-slider:not(.tns-slider) > .slider-item,
+  .lista-productos-estatica:not(.tns-slider) > .slider-item { width: 25%; }
+}
+@media (min-width: 1200px) {
+  .tns-product-slider:not(.tns-slider) > .slider-item,
+  .lista-productos-estatica:not(.tns-slider) > .slider-item { width: 20%; }
+}
+
+.subscription-card {
+  background-color: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 15px 45px rgba(43, 23, 15, 0.06);
+  overflow: hidden;
+  /* Hace que la imagen respete los bordes redondeados */
+}
+
+/* Etiqueta superior (Badge) */
+.sub-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--color-bg-soft);
+  color: var(--color-primary);
+  padding: 6px 16px;
+  border-radius: 30px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.sub-badge .material-symbols-outlined {
+  font-size: 1.1rem;
+}
+
+/* Textos de la tarjeta */
+.sub-title {
+  color: #2b170f;
+  font-family: var(--font-main);
+  font-size: 2.8rem;
+  font-weight: 700;
+  line-height: 1.1;
+  margin-bottom: 20px;
+}
+
+.sub-desc {
+  color: rgba(43, 23, 15, 0.7);
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+/* Lista de beneficios */
+.sub-benefits {
+  list-style: none;
+  padding: 0;
+  margin: 30px 0;
+}
+
+.sub-benefits li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: #2b170f;
+  font-size: 1rem;
+}
+
+.sub-benefits li .material-symbols-outlined {
+  color: #2E7D32;
+  /* Verde orgánico para el check */
+  font-variation-settings: 'FILL' 1;
+}
+
+/* Botón Dorado Premium */
+.btn-premium-gold {
+  background-color: var(--color-primary);
+  color: var(--color-text-on-accent);
+  border: none;
+  padding: 14px 32px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 1rem;
+  transition: all 0.3s ease;
+}
+
+.btn-premium-gold:hover {
+  background-color: var(--color-primary-hover);
+  color: var(--color-primary);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(var(--color-primary-hover-rgb), 0.3);
+}
+
+/* --- IMAGEN Y TARJETA FLOTANTE --- */
+.sub-image-wrapper {
+  height: 100%;
+  min-height: 450px;
+  position: relative;
+}
+
+.sub-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  /* Asegura que la foto quede bien centrada */
+}
+
+/* Tarjeta oscura flotante */
+.floating-delivery-card {
+  position: absolute;
+  bottom: 30px;
+  right: 30px;
+  background-color: var(--color-bg-dark);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 20px;
+  border-radius: 14px;
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.3);
+  width: 280px;
+}
+
+.truck-icon-wrapper {
+  background-color: var(--color-primary);
+  color: var(--color-text-on-accent);
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.delivery-label {
+  display: block;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.75rem;
+  margin-bottom: 2px;
+}
+
+.delivery-date {
+  color: #ffffff;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+/* Barra de progreso visual */
+.delivery-progress-bg {
+  background-color: rgba(255, 255, 255, 0.15);
+  height: 6px;
+  border-radius: 10px;
+  margin-top: 15px;
+  overflow: hidden;
+}
+
+.delivery-progress-fill {
+  background-color: #4CAF50;
+  /* Verde brillante para indicar que está activo */
+  height: 100%;
+  width: 75%;
+  /* Simula que el pedido ya avanzó */
+  border-radius: 10px;
+}
+
+.delivery-status {
+  display: block;
+  text-align: right;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.7rem;
+  margin-top: 6px;
+}
+
+/* Ajustes para celulares */
+@media (max-width: 991px) {
+  .floating-delivery-card {
+    bottom: 20px;
+    right: 50%;
+    transform: translateX(50%);
+    /* Centra la tarjetita en móviles */
+    width: 90%;
+  }
+}
+
+.option-card {
+  transition: all 0.3s ease;
+  background: white;
+  cursor: pointer;
+}
+
+.option-card:hover {
+  border-color: var(--color-primary) !important;
+  background-color: #fffdf9;
+  transform: translateY(-5px);
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
+
+/* Animación de entrada */
+.fade-in {
+  animation: fadeIn 0.5s forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.match-banner-wrapper {
+  position: relative;
+  height: 220px;
+  /* Altura reducida como pediste */
+  border-radius: 24px;
+  overflow: hidden;
+  /* Imagen de fondo: Reemplaza con una tuya de café o granos */
+  background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.85) 40%, rgba(0, 0, 0, 0.2) 100%),
+    url('https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?q=80&w=2070&auto=format&fit=crop');
+  background-size: cover;
+  background-position: center;
+  transition: transform 0.3s ease;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.match-banner-wrapper:hover {
+  transform: scale(1.01);
+}
+
+.match-banner-wrapper .content-side {
+  z-index: 2;
+}
+
+.match-banner-wrapper h2 {
+  font-size: 1.8rem;
+  letter-spacing: -0.5px;
+}
+
+.highlight-box {
+  border: 2px solid var(--color-primary);
+  padding: 2px 10px;
+  border-radius: 50px;
+  color: var(--color-primary);
+}
+
+.btn-match-cta {
+  display: inline-flex;
+  align-items: center;
+  background-color: var(--color-primary);
+  color: var(--color-text-on-accent);
+  padding: 10px 24px;
+  border-radius: 50px;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  box-shadow: 0 4px 15px rgba(var(--color-primary-rgb), 0.3);
+  transition: all 0.3s ease;
+}
+
+.match-banner-wrapper:hover .btn-match-cta {
+  background-color: var(--color-primary-hover);
+  color: var(--color-primary);
+  box-shadow: 0 6px 20px rgba(var(--color-primary-hover-rgb), 0.5);
+}
+
+/* Ajuste para móviles */
+@media (max-width: 768px) {
+  .match-banner-wrapper {
+    height: auto;
+    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.6) 100%),
+      url('https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?q=80&w=2070&auto=format&fit=crop');
+  }
+
+  .match-banner-wrapper h2 {
+    font-size: 1.5rem;
+  }
+}
+
+/* --- COMPORTAMIENTO MÓVIL (Menos de 768px) --- */
+@media (max-width: 767px) {
+  .testimonials-slider {
+    flex-wrap: nowrap;
+    /* Evita que caigan uno debajo del otro */
+    overflow-x: auto;
+    /* Habilita el scroll horizontal */
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    /* Fuerza a que se detenga exactamente en cada tarjeta */
+    scroll-behavior: smooth;
+    padding-bottom: 10px;
+    /* Espacio para que no se corte la sombra si la tiene */
+
+    /* Oculta la barra de scroll para un look más limpio */
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .testimonials-slider::-webkit-scrollbar {
+    display: none;
+  }
+
+  .testimonials-slider .card-item {
+    scroll-snap-align: center;
+    /* Centra la tarjeta al hacer swipe */
+    min-width: 100%;
+    /* Cada tarjeta ocupa el 100% de la pantalla */
+  }
+}
+
+/* --- ESTILOS DE LOS BOTONES CIRCULARES --- */
+.custom-indicators {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  /* Separación entre puntitos */
+}
+
+.indicator-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: #d1d5db;
+  /* Color gris claro inactivo */
+  border: none;
+  padding: 0;
+  transition: background-color 0.3s ease, transform 0.3s ease;
+  cursor: pointer;
+}
+
+.indicator-dot.active {
+  background-color: #333333;
+  /* Color oscuro activo (cámbialo al color de tu marca) */
+  transform: scale(1.2);
+  /* Efecto sutil de crecimiento */
+}
+
+/* =========================================
+   6. VISTA DE PRODUCTO (Detalle)
+   ========================================= */
+
+/* --- Galería de imágenes --- */
+.product-gallery-main {
+  height: 550px;
+  width: 100%;
+  object-fit: cover;
+  /* Evita que la imagen se deforme */
+  border-radius: 12px;
+  background-color: #fff;
+  transition: opacity 0.3s ease;
+}
+
+.product-thumbnails {
+  /* Oculta la barra de scroll en las miniaturas */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.product-thumbnails::-webkit-scrollbar {
+  display: none;
+}
+
+.thumb-img {
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  opacity: 0.7;
+}
+
+.thumb-img:hover,
+.thumb-img.active {
+  border-color: var(--color-primary);
+  opacity: 1;
+  /* Activas al 100% */
+}
+
+/* Ocultar scrollbar pero permitir desplazamiento si hay muchas fotos */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 0px;
+  background: transparent;
+}
+
+.custom-scrollbar {
+  scrollbar-width: none;
+}
+
+@media (max-width: 767px) {
+  .product-gallery-main {
+    height: 350px;
+    /* Un poco más pequeña en móviles para mejor UX */
+  }
+
+  .product-thumbnails {
+    max-width: 100% !important;
+    max-height: none !important;
+  }
+}
+
+/* --- Tarjetas de productos relacionados --- */
+.related-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  background-color: var(--color-bg-white);
+}
+
+.related-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.05) !important;
+}
+
+/* --- Acciones de compra unificadas (El botón del slider) --- */
+.btn-primary-custom {
+  background-color: var(--color-primary);
+  color: var(--color-text-on-accent);
+  border: none;
+  padding: var(--space-md, 16px);
+  border-radius: var(--radius-md, 8px);
+  font-weight: 600;
+  transition: all 0.3s ease;
+}
+
+.btn-primary-custom:hover {
+  background-color: var(--color-text-main);
+  /* Efecto oscuro elegante */
+  color: var(--color-bg-white);
+  transform: translateY(-2px);
+}
+
+/* Efecto hover para el botón de favoritos (ícono de corazón) */
+.btn-outline-secondary {
+  transition: border-color 0.3s ease;
+}
+
+.btn-outline-secondary:hover {
+  border-color: var(--color-primary) !important;
+}
+
+.btn-outline-secondary:hover .material-symbols-outlined {
+  color: var(--color-primary) !important;
+}
+
+/* =========================================
+   SELECTOR DE CANTIDAD HERRERA (UNIFICADO)
+   ========================================= */
+
+/* Estructura base */
+.herrera-qty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: #ffffff;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-full);
+  /* Forma de píldora elegante */
+  overflow: hidden;
+  transition: border-color 0.3s ease;
+}
+
+.herrera-qty:focus-within {
+  border-color: var(--color-primary);
+}
+
+/* Modificador: Para el detalle de producto (Fijo y más alto) */
+.herrera-qty.qty-detail {
+  width: 120px;
+  height: 46px;
+}
+
+/* Modificador: Para el slider (Ancho completo y más bajo) */
+.herrera-qty.qty-slider {
+  width: 100%;
+  height: 38px;
+}
+
+/* Botones de + y - */
+.herrera-qty .qty-btn {
+  background: transparent;
+  border: none;
+  color: #2b170f;
+  width: 40px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.herrera-qty .qty-btn:hover {
+  background-color: var(--color-bg-soft);
+  color: var(--color-primary);
+}
+
+/* El input numérico */
+.herrera-qty .qty-input {
+  flex-grow: 1;
+  width: 100%;
+  height: 100%;
+  border: none;
+  text-align: center;
+  font-weight: 600;
+  font-size: 1rem;
+  color: #2b170f;
+  background: transparent;
+  outline: none;
+  -moz-appearance: textfield;
+  /* Oculta flechas en Firefox */
+}
+
+/* Oculta las flechas nativas en Chrome/Safari/Edge */
+.herrera-qty .qty-input::-webkit-outer-spin-button,
+.herrera-qty .qty-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Estado bloqueado/deshabilitado para los botones de cantidad */
+.herrera-qty .qty-btn:disabled {
+  color: #d3d3d3;
+  /* Gris claro */
+  cursor: not-allowed;
+  background-color: transparent;
+}
+
+/* Evitar el hover color cuando está bloqueado */
+.herrera-qty .qty-btn:disabled:hover {
+  background-color: transparent;
+  color: #d3d3d3;
+}
+
+@keyframes cartBounce {
+  0% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.3) translateY(-3px);
+  }
+
+  100% {
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animating-cart {
+  animation: cartBounce 0.4s ease-in-out;
+}
+
+/* Contenedor principal de envíos */
+.delivery-card-container {
+  background: #fff;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+
+.delivery-item {
+  transition: background 0.3s ease;
+}
+
+.delivery-item:hover {
+  background-color: rgba(var(--color-primary-rgb), 0.03);
+}
+
+.icon-gold {
+  color: var(--color-primary);
+  font-size: 1.6rem !important;
+}
+
+.text-main {
+  color: var(--color-text-main);
+}
+
+/* El botón de consulta tipo link */
+.btn-consultar {
+  background: none;
+  border: none;
+  color: var(--color-primary);
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 5px 10px;
+  transition: color 0.3s ease;
+}
+
+.btn-consultar:hover {
+  color: var(--color-text-main);
+}
+
+/* Estilos para la lista de provincias en el modal */
+.pointer {
+  cursor: pointer;
+}
+
+.province-item {
+  padding: 14px 20px;
+  border-radius: 12px;
+  margin-bottom: 8px;
+  background: #fdfdfd;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  transition: all 0.2s ease;
+}
+
+.province-item:hover {
+  border-color: var(--color-primary);
+  background-color: var(--color-bg-cream);
+  transform: translateX(5px);
+}
+
+.bg-success-light {
+  background-color: rgba(40, 167, 69, 0.1);
+  color: #28a745;
+}
+
+#districtSearch:focus {
+  border-color: var(--color-primary);
+  box-shadow: none;
+  background: #fff;
+}
+
+/* =========================================
+   7. SECCIÓN DE ESPECIFICACIONES E HISTORIA
+   ========================================= */
+
+/* Caja contenedora de la historia con imagen de fondo */
+.product-story-box {
+  position: relative;
+  background-size: cover;
+  background-position: center;
+  border-radius: 16px;
+  overflow: hidden;
+  min-height: 400px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.05) !important;
+}
+
+/* Degradado lateral marrón cálido (color grano de café tostado/chocolate) solicitado por Senior UI */
+.story-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* Degradado marrón oscuro (ejemplo rico marrón intenso) */
+  background: linear-gradient(to right, rgba(45, 27, 20, 0.95) 0%, rgba(45, 27, 20, 0.6) 50%, rgba(45, 27, 20, 0.0) 100%);
+  transition: background 0.3s ease;
+}
+
+/* Efecto hover suave */
+.product-story-box:hover .story-overlay {
+  background: linear-gradient(to right, rgba(45, 27, 20, 0.98) 0%, rgba(45, 27, 20, 0.7) 50%, rgba(45, 27, 20, 0.1) 100%);
+}
+
+/* Estilo editorial reducido para la cita final */
+.story-quote {
+  max-width: 90%;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  /* Sombra suave para legibilidad del texto blanco */
+}
+
+/* Ajustes Mobile */
+@media (max-width: 991px) {
+  .product-story-box {
+    min-height: 350px;
+  }
+
+  .story-overlay {
+    background: linear-gradient(to bottom, rgba(45, 27, 20, 0.8) 0%, rgba(45, 27, 20, 0.95) 100%);
+    padding: 2rem !important;
+  }
+
+  .story-overlay .col-md-9 {
+    max-width: 100%;
+  }
+
+  .story-quote {
+    font-size: 1rem !important;
+    max-width: 100%;
+  }
+}
+
+/* --- ESTILOS PARA EL ENLACE "LEER MÁS" --- */
+.story-read-more {
+  color: var(--color-primary) !important;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  /* Espacio entre el texto y la flecha */
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  transition: color 0.3s ease;
+}
+
+.story-read-more i {
+  transition: transform 0.2s ease;
+  /* Preparamos la flecha para la animación */
+}
+
+.story-read-more:hover {
+  color: var(--color-primary-hover) !important;
+}
+
+/* Aquí está la magia: al pasar el mouse sobre el enlace, movemos solo la flecha */
+.story-read-more:hover i {
+  transform: translateX(4px);
+}
+
+/* =========================================
+   PÁGINAS LEGALES (Términos, Privacidad)
+   ========================================= */
+
+.legal-content {
+    line-height: 1.8;
+    color: #4a4a4a; /* Gris oscuro para no cansar la vista */
+    font-size: 1rem;
+}
+
+.legal-content h3 {
+    border-bottom: 2px solid var(--color-bg-cream);
+    padding-bottom: 0.5rem;
+    margin-top: 2rem;
+}
+
+.legal-content ul {
+    padding-left: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.legal-content li {
+    margin-bottom: 0.5rem;
+}
+
+/* Menú de navegación lateral */
+.legal-nav .nav-link {
+    color: #6c757d;
+    font-weight: 500;
+    padding: 10px 15px;
+    border-radius: 8px;
+    transition: all 0.2s ease;
+    margin-bottom: 5px;
+}
+
+.legal-nav .nav-link:hover {
+    background-color: #fff;
+    color: var(--color-text-main);
+}
+
+.legal-nav .nav-link.active {
+    background-color: var(--color-bg-dark); /* Fondo oscuro Herrera */
+    color: #fff;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+}
+
+/* Badge de estado de pedido (x-order-status-badge) -- mismos 5 estados que el
+   tracker del Step 4 del checkout (Validando/En preparación/En camino/Entregado)
+   más Cancelado. Tinte suave + texto sólido del mismo tono, en vez de los colores
+   default de Bootstrap (text-bg-warning, etc.) usados en /perfil y Filament, para
+   que se vea integrado con la paleta Stormy Teal / Golden Bronze del storefront. */
+.order-status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.35rem 0.9rem;
+    border-radius: var(--radius-full);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.order-status-badge.is-pending {
+    background-color: rgba(var(--color-primary-hover-rgb), 0.14);
+    color: var(--color-primary-hover-dark);
+}
+
+.order-status-badge.is-processing {
+    background-color: rgba(var(--color-primary-rgb), 0.10);
+    color: var(--color-primary);
+}
+
+.order-status-badge.is-shipped {
+    background-color: rgba(var(--color-primary-rgb), 0.20);
+    color: var(--color-primary-dark);
+}
+
+.order-status-badge.is-completed {
+    background-color: var(--color-primary);
+    color: var(--color-text-on-accent);
+}
+
+.order-status-badge.is-cancelled {
+    background-color: rgba(220, 53, 69, 0.10);
+    color: #b02a37;
+}

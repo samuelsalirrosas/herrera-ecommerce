@@ -1,0 +1,182 @@
+@props(['product', 'compact' => false])
+
+@php
+    $cardImages = [];
+    if (!empty($product->image)) {
+        $cardImages[] = asset('storage/' . $product->image);
+    }
+    if (!empty($product->images) && is_array($product->images)) {
+        foreach ($product->images as $galleryImg) {
+            $cardImages[] = asset('storage/' . $galleryImg);
+        }
+    }
+    if (empty($cardImages)) {
+        $cardImages[] = asset('images/producto-cafe.png');
+    }
+@endphp
+
+<div class="card h-100 product-card-ui">
+
+    <div class="product-card-image-wrap"
+        x-data="{
+            addExpanded: false,
+            @if(count($cardImages) > 1)
+            images: {{ json_encode($cardImages) }},
+            current: 0,
+            dragging: false,
+            dragMoved: false,
+            dragStartX: 0,
+            dragOffsetPx: 0,
+            velocityLog: [],
+            trackWidth: 0,
+            rafId: null,
+
+            initCarousel() {
+                this.trackWidth = this.$refs.viewport.offsetWidth;
+                window.addEventListener('resize', () => { this.trackWidth = this.$refs.viewport.offsetWidth; });
+            },
+
+            setTrackX(px) {
+                if (this.$refs.track) this.$refs.track.style.transform = 'translateX(' + px + 'px)';
+            },
+
+            onPointerDown(e) {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                // Corta la propagación acá: si la card vive dentro de un tiny-slider
+                // (slider del home / recomendados), su propio mouseDrag:true también
+                // escucha en el contenedor y de lo contrario interpretaría este mismo
+                // gesto como un swipe del carrusel de PRODUCTOS, no de fotos.
+                e.stopPropagation();
+                cancelAnimationFrame(this.rafId);
+                this.dragging = true;
+                this.dragMoved = false;
+                this.dragStartX = e.clientX;
+                this.dragOffsetPx = 0;
+                this.velocityLog = [{ x: e.clientX, t: performance.now() }];
+            },
+
+            onPointerMove(e) {
+                if (!this.dragging) return;
+                e.stopPropagation();
+                const dx = e.clientX - this.dragStartX;
+                if (Math.abs(dx) > 4) this.dragMoved = true;
+                this.dragOffsetPx = dx;
+                this.velocityLog.push({ x: e.clientX, t: performance.now() });
+                if (this.velocityLog.length > 3) this.velocityLog.shift();
+                this.setTrackX(-this.current * this.trackWidth + this.dragOffsetPx);
+            },
+
+            onPointerUp(e) {
+                if (!this.dragging) return;
+                e.stopPropagation();
+                this.dragging = false;
+
+                let velocity = 0;
+                if (this.velocityLog.length >= 2) {
+                    const a = this.velocityLog[0];
+                    const b = this.velocityLog[this.velocityLog.length - 1];
+                    const dt = b.t - a.t;
+                    if (dt > 0) velocity = (b.x - a.x) / dt;
+                }
+
+                const distanceThreshold = this.trackWidth * 0.2;
+                const velocityThreshold = 0.4;
+
+                let target = this.current;
+                if (this.dragOffsetPx < -distanceThreshold || velocity < -velocityThreshold) {
+                    target = Math.min(this.current + 1, this.images.length - 1);
+                } else if (this.dragOffsetPx > distanceThreshold || velocity > velocityThreshold) {
+                    target = Math.max(this.current - 1, 0);
+                }
+
+                this.goTo(target);
+            },
+
+            goToWrapped(i) {
+                this.goTo((i + this.images.length) % this.images.length);
+            },
+
+            goTo(target) {
+                cancelAnimationFrame(this.rafId);
+                const startOffset = this.dragOffsetPx + (target - this.current) * this.trackWidth;
+                this.current = target;
+                this.dragOffsetPx = 0;
+
+                const duration = 480;
+                const startTime = performance.now();
+                const ease = window.herreraEaseOutSoft || (function (t) { return t; });
+                const base = -this.current * this.trackWidth;
+
+                const step = (now) => {
+                    const t = Math.min((now - startTime) / duration, 1);
+                    const eased = ease(t);
+                    this.setTrackX(base + startOffset * (1 - eased));
+                    if (t < 1) {
+                        this.rafId = requestAnimationFrame(step);
+                    } else {
+                        this.setTrackX(base);
+                    }
+                };
+                this.rafId = requestAnimationFrame(step);
+            }
+            @endif
+        }"
+        @cart-pill-toggle="addExpanded = $event.detail.show"
+        @if(count($cardImages) > 1) x-init="initCarousel()" @endif>
+
+        {{-- Oscurece la foto cuando la pill está expandida O cuando el mouse está sobre
+             el círculo "+" (aunque todavía no haya cantidad). addExpanded vive acá (en
+             el wrap) porque el overlay necesita cubrir TODA la imagen -- .product-card-add
+             es una cajita chica anclada a la esquina, no un ancestro útil para un
+             inset:0 a pantalla completa. Se sincroniza vía evento (cart-pill-toggle)
+             disparado por un $watch en .product-card-add, sin tocar su lógica interna. --}}
+        <div x-show="addExpanded" x-transition.opacity.duration.250ms
+            class="product-card-image-overlay" style="display: none;"></div>
+
+        @if($product->principalBadges->isNotEmpty())
+        <x-badge-row class="product-card-badges">
+            @foreach(\App\Models\Badge::sortForDisplay($product->principalBadges)->take(2) as $badge)
+            <span class="pd-badge {{ $badge->cssClass() }}">{{ $badge->name }}</span>
+            @endforeach
+        </x-badge-row>
+        @endif
+
+        <x-product-add-circle :product="$product" :compact="$compact" />
+
+        @if(count($cardImages) > 1)
+        <a href="{{ route('product.show', $product->slug ?? '#') }}" class="d-block h-100" draggable="false"
+            @click="if (dragMoved) { $event.preventDefault(); }"
+            @dragstart.prevent>
+            <div class="product-card-carousel-viewport" x-ref="viewport" draggable="false"
+                @pointerdown="onPointerDown($event)"
+                @pointermove.window="onPointerMove($event)"
+                @pointerup.window="onPointerUp($event)"
+                @pointercancel.window="onPointerUp($event)"
+                @dragstart.prevent
+                @mousedown.stop
+                @touchstart.stop>
+                <div class="product-card-carousel-track" x-ref="track">
+                    @foreach($cardImages as $img)
+                    <img src="{{ $img }}" alt="{{ $product->name }}" class="product-card-carousel-slide" draggable="false">
+                    @endforeach
+                </div>
+            </div>
+        </a>
+
+        <button type="button" class="card-carousel-arrow card-carousel-prev" aria-label="{{ __('producto.prev_photo') }}"
+            @click.prevent.stop="goToWrapped(current - 1)">
+            <i class="fas fa-chevron-left"></i>
+        </button>
+        <button type="button" class="card-carousel-arrow card-carousel-next" aria-label="{{ __('producto.next_photo') }}"
+            @click.prevent.stop="goToWrapped(current + 1)">
+            <i class="fas fa-chevron-right"></i>
+        </button>
+        @else
+        <a href="{{ route('product.show', $product->slug ?? '#') }}" class="d-block h-100">
+            <img src="{{ $cardImages[0] }}" alt="{{ $product->name }}">
+        </a>
+        @endif
+    </div>
+
+    <x-product-info-block :product="$product" :compact="$compact" />
+</div>

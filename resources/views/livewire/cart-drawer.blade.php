@@ -1,0 +1,455 @@
+<div x-data="{ show: false }"
+     x-on:open-cart-drawer.window="show = true"
+     x-on:keydown.escape.window="show = false"
+     x-effect="document.documentElement.classList.toggle('cart-drawer-open', show)">
+    <style>
+        /* Overlay/panel se quedan siempre en el DOM (nunca ocultos con una condicional
+           de Blade) para poder animar opacity/transform con una transición CSS normal
+           en vez de que aparezcan de golpe -- mismo criterio que .variant-picker-overlay. */
+        .cart-drawer-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, .6);
+            z-index: 1060;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .25s ease;
+        }
+
+        .cart-drawer-overlay.is-open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Mismo criterio que html.skeleton-loading (ver public/css/style.css,
+           usado en el skeleton de Home): bloquea el scroll de la página de fondo
+           mientras el panel está abierto. Se activa/desactiva vía x-effect en el
+           x-data de más abajo, siguiendo a "show". */
+        html.cart-drawer-open,
+        html.cart-drawer-open body {
+            overflow: hidden;
+        }
+
+        .cart-drawer-panel {
+            position: fixed;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1061;
+            width: 100%;
+            max-width: 420px;
+            background-color: var(--color-modal-bg);
+            display: flex;
+            flex-direction: column;
+            transform: translateX(100%);
+            transition: transform .35s cubic-bezier(.25, .8, .25, 1);
+        }
+
+        .cart-drawer-panel.is-open {
+            transform: translateX(0);
+        }
+
+        .cart-drawer-header {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: var(--spacing-lg) var(--spacing-lg) var(--spacing-md);
+            border-bottom: 1px solid var(--color-border-subtle);
+        }
+
+        .cart-drawer-title {
+            margin: 0;
+            font-weight: 600;
+            font-size: var(--text-lg);
+            color: var(--color-text-main);
+        }
+
+        .cart-drawer-body {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            padding: 0 var(--spacing-lg);
+        }
+
+        /* align-items:center (no flex-start) para que la imagen quede centrada
+           respecto al bloque de texto (nombre+presentación+qty) -- el ícono de
+           eliminar y el precio/subtotal, al vivir en .cart-drawer-item-side con
+           align-self:stretch, no se ven afectados por este center: se reparten
+           arriba/abajo con su propio justify-content:space-between interno. */
+        .cart-drawer-item {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-md);
+            padding: var(--spacing-md) 0;
+            border-bottom: 1px solid var(--color-border-subtle);
+        }
+
+        .cart-drawer-item:last-child {
+            border-bottom: none;
+        }
+
+        /* Tamaño fijo y cuadrado, SIN depender de la altura del bloque de texto
+           hermano (nombre+presentación+qty) -- ese bloque puede tener 2 o 3
+           líneas según si el producto tiene variante, y un align-self:stretch
+           acá antes hacía que la imagen creciera/deformara según cada fila. Con
+           width+height fijos, la imagen mantiene 1:1 siempre y el
+           align-items:center ya heredado de .cart-drawer-item (no hay override
+           acá) la centra verticalmente contra ese bloque, sin estirarla. */
+        .cart-drawer-item-img {
+            width: 64px;
+            height: 64px;
+            border-radius: var(--radius-md);
+            object-fit: cover;
+            flex-shrink: 0;
+            background-color: var(--color-bg-cream);
+        }
+
+        /* Placeholder gris cuando la imagen no cargó (404/archivo faltante) --
+           el onerror del <img> quita el src y agrega esta clase; sin src, el
+           navegador no dibuja el ícono de "imagen rota", solo queda el fondo.
+           Gris derivado de --color-text-muted (no un hex nuevo fuera de la
+           paleta), a baja opacidad para que se lea como superficie neutra. */
+        .cart-drawer-item-img.is-broken {
+            background-color: rgba(106, 106, 106, 0.15);
+        }
+
+        /* Nombre + presentación + quantity agrupados y compactos. gap chico +
+           line-height ajustado en cada línea -- el line-height por defecto del
+           texto agrega más aire visual que el gap del flex por sí solo. */
+        .cart-drawer-item-info {
+            flex: 1 1 auto;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .cart-drawer-item-name {
+            font-weight: 600;
+            font-size: var(--text-sm);
+            line-height: 1.2;
+            color: var(--color-text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .cart-drawer-item-variant {
+            font-size: var(--text-sm);
+            line-height: 1.2;
+            color: var(--color-text-muted);
+        }
+
+        /* Columna derecha: ícono de eliminar arriba, precio/subtotal abajo (a la
+           altura del quantity) -- stretch para ocupar el alto completo de la fila
+           pese a que el padre centra verticalmente por defecto. */
+        .cart-drawer-item-side {
+            flex-shrink: 0;
+            align-self: stretch;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            justify-content: space-between;
+        }
+
+        /* flex column con gap 0 (no solo display:block) para que el precio y el
+           tachado se lean como un solo bloque -- el line-height por defecto de
+           cada línea, no un margin/gap explícito, es lo único que los separa. */
+        .cart-drawer-item-price-block {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 0;
+            text-align: right;
+        }
+
+        .cart-drawer-item-subtotal {
+            font-size: var(--text-sm);
+            font-weight: 700;
+            line-height: 1.2;
+            color: #2b170f;;
+        }
+
+        .cart-drawer-item-oldprice {
+            font-size: var(--text-xs);
+            line-height: 1.2;
+            color: var(--color-text-muted);
+            text-decoration: line-through;
+        }
+
+        /* Ícono de eliminar: tono neutro (nunca rojo -- ese color invita al
+           clic, justo lo contrario de lo que se quiere acá). Mismo tinte suave
+           de marca que ya usa el resto del sitio para hover, no un color de
+           alerta genérico. */
+        .cart-drawer-remove-btn {
+            flex-shrink: 0;
+            width: 28px;
+            height: 28px;
+            border: none;
+            background: transparent;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--color-text-muted);
+            transition: background-color .15s ease, color .15s ease;
+        }
+
+        .cart-drawer-remove-btn:hover {
+            background-color: rgba(var(--color-primary-rgb), 0.08);
+            color: var(--color-primary);
+        }
+
+        .cart-drawer-empty {
+            padding: var(--spacing-2xl) 0;
+            text-align: center;
+            color: var(--color-text-muted);
+        }
+
+        .cart-drawer-empty i {
+            font-size: 2.5rem;
+            color: var(--color-border-subtle);
+            margin-bottom: var(--spacing-md);
+            display: block;
+        }
+
+        .cart-drawer-empty-title {
+            font-weight: 600;
+            color: var(--color-text-main);
+        }
+
+        .cart-drawer-empty-desc {
+            font-weight: 400;
+            color: var(--color-text-muted);
+        }
+
+        .cart-drawer-footer {
+            flex: 0 0 auto;
+            padding: var(--spacing-lg);
+            border-top: 1px solid var(--color-border-subtle);
+        }
+
+        .cart-drawer-total-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: var(--spacing-md);
+        }
+
+        .cart-drawer-total-label {
+            font-weight: 600;
+            font-size: var(--text-base);
+            color: var(--color-text-main);
+        }
+
+        .cart-drawer-total-amount {
+            font-weight: 700;
+            font-size: var(--text-base);
+            color: var(--color-primary);
+        }
+
+        /* Botón "Seguir comprando": mismo tratamiento que .btn-continue-shopping de
+           /carrito (ver cart-component.blade.php) -- sin relleno ni borde, texto en
+           verde de marca, hover con tinte suave del mismo color, misma altura (48px)
+           que ese botón y que "Proceder al Pago" acá abajo. */
+        .cart-drawer-btn-text {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 48px;
+            padding: 0 var(--btn-md-padding-x);
+            margin-top: var(--spacing-sm);
+            border-radius: var(--btn-md-radius);
+            border: none;
+            background-color: transparent;
+            color: var(--color-primary);
+            font-weight: 600;
+            font-size: var(--btn-md-font-size);
+            transition: background-color .2s ease;
+        }
+
+        .cart-drawer-btn-text:hover {
+            background-color: rgba(var(--color-primary-rgb), 0.08);
+            color: var(--color-primary);
+        }
+
+        /* Botón "Proceder al Pago": mismo color y altura que .btn-step-advance de
+           /carrito (botón "Continuar", ver cart-component.blade.php) -- mismo
+           background-color, radio de pastilla y 48px de alto, no el estilo/altura
+           que trae la clase Bootstrap ".btn" por defecto. */
+        .cart-drawer-checkout-btn {
+            background-color: var(--color-primary);
+            color: var(--color-text-on-accent);
+            border: none;
+            border-radius: var(--radius-full);
+            height: 48px;
+            padding: 0 15px;
+            font-weight: 600;
+            transition: background-color 0.3s ease;
+        }
+
+        .cart-drawer-checkout-btn:hover {
+            background-color: var(--color-primary-dark);
+            color: var(--color-text-on-accent);
+        }
+
+        /* Estado de carga de "Proceder al Pago" -- mismo botón, mismo w-100/height, solo
+           cambia el contenido interno (texto <-> spinner) y una atenuación sutil, sin
+           sombras. pointer-events:none es la barrera real contra doble clic; el guard en
+           @click de arriba es un respaldo por si el navegador dispara el click antes de
+           que la clase alcance a aplicarse. */
+        .cart-drawer-checkout-btn.is-loading {
+            opacity: .75;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        /* Nota: NO usar la utilidad ".d-inline-flex" de Bootstrap acá -- es "!important"
+           y le gana al "display:none" inline que pone x-show para ocultar este span,
+           dejando el spinner y el texto normal visibles al mismo tiempo. */
+        .cart-drawer-checkout-loading {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        /* Alerta "envío gratis": mismo tinte suave de marca que usa el resto del
+           sitio para fondos "soft" (rgba de --color-primary-rgb a baja opacidad),
+           nunca colores de alerta genéricos. Sin box-shadow. */
+        .cart-drawer-free-shipping {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-sm);
+            margin-bottom: var(--spacing-md);
+            padding: var(--spacing-sm) var(--spacing-md);
+            background-color: rgba(var(--color-primary-rgb), 0.08);
+            border: 1px solid rgba(var(--color-primary-rgb), 0.3);
+            border-radius: var(--radius-md);
+            color: var(--color-text-main);
+            font-weight: 400;
+            font-size: var(--text-xs);
+        }
+
+        .cart-drawer-free-shipping i {
+            color: var(--color-primary);
+            font-size: var(--text-sm);
+        }
+
+        /* line-height reducido: cuando el texto envuelve a 2 líneas, el
+           line-height por defecto (~1.5) deja un espacio excesivo entre ellas. */
+        .cart-drawer-free-shipping span {
+            line-height: 1.25;
+        }
+
+        /* Solo la parte "envío gratis" del mensaje lleva peso -- el resto de la
+           frase queda en 400 (heredado del contenedor). */
+        .cart-drawer-free-shipping strong {
+            font-weight: 600;
+        }
+
+    </style>
+
+    <div class="cart-drawer-overlay" :class="{ 'is-open': show }" @click="show = false"></div>
+
+    <aside class="cart-drawer-panel" :class="{ 'is-open': show }" role="dialog" aria-modal="true" aria-label="{{ __('carrito.title') }}">
+        <div class="cart-drawer-header">
+            <h5 class="cart-drawer-title">{{ __('carrito.drawer_title', ['count' => $totalUnits]) }}</h5>
+            <div class="d-flex align-items-center gap-3">
+                @if(count($cartItems) > 0)
+                    <x-cart-clear-button />
+                @endif
+                <button type="button" class="icon-close-btn" @click="show = false" aria-label="{{ __('auth.close_aria') }}">
+                    <x-icon-close aria-hidden="true" />
+                </button>
+            </div>
+        </div>
+
+        <div class="cart-drawer-body">
+            @forelse($cartItems as $item)
+                <div class="cart-drawer-item" wire:key="cart-drawer-item-{{ $item['cart_id'] }}">
+                    <img class="cart-drawer-item-img" src="{{ asset($item['image']) }}" alt="{{ $item['name'] }}"
+                         onerror="this.onerror=null; this.removeAttribute('src'); this.classList.add('is-broken');">
+
+                    <div class="cart-drawer-item-info">
+                        <span class="cart-drawer-item-name">{{ $item['name'] }}</span>
+                        @if($item['variant'])
+                            <span class="cart-drawer-item-variant">{{ $item['variant'] }}</span>
+                        @endif
+                        <x-cart-qty-pill :cart-id="$item['cart_id']" :qty="$item['qty']" />
+                    </div>
+
+                    <div class="cart-drawer-item-side">
+                        <button type="button" wire:click="removeItem('{{ $item['cart_id'] }}')" class="cart-drawer-remove-btn" title="{{ __('carrito.remove_item') }}">
+                            <x-icon-trash />
+                        </button>
+
+                        <div class="cart-drawer-item-price-block">
+                            <span class="cart-drawer-item-subtotal">S/ {{ number_format($item['subtotal'], 2) }}</span>
+                            @if($item['original_subtotal'])
+                                <span class="cart-drawer-item-oldprice">S/ {{ number_format($item['original_subtotal'], 2) }}</span>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            @empty
+                <div class="cart-drawer-empty">
+                    <i class="fas fa-shopping-basket" aria-hidden="true"></i>
+                    <p class="mb-1 cart-drawer-empty-title">{{ __('carrito.empty_title') }}</p>
+                    <p class="mb-0 cart-drawer-empty-desc">{{ __('carrito.empty_desc') }}</p>
+                </div>
+            @endforelse
+        </div>
+
+        <div class="cart-drawer-footer">
+            @if(count($cartItems) > 0)
+                <div class="cart-drawer-total-row">
+                    <span class="cart-drawer-total-label">{{ __('carrito.total') }}</span>
+                    <span class="cart-drawer-total-amount">S/ {{ number_format($cartTotal, 2) }}</span>
+                </div>
+
+                @if($envioGratisAplica)
+                    <div class="cart-drawer-free-shipping">
+                        <i class="fas fa-truck" aria-hidden="true"></i>
+                        <span>{!! __('carrito.free_shipping_alert') !!}</span>
+                    </div>
+                @endif
+
+                {{-- wire:loading.class reusa el mismo .is-loading que ya activa el guard
+                     "checkingOut" de Alpine (pointer-events:none, cursor:not-allowed, opacity) --
+                     mientras un +/- de cantidad (<x-cart-qty-pill>) o un eliminar están en vuelo,
+                     este link queda bloqueado igual que cuando ya se hizo clic en él, para no
+                     navegar a /carrito con un total que está a punto de cambiar. --}}
+                <a href="{{ route('cart.index') }}"
+                   class="btn cart-drawer-checkout-btn w-100 d-flex justify-content-center align-items-center"
+                   x-data="{ checkingOut: false }"
+                   :class="{ 'is-loading': checkingOut }"
+                   :aria-disabled="checkingOut ? 'true' : 'false'"
+                   wire:loading.class="is-loading" wire:target="updateQuantity, removeItem"
+                   @click="
+                        if (checkingOut) { $event.preventDefault(); return; }
+                        checkingOut = true;
+                        // Salvavidas: si por lo que sea la navegación nunca ocurre (bloqueada,
+                        // error de red), el botón no debe quedar deshabilitado para siempre.
+                        setTimeout(() => checkingOut = false, 10000);
+                   ">
+                    <span x-show="!checkingOut">{{ __('carrito.checkout_button_go_to_cart') }}</span>
+                    <span x-show="checkingOut" x-cloak class="cart-drawer-checkout-loading">
+                        <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>{{ __('carrito.checkout_button_processing') }}
+                    </span>
+                </a>
+            @endif
+
+            {{-- Carrito vacío: "Carrito Vacío" (deshabilitado) desaparece y este link pasa a
+                 ser el CTA principal (mismo estilo que "Ir al carrito" de arriba), con el
+                 texto "Descubrir productos" -- con productos, se mantiene como link
+                 secundario de texto "Seguir comprando", igual que antes. --}}
+            <a href="{{ route('tienda') }}"
+               class="{{ count($cartItems) > 0 ? 'cart-drawer-btn-text text-decoration-none' : 'btn cart-drawer-checkout-btn w-100 d-flex justify-content-center align-items-center' }}"
+               @click="show = false">
+                {{ count($cartItems) > 0 ? __('carrito.continue_shopping') : __('carrito.discover_products') }}
+            </a>
+        </div>
+    </aside>
+</div>

@@ -1,0 +1,36 @@
+<?php
+
+return [
+    'timeline' => [
+        1 => ['label' => 'Carro de compras', 'sub' => 'Revisa tus productos'],
+        2 => ['label' => 'Entrega', 'sub' => 'Elige dónde recibir tu compra'],
+        3 => ['label' => 'Pago', 'sub' => 'Elige cómo vas a pagar'],
+    ],
+
+    'title' => 'Carrito de compras',
+    'drawer_title' => 'Tu Carrito (:count)',
+    'empty_title' => 'Todavía no tienes productos en tu carrito',
+    'empty_desc' => 'Revisa todos los productos que tenemos para ti.',
+    'continue_shopping' => 'Seguir comprando',
+    'discover_products' => 'Descubrir productos',
+    'recommended_title' => 'Te podría interesar',
+    'view_more' => 'Ver más',
+    'summary_title' => 'Resumen de compra',
+    'subtotal' => 'Subtotal',
+    'total' => 'Total',
+    'remove_item' => 'Eliminar producto',
+    'clear_cart' => 'Vaciar carrito',
+    'decrease_qty' => 'Reducir cantidad',
+    'increase_qty' => 'Aumentar cantidad',
+    'subtotal_item' => 'Subtotal',
+
+    'checkout_button_proceed' => 'Proceder al Pago',
+    'checkout_button_continue' => 'Continuar',
+    'checkout_button_go_to_cart' => 'Ir al carrito',
+    'checkout_button_processing' => 'Procesando...',
+    'free_shipping_alert' => '¡Tu pedido cumple los requisitos para <strong>envío gratis</strong>!',
+    'not_free_shipping_alert' => 'Podrás ver el costo de envío en el siguiente paso.',
+
+    'orphan_single' => '":name" ya no está disponible en su presentación anterior y fue removido del carrito. Vuelve a agregarlo desde la tienda.',
+    'orphan_multiple' => 'Algunos productos (:names) ya no están disponibles en su presentación anterior y fueron removidos del carrito. Vuelve a agregarlos desde la tienda.',
+];

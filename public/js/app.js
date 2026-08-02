@@ -1,16 +1,3 @@
-// --- VARIABLES DE CONFIGURACIÓN ---
-const shippingPrices = {
-    "Miraflores": 10.00,
-    "San Isidro": 10.00,
-    "Surco": 12.00,
-    "La Molina": 15.00,
-    "Los Olivos": 18.00,
-    "San Miguel": 12.00,
-    "Otros (Provincia)": 25.00
-};
-
-const pickupLocations = ["Sede Miraflores", "Sede Surco", "Sede San Miguel", "Sede Los Olivos", "Sede Chanchamayo"];
-
 // --- EASING COMPARTIDO (carrusel de producto con drag/inercia) ---
 // Resuelve la misma curva que un cubic-bezier() de CSS pero como función JS,
 // para usar con requestAnimationFrame en vez de una transición CSS estática
@@ -126,14 +113,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    // --- 3. FECHA DINÁMICA DE SUSCRIPCIÓN ---
-    const fechaDinamicaEl = document.getElementById('fecha-entrega-dinamica');
-    if (fechaDinamicaEl) {
-        let fechaActual = new Date();
-        fechaActual.setMonth(fechaActual.getMonth() + 1);
-        fechaDinamicaEl.textContent = fechaActual.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
-    }
-
     // --- 5. LÓGICA DE TESTIMONIOS (MÓVIL) ---
     const testSlider = document.getElementById('testimonialsSlider');
     const dots = document.querySelectorAll('.indicator-dot');
@@ -169,85 +148,268 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    // --- LÓGICA DEL MODAL DE ENTREGAS ---
-    const deliveryModal = document.getElementById('deliveryModal');
-    if (deliveryModal) {
-        deliveryModal.addEventListener('show.bs.modal', function (event) {
-            const button = event.relatedTarget;
-            const type = button.getAttribute('data-type');
-            const modalTitle = document.getElementById('modalTitle');
-            const modalBody = document.getElementById('modalBody');
+    // Los modales #shippingModal y #deliveryModal (retiro en tienda) ahora se
+    // renderizan desde Blade/Livewire (ver ProductDetail.php y
+    // product-detail.blade.php) -- ya no necesitan JS para poblar su contenido.
 
-            if (type === 'shipping') {
-                modalTitle.innerText = '¿A dónde lo enviamos?';
-                let districtsHTML = '';
-                for (const [distrito, precio] of Object.entries(shippingPrices)) {
-                    districtsHTML += `
-                        <div class="province-item pointer" onclick="selectShipping('${distrito}', ${precio})">
-                            <span>${distrito}</span>
-                            <strong class="text-main">S/ ${precio.toFixed(2)}</strong>
-                        </div>`;
-                }
+    // --- 6. STORIES DEL HOME (VISOR TIPO INSTAGRAM) ---
+    // #storiesData solo existe en welcome.blade.php cuando hay stories activas
+    // (ver App\Models\Story). Un progreso único (requestAnimationFrame) maneja
+    // tanto fotos (duración fija configurada en Filament) como videos (duración
+    // real del archivo, detectada al cargar metadata).
+    (function initStoryViewer() {
+        const dataEl = document.getElementById('storiesData');
+        const viewer = document.getElementById('storyViewer');
+        if (!dataEl || !viewer) return;
 
-                modalBody.innerHTML = `
-                    <div class="mb-3">
-                        <input type="text" class="form-control rounded-pill border-light bg-light px-4" placeholder="Busca tu distrito..." id="districtSearch">
-                    </div>
-                    <div class="province-list" id="districtList">${districtsHTML}</div>`;
-                
-                // Búsqueda en tiempo real
-                document.getElementById('districtSearch').addEventListener('input', function(e) {
-                    const term = e.target.value.toLowerCase();
-                    document.querySelectorAll('.province-item').forEach(item => {
-                        item.style.display = item.innerText.toLowerCase().includes(term) ? 'flex' : 'none';
-                    });
-                });
-            } else {
-                modalTitle.innerText = 'Selecciona una sede';
-                modalBody.innerHTML = `<div class="province-list">` + 
-                    pickupLocations.map(loc => `
-                    <div class="province-item pointer" onclick="selectPickup('${loc}')">
-                        <span>${loc}</span>
-                        <span class="badge bg-success-light">Gratis</span>
-                    </div>`).join('') + `</div>`;
+        let stories;
+        try {
+            stories = JSON.parse(dataEl.textContent);
+        } catch (e) {
+            return;
+        }
+        if (!Array.isArray(stories) || stories.length === 0) return;
+
+        const progressRow = document.getElementById('storyProgressRow');
+        const avatarEl = document.getElementById('storyViewerAvatar');
+        const titleEl = document.getElementById('storyViewerTitle');
+        const mediaEl = document.getElementById('storyViewerMedia');
+        const playPauseBtn = document.getElementById('storyViewerPlayPause');
+        const playPauseIcon = document.getElementById('storyViewerPlayPauseIcon');
+        const prevBtn = viewer.querySelector('[data-story-prev]');
+        const nextBtn = viewer.querySelector('[data-story-next]');
+
+        let storyIndex = 0;
+        let itemIndex = 0;
+        let rafId = null;
+        let startTime = null;
+        // Cuánto del progreso actual ya se consumió antes de la pausa más
+        // reciente (ms) -- permite retomar el conteo donde quedó en vez de
+        // reiniciar la barra de progreso al reanudar.
+        let elapsedOffset = 0;
+        let currentDurationMs = 5000;
+        let activeVideo = null;
+        let isPaused = false;
+
+        function updatePlayPauseIcon() {
+            playPauseIcon.textContent = isPaused ? 'play_arrow' : 'pause';
+        }
+
+        function clearTimer() {
+            if (rafId) cancelAnimationFrame(rafId);
+            rafId = null;
+            startTime = null;
+            if (activeVideo) {
+                activeVideo.pause();
+                activeVideo = null;
             }
+        }
+
+        function pausePlayback() {
+            if (isPaused || !rafId) return;
+            elapsedOffset += performance.now() - startTime;
+            cancelAnimationFrame(rafId);
+            rafId = null;
+            startTime = null;
+            if (activeVideo) activeVideo.pause();
+            isPaused = true;
+            updatePlayPauseIcon();
+        }
+
+        function resumePlayback() {
+            if (!isPaused) return;
+            isPaused = false;
+            startTime = null;
+            rafId = requestAnimationFrame(tick);
+            if (activeVideo) activeVideo.play().catch(() => {});
+            updatePlayPauseIcon();
+        }
+
+        function togglePlayback() {
+            isPaused ? resumePlayback() : pausePlayback();
+        }
+
+        function buildProgressBars(count) {
+            progressRow.innerHTML = '';
+            for (let i = 0; i < count; i++) {
+                const bar = document.createElement('div');
+                bar.className = 'story-progress-bar';
+                bar.innerHTML = '<span class="story-progress-fill"></span>';
+                progressRow.appendChild(bar);
+            }
+        }
+
+        // Oculta prev/next cuando no hay a dónde ir -- prev en el primer item
+        // de la primera story, next en el último item de la última story.
+        // Dentro de una misma story con varios items, next se mantiene
+        // visible hasta llegar a su último item, aunque sea la última story.
+        function updateNavVisibility() {
+            const story = stories[storyIndex];
+            const isFirst = storyIndex === 0 && itemIndex === 0;
+            const isLast = storyIndex === stories.length - 1 && itemIndex === story.items.length - 1;
+            prevBtn.classList.toggle('d-none', isFirst);
+            nextBtn.classList.toggle('d-none', isLast);
+        }
+
+        function setProgress(activeIdx, ratio) {
+            const bars = progressRow.querySelectorAll('.story-progress-bar');
+            bars.forEach((bar, i) => {
+                const fill = bar.querySelector('.story-progress-fill');
+                if (i < activeIdx) fill.style.width = '100%';
+                else if (i === activeIdx) fill.style.width = (ratio * 100) + '%';
+                else fill.style.width = '0%';
+            });
+        }
+
+        function tick(timestamp) {
+            if (!startTime) startTime = timestamp;
+            const elapsed = elapsedOffset + (timestamp - startTime);
+            const ratio = Math.min(elapsed / currentDurationMs, 1);
+            setProgress(itemIndex, ratio);
+            if (ratio >= 1) {
+                goToItem(itemIndex + 1);
+                return;
+            }
+            rafId = requestAnimationFrame(tick);
+        }
+
+        function renderItem() {
+            clearTimer();
+            isPaused = false;
+            elapsedOffset = 0;
+            updatePlayPauseIcon();
+            updateNavVisibility();
+            const story = stories[storyIndex];
+            const item = story.items[itemIndex];
+            mediaEl.innerHTML = '';
+            currentDurationMs = (item.duration || 5) * 1000;
+
+            if (item.isVideo) {
+                const video = document.createElement('video');
+                video.src = item.url;
+                video.className = 'story-media-el';
+                video.playsInline = true;
+                video.autoplay = true;
+                mediaEl.appendChild(video);
+                activeVideo = video;
+                video.addEventListener('loadedmetadata', () => {
+                    if (video.duration && isFinite(video.duration)) {
+                        currentDurationMs = video.duration * 1000;
+                    }
+                });
+                video.play().catch(() => {});
+            } else {
+                const img = document.createElement('img');
+                img.src = item.url;
+                img.className = 'story-media-el';
+                img.alt = story.title;
+                mediaEl.appendChild(img);
+            }
+
+            startTime = null;
+            rafId = requestAnimationFrame(tick);
+        }
+
+        function openStory(index) {
+            storyIndex = index;
+            itemIndex = 0;
+            const story = stories[storyIndex];
+            avatarEl.src = story.cover;
+            titleEl.textContent = story.title;
+            buildProgressBars(story.items.length);
+            renderItem();
+            viewer.classList.add('is-open');
+            viewer.setAttribute('aria-hidden', 'false');
+            document.documentElement.classList.add('story-viewer-locked');
+        }
+
+        function closeViewer() {
+            clearTimer();
+            viewer.classList.remove('is-open');
+            viewer.setAttribute('aria-hidden', 'true');
+            document.documentElement.classList.remove('story-viewer-locked');
+            mediaEl.innerHTML = '';
+        }
+
+        function goToStory(nextStoryIndex) {
+            if (nextStoryIndex < 0 || nextStoryIndex >= stories.length) {
+                closeViewer();
+                return;
+            }
+            openStory(nextStoryIndex);
+        }
+
+        function goToItem(nextIndex) {
+            const story = stories[storyIndex];
+            if (nextIndex < 0) {
+                goToStory(storyIndex - 1);
+                return;
+            }
+            if (nextIndex >= story.items.length) {
+                goToStory(storyIndex + 1);
+                return;
+            }
+            itemIndex = nextIndex;
+            renderItem();
+        }
+
+        document.querySelectorAll('.story-bubble').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                openStory(parseInt(btn.getAttribute('data-story-index'), 10));
+            });
         });
-    }
+
+        // Solo la X cierra el visor -- el fondo (backdrop) ya no tiene
+        // data-story-close, así que este selector solo encuentra el botón.
+        viewer.querySelectorAll('[data-story-close]').forEach((el) => {
+            el.addEventListener('click', closeViewer);
+        });
+        prevBtn.addEventListener('click', () => goToItem(itemIndex - 1));
+        nextBtn.addEventListener('click', () => goToItem(itemIndex + 1));
+
+        playPauseBtn.addEventListener('click', togglePlayback);
+        mediaEl.addEventListener('click', togglePlayback);
+
+        document.addEventListener('keydown', (e) => {
+            if (!viewer.classList.contains('is-open')) return;
+            if (e.key === 'Escape') closeViewer();
+            if (e.key === 'ArrowRight') goToItem(itemIndex + 1);
+            if (e.key === 'ArrowLeft') goToItem(itemIndex - 1);
+        });
+
+        // Swipe táctil simple (izquierda = siguiente, derecha = anterior).
+        let touchStartX = null;
+        viewer.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+        }, { passive: true });
+        viewer.addEventListener('touchend', (e) => {
+            if (touchStartX === null) return;
+            const deltaX = e.changedTouches[0].clientX - touchStartX;
+            if (Math.abs(deltaX) > 50) {
+                deltaX > 0 ? goToItem(itemIndex - 1) : goToItem(itemIndex + 1);
+            }
+            touchStartX = null;
+        }, { passive: true });
+    })();
 });
 
 // --- FUNCIONES GLOBALES (FUERA DEL DOM PARA SER ACCESIBLES DESDE ONCLICK) ---
 
-function selectShipping(distrito, precio) {
-    const resultEl = document.getElementById('shipping-result');
-    if (resultEl) {
-        resultEl.innerHTML = `Envío a <strong>${distrito}</strong>: <span class="text-success fw-semibold">S/ ${precio.toFixed(2)}</span>`;
-    }
-    cerrarModal();
-}
-
-function selectPickup(sede) {
-    const resultEl = document.getElementById('pickup-result');
-    if (resultEl) {
-        resultEl.innerHTML = `Retiro en: <strong>${sede}</strong> <span class="text-success fw-semibold">(Gratis)</span>`;
-    }
-    cerrarModal();
-}
-
-function cerrarModal() {
-    const modalEl = document.getElementById('deliveryModal');
-    const modalInstance = bootstrap.Modal.getInstance(modalEl);
-    if (modalInstance) modalInstance.hide();
-}
-
-function changeMainImage(thumbnail) {
-    const mainImage = document.getElementById('mainProductImage');
+function changeMainImage(thumbnail, targetId = 'mainProductImage') {
+    const mainImage = document.getElementById(targetId);
     if (!mainImage) return;
     mainImage.style.opacity = '0';
     setTimeout(() => {
         mainImage.src = thumbnail.src;
         mainImage.style.opacity = '1';
     }, 150);
-    document.querySelectorAll('.thumb-img').forEach(img => img.classList.remove('active'));
+    // Acota el "active" a las miniaturas del mismo bloque -- el modal de vista
+    // rápida (variant-picker.blade.php) y el detalle de producto completo
+    // pueden estar montados a la vez (el modal vive en el layout), así que un
+    // document.querySelectorAll('.thumb-img') sin acotar tocaría miniaturas
+    // de ambos componentes a la vez.
+    const container = thumbnail.closest('.product-thumbnails, .variant-picker-thumbs') || document;
+    container.querySelectorAll('.thumb-img').forEach(img => img.classList.remove('active'));
     thumbnail.classList.add('active');
 }
 

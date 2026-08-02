@@ -70,6 +70,17 @@ class CartCounter extends Component
         }
     }
 
+    // 4. ESCUCHA CUANDO OTRO COMPONENTE YA MODIFICÓ session('cart') DIRECTAMENTE
+    // (ej. MisPedidos::volverAComprar(), que mergea varios ítems en una sola
+    // escritura para evitar una carrera de sesión) -- este listener SOLO relee
+    // la sesión y refresca el badge, nunca suma qty él mismo, para no duplicar
+    // lo que el otro componente ya sumó.
+    #[On('cart-updated')]
+    public function refresh(): void
+    {
+        $this->dispatchNavCartCount(session()->get('cart', []));
+    }
+
     // Avisa al navbar (app.blade.php, navCartCount en el x-data del <body>) el total
     // vigente de unidades, para que pueda ocultar/mostrar sus opciones en /carrito
     // sin recargar la página cuando la cantidad cambia con los botones +/- de la

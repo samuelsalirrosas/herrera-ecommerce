@@ -1,4 +1,4 @@
-<div>
+<div class="pd-detail-page">
     <style>
         .pd-divider {
             border: none;
@@ -15,118 +15,274 @@
             margin-bottom: var(--spacing-md);
         }
 
-        .pd-variant-grid {
+        /* Layout principal del PDP: grilla con áreas nombradas en vez de row/col de
+           Bootstrap -- así la Ficha Técnica y la descripción larga pueden vivir en la
+           columna izquierda en desktop (debajo de la galería) sin que en mobile el orden
+           de apilado quede atado al orden del DOM. En mobile todas las áreas colapsan a
+           una sola columna en el orden en que están declaradas en grid-template-areas
+           (Imagen -> Compra -> Ficha Técnica -> Descripción), sin importar dónde vive
+           cada bloque en el HTML. */
+        .pd-product-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-            gap: var(--spacing-sm);
+            grid-template-columns: 1fr;
+            grid-template-areas:
+                "gallery"
+                "buybox"
+                "techsheet";
         }
 
-        .pd-variant-card {
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 0.1rem;
-            padding: 0.45rem 0.65rem;
-            border: 1.5px solid #e5ded4;
+        .pd-grid-gallery {
+            grid-area: gallery;
+            margin-bottom: 2rem;
+        }
+
+        .pd-grid-buybox {
+            grid-area: buybox;
+        }
+
+        /* ".pd-grid-techsheet" (Ficha Técnica + descripción, con card blanca) y
+           ".pd-grid-description" (solo descripción, sin Ficha Técnica que mostrar) son
+           mutuamente excluyentes -- comparten la misma área del grid porque nunca se
+           renderizan los dos a la vez. */
+        .pd-grid-techsheet,
+        .pd-grid-description {
+            grid-area: techsheet;
+            margin-top: 2rem;
+        }
+
+        /* Misma altura de borde/radio que ".product-gallery-main" (la imagen principal
+           de arriba) y mismo tratamiento que ".delivery-card-container" (cuadro de Envío
+           de la columna derecha), para que se sienta como un módulo consistente. */
+        .pd-grid-techsheet {
+            background-color: #ffffff;
+            border: 1px solid rgba(0, 0, 0, 0.08);
             border-radius: var(--radius-md);
-            background: #ffffff;
-            text-align: left;
-            transition: border-color 0.15s ease, background-color 0.15s ease;
-            cursor: pointer;
+            padding: 1.75rem;
         }
 
-        .pd-variant-card:hover {
-            border-color: var(--color-primary-hover);
+        .pd-techsheet-description {
+            margin-top: 1.75rem;
         }
 
-        .pd-variant-card.is-selected {
-            border-color: var(--color-primary);
-            background-color: rgba(var(--color-primary-rgb), 0.06);
+        /* Desde 768px (".flex-md-row" en la galería) las miniaturas se ponen al costado
+           de la imagen principal (80px + gap-3/16px de por medio), así que el borde
+           izquierdo de la imagen queda desplazado respecto al borde izquierdo de la
+           columna. Sin este margen, la card de Ficha Técnica (que sí ocupa toda la
+           columna) queda "adelantada" respecto a la imagen -- este offset la alinea con
+           el borde real de la imagen, no con el de las miniaturas. */
+        @media (min-width: 768px) {
+            .pd-grid-techsheet,
+            .pd-grid-description {
+                margin-left: 96px;
+            }
         }
 
-        .pd-variant-name {
+        @media (min-width: 992px) {
+            .pd-product-grid {
+                grid-template-columns: 7fr 5fr;
+                column-gap: 3rem;
+                align-items: start;
+                grid-template-areas:
+                    "gallery   buybox"
+                    "techsheet buybox";
+            }
+
+            .pd-grid-gallery {
+                margin-bottom: 0;
+            }
+
+            .pd-grid-techsheet {
+                padding: 2rem;
+            }
+        }
+
+        .pd-features-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: var(--spacing-lg, 24px);
+        }
+
+        .pd-features-accent {
+            flex-shrink: 0;
+            width: 4px;
+            height: 24px;
+            background-color: var(--color-primary);
+            border-radius: 4px;
+        }
+
+        .pd-features-title {
+            margin: 0;
+            font-size: 1.05rem;
             font-weight: 600;
-            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
             color: var(--color-text-main);
         }
 
-        .pd-variant-price {
-            font-size: 0.7rem;
-            font-weight: 500;
-            color: var(--color-primary);
+        .pd-features-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1rem;
+            max-height: 460px;
+            overflow-y: auto;
+            padding: 0.25rem;
+            align-content: start;
         }
 
-        .pd-variant-check {
-            position: absolute;
-            top: 0.3rem;
-            right: 0.3rem;
-            width: 14px;
-            height: 14px;
-            border-radius: 50%;
-            background: var(--color-primary);
-            color: var(--color-text-on-accent);
+        @media (min-width: 768px) {
+            .pd-features-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
+        @media (min-width: 992px) {
+            .pd-features-grid {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+        }
+
+        .pd-feature-row {
             display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.42rem;
+            flex-direction: column;
+            gap: 4px;
+            padding: 0.85rem 1rem;
+            background-color: var(--color-bg-cream);
+            border: 1px solid var(--color-border-subtle);
+            border-radius: var(--radius-md);
         }
 
-        .pd-price {
-            font-size: var(--text-3xl);
-            font-weight: 700;
-            color: var(--color-primary);
-            line-height: 1;
+        .pd-feature-key {
+            text-transform: uppercase;
+            font-size: 0.68rem;
+            font-weight: 500;
+            letter-spacing: 0.8px;
+            color: #8c8c8c;
         }
 
-        .pd-old-price {
-            font-size: var(--text-lg);
-            font-weight: 400;
-            color: var(--color-text-muted);
-            text-decoration: line-through;
-            line-height: 1;
+        .pd-feature-value {
+            font-size: 0.92rem;
+            font-weight: 600;
+            text-align: left;
+            color: var(--color-text-main);
         }
 
-        .pd-from-label {
-            font-size: var(--text-sm);
-            font-weight: 400;
-            color: var(--color-text-muted);
-        }
-
-        .features-section {
-            border-top: 1px solid #e5ded4;
-            padding-top: var(--space-xl, 80px);
-        }
-
-        .flex-grow-1::-webkit-scrollbar {
+        .pd-features-grid::-webkit-scrollbar {
             width: 4px;
         }
 
-        .flex-grow-1::-webkit-scrollbar-track {
+        .pd-features-grid::-webkit-scrollbar-track {
             background: #f1f1f1;
             border-radius: 4px;
         }
 
-        .flex-grow-1::-webkit-scrollbar-thumb {
+        .pd-features-grid::-webkit-scrollbar-thumb {
             background: #dcdcdc;
             border-radius: 4px;
         }
 
-        .flex-grow-1::-webkit-scrollbar-thumb:hover {
+        .pd-features-grid::-webkit-scrollbar-thumb:hover {
             background: #c8c8c8;
+        }
+
+        .pd-breadcrumb-link {
+            transition: color 0.15s ease;
+        }
+
+        .pd-breadcrumb-link:hover {
+            color: var(--color-primary) !important;
         }
     </style>
 
-    <div class="modal fade" id="deliveryModal" tabindex="-1" aria-hidden="true">
+    {{-- Modal de cálculo de costo de envío -- departamento/provincia/distrito por
+         nombre, misma jerarquía y misma fuente (Ubigeo) que el Repeater de
+         ShippingZoneResource en Filament, resuelto contra ShippingZone::resolverPara().
+         wire:ignore.self evita que el morph de Livewire pelee con las clases/estilos
+         que Bootstrap añade al abrir/cerrar el modal. --}}
+    <div class="modal fade" id="shippingModal" tabindex="-1" aria-hidden="true" wire:ignore.self>
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg" style="border-radius: var(--radius-xl);">
-                <div class="modal-header border-0 pb-0">
-                    <h5 class="modal-title fw-semibold" id="modalTitle" style="color: var(--color-text-main);">{{ __('producto.modal_title') }}</h5>
+                <div class="modal-header border-0 pb-0 px-4 pt-4">
+                    <h5 class="modal-title fw-semibold" style="color: var(--color-text-main);">{{ __('producto.shipping_modal_title') }}</h5>
                     <button type="button" class="icon-close-btn" data-bs-dismiss="modal" aria-label="Close">
                         <x-icon-close aria-hidden="true" />
                     </button>
                 </div>
-                <div class="modal-body pt-4" id="modalBody"></div>
+                <div class="modal-body pt-4 px-4">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-main">{{ __('producto.department_label') }}</label>
+                        <select wire:model.live="modalDepartamento" class="form-select rounded-pill border-light bg-light px-4">
+                            <option value="">{{ __('producto.select_department') }}</option>
+                            @foreach($modalDepartamentos as $dep)
+                            <option value="{{ $dep['nombre'] }}">{{ $dep['nombre'] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-main">{{ __('producto.province_label') }}</label>
+                        <select wire:model.live="modalProvincia" class="form-select rounded-pill border-light bg-light px-4" @if(empty($modalProvincias)) disabled @endif>
+                            <option value="">{{ __('producto.select_province') }}</option>
+                            @foreach($modalProvincias as $prov)
+                            <option value="{{ $prov['nombre'] }}">{{ $prov['nombre'] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-main">{{ __('producto.district_label') }}</label>
+                        <select wire:model.live="modalDistrito" class="form-select rounded-pill border-light bg-light px-4" @if(empty($modalDistritos)) disabled @endif>
+                            <option value="">{{ __('producto.select_district') }}</option>
+                            @foreach($modalDistritos as $dist)
+                            <option value="{{ $dist['nombre'] }}">{{ $dist['nombre'] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    @if($modalDistrito)
+                        @if($modalShippingZone)
+                        <div class="province-item">
+                            <div>
+                                <div class="fw-semibold text-main">{{ $modalShippingZone->name }}</div>
+                                <div class="small text-muted">{{ $modalShippingZone->eta_text }}</div>
+                            </div>
+                            <strong class="text-main">S/ {{ number_format($modalShippingZone->price, 2) }}</strong>
+                        </div>
+                        @else
+                        <p class="small text-muted mb-0">{{ __('producto.no_shipping_zone_found') }}</p>
+                        @endif
+                    @endif
+                </div>
+                @if($modalShippingZone)
+                <div class="modal-footer border-0 pt-0 px-4 pb-4">
+                    <button type="button" class="btn pd-btn-add-to-cart w-100 m-0" data-bs-dismiss="modal">{{ __('producto.shipping_modal_confirm') }}</button>
+                </div>
+                @endif
+            </div>
+        </div>
+    </div>
+
+    {{-- Modal de selección de sede de retiro -- puntos reales de PickupPointResource
+         (Filament), ya no la lista inventada que poblaba public/js/app.js. --}}
+    <div class="modal fade" id="deliveryModal" tabindex="-1" aria-hidden="true" wire:ignore.self>
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: var(--radius-xl);">
+                <div class="modal-header border-0 pb-0 px-4 pt-4">
+                    <h5 class="modal-title fw-semibold" style="color: var(--color-text-main);">{{ __('producto.modal_title') }}</h5>
+                    <button type="button" class="icon-close-btn" data-bs-dismiss="modal" aria-label="Close">
+                        <x-icon-close aria-hidden="true" />
+                    </button>
+                </div>
+                <div class="modal-body pt-4 px-4 pb-4">
+                    <div class="province-list">
+                        @forelse($pickupPoints as $point)
+                        <div class="province-item pointer" wire:click="selectPickupPoint({{ $point->id }})" data-bs-dismiss="modal">
+                            <span>{{ $point->name }}</span>
+                            <span class="badge bg-success-light">{{ __('producto.free_label') }}</span>
+                        </div>
+                        @empty
+                        <p class="small text-muted mb-0">{{ __('producto.no_pickup_points') }}</p>
+                        @endforelse
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -137,22 +293,37 @@
                 <div class="col-12">
                     <nav aria-label="breadcrumb">
                         <ol class="breadcrumb text-uppercase m-0" style="font-size: 0.75rem; letter-spacing: 1px;">
-                            <li class="breadcrumb-item"><a href="{{ route('home') }}" class="text-decoration-none text-muted">{{ __('nav.home') }}</a></li>
-                            <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-muted">{{ $product->category->name ?? __('producto.breadcrumb_catalog_fallback') }}</a></li>
+                            <li class="breadcrumb-item"><a href="{{ route('home') }}" class="pd-breadcrumb-link text-decoration-none text-muted">{{ __('nav.home') }}</a></li>
+                            <li class="breadcrumb-item"><a href="{{ $product->category ? route('tienda', ['categoria' => $product->category_id]) : route('tienda') }}" class="pd-breadcrumb-link text-decoration-none text-muted">{{ $product->category->name ?? __('producto.breadcrumb_catalog_fallback') }}</a></li>
                             <li class="breadcrumb-item active fw-medium" style="color: var(--color-text-main);" aria-current="page">{{ $product->name }}</li>
                         </ol>
                     </nav>
                 </div>
             </div>
 
-            <div class="row">
-                <div class="col-lg-7 mb-4 mb-lg-0 pe-lg-5">
+            <div class="pd-product-grid">
+                <div class="pd-grid-gallery">
                     <div class="d-flex flex-column-reverse flex-md-row gap-3">
-                        <div class="product-thumbnails d-flex flex-md-column gap-2 overflow-auto custom-scrollbar" style="min-width: 80px; max-width: 80px; max-height: 500px;">
-                            <img src="{{ $product->image ? asset('storage/' . $product->image) : asset('images/producto-cafe.png') }}" class="w-100 thumb-img active" alt="{{ __('producto.thumbnail_alt') }}" onclick="changeMainImage(this)">
+                        <div
+                            class="product-thumbnails d-flex flex-md-column gap-2 overflow-auto custom-scrollbar"
+                            style="min-width: 80px; max-width: 80px; max-height: 500px;"
+                            x-data="pdDragScroll('y')"
+                            x-on:mousedown="dragStart($event)"
+                            x-on:mousemove.window="dragMove($event)"
+                            x-on:mouseup.window="dragEnd()"
+                            x-on:mouseleave="dragEnd()"
+                            x-on:dragstart.prevent
+                            x-on:click.capture="if (moved) { $event.preventDefault(); $event.stopPropagation(); moved = false; }"
+                            :class="{ 'is-dragging': dragging }"
+                        >
+                            <div class="pd-thumb-wrap">
+                                <img src="{{ $product->image ? asset('storage/' . $product->image) : asset('images/producto-cafe.png') }}" class="thumb-img active" alt="{{ __('producto.thumbnail_alt') }}" onclick="changeMainImage(this)">
+                            </div>
                             @if(!empty($product->images) && is_array($product->images))
                             @foreach($product->images as $galleryImg)
-                            <img src="{{ asset('storage/' . $galleryImg) }}" class="w-100 thumb-img" alt="{{ __('producto.thumbnail_alt') }}" onclick="changeMainImage(this)">
+                            <div class="pd-thumb-wrap">
+                                <img src="{{ asset('storage/' . $galleryImg) }}" class="thumb-img" alt="{{ __('producto.thumbnail_alt') }}" onclick="changeMainImage(this)">
+                            </div>
                             @endforeach
                             @endif
                         </div>
@@ -164,7 +335,7 @@
                             @if($product->principalBadges->isNotEmpty())
                             <x-badge-row class="product-card-badges">
                                 @foreach(\App\Models\Badge::sortForDisplay($product->principalBadges)->take(2) as $badge)
-                                <span class="pd-badge {{ $badge->cssClass() }}">{{ $badge->name }}</span>
+                                <span class="pd-badge pd-badge-lg {{ $badge->cssClass() }}">{{ $badge->name }}</span>
                                 @endforeach
                             </x-badge-row>
                             @endif
@@ -173,74 +344,28 @@
                     </div>
                 </div>
 
-                <div class="col-lg-5 d-flex flex-column justify-content-start">
+                <div class="pd-grid-buybox d-flex flex-column justify-content-start">
 
-                    {{-- 1. IDENTIDAD: marca, nombre, descripción --}}
-                    @if($product->brand)
-                    <p class="mb-1 text-uppercase fw-medium" style="font-size:0.72rem;letter-spacing:2px;color:var(--color-primary);">{{ $product->brand }}</p>
-                    @endif
-                    <h1 class="display-6 fw-bold mb-3" style="color: var(--color-text-main);">{{ $product->name }}</h1>
-                    <div class="text-muted lh-lg" style="font-size: 1rem;">
-                        {!! $product->description !!}
-                    </div>
-
-                    @if($product->hasVariants())
-                    {{-- 2. PRESENTACIÓN: opciones grandes y tocables --}}
-                    <div class="mt-3">
-                        <span class="pd-section-title d-block">{{ __('producto.variant_section_title') }}</span>
-                        <div class="pd-variant-grid">
-                            @foreach($product->variants as $variant)
-                            @php $variantInfo = $product->variantPriceInfo($variant); @endphp
-                            <button
-                                type="button"
-                                wire:click="selectVariant('{{ $variant['name'] }}')"
-                                class="pd-variant-card {{ $selectedVariant === $variant['name'] ? 'is-selected' : '' }}">
-                                <span class="pd-variant-name">{{ $variant['name'] }}</span>
-                                @if($variantInfo['has_discount'])
-                                <span class="pd-variant-price" style="text-decoration: line-through; color: var(--color-text-muted); font-weight: 400;">S/ {{ number_format($variantInfo['original'], 2) }}</span>
-                                @endif
-                                <span class="pd-variant-price">S/ {{ number_format($variantInfo['effective'], 2) }}</span>
-                                @if($selectedVariant === $variant['name'])
-                                <span class="pd-variant-check"><i class="fas fa-check"></i></span>
-                                @endif
-                            </button>
-                            @endforeach
-                        </div>
-                        @if(!$selectedVariant)
-                        <span class="text-muted d-block mt-2" style="font-size: 0.8rem;">{{ __('producto.variant_select_hint') }}</span>
-                        @endif
-                    </div>
-                    @endif
-
-                    {{-- 3. PRECIO + badges --}}
-                    <div class="mt-3">
-                        @if($product->hasVariants() && !$selectedVariant)
-                            @php $range = $product->catalogPriceInfo(); @endphp
-                            <span class="pd-from-label d-block mb-1">{{ __('producto.price_from') }}</span>
-                            <span class="pd-price d-block">S/ {{ number_format($range['price'], 2) }}</span>
-                        @else
-                            @if($currentHasDiscount)
-                            <span class="pd-old-price d-block mb-1">S/ {{ number_format($currentOriginalPrice, 2) }}</span>
-                            @endif
-                            <div class="d-flex align-items-center flex-wrap gap-3 mb-1">
-                                <span class="pd-price">S/ {{ number_format($currentPrice, 2) }}</span>
-
-                                @if($currentHasDiscount)
-                                <span class="pd-badge discount-badge">-{{ \App\Models\Product::discountPercent($currentOriginalPrice, $currentPrice) }}%</span>
-                                @endif
-                            </div>
-                        @endif
-
-                        {{-- Badges Secundarios — mismo estilo que en la tarjeta de listado,
-                             independientes de los badges Principales de arriba. --}}
-                        @if($product->secundarioBadges->isNotEmpty())
-                        <x-badge-row class="gap-2 mt-2">
-                            @foreach(\App\Models\Badge::sortForDisplay($product->secundarioBadges)->take(2) as $badge)
-                            <span class="pd-badge {{ $badge->cssClass() }}">{{ $badge->name }}</span>
-                            @endforeach
-                        </x-badge-row>
-                        @endif
-                    </div>
+                    {{-- 1-3. IDENTIDAD + PRESENTACIÓN + PRECIO: núcleo del buy box,
+                         compartido con el modal de vista rápida (variant-picker.blade.php)
+                         -- ver product-buybox-core.blade.php. Mismo carrusel horizontal de
+                         2 filas + arrastre con mouse Y misma tarjeta apilada (nombre arriba,
+                         precio abajo, ".pd-variant-card--compact") que el modal -- NO se
+                         pasa "compact" (el título/espaciado general del buy box se queda
+                         normal, esa prop es solo para el modal que no puede scrollear
+                         verticalmente), pero la tarjeta en sí usa el mismo estilo apilado
+                         en ambos lados para que se vean iguales. --}}
+                    <x-product-buybox-core
+                        :product="$product"
+                        :selected-variant="$selectedVariant"
+                        :current-price="$currentPrice"
+                        :current-original-price="$currentOriginalPrice"
+                        :current-has-discount="$currentHasDiscount"
+                        :drag-scroll="true"
+                        :show-description="true"
+                        variant-grid-class="pd-variant-grid--carousel custom-scrollbar"
+                        variant-card-class="pd-variant-card--compact"
+                    />
 
                     {{-- 4. CANTIDAD Y COMPRA --}}
                     <div class="d-flex align-items-center gap-2 mt-3">
@@ -253,7 +378,7 @@
                                 <span class="material-symbols-outlined fs-5">add</span>
                             </button>
                         </div>
-                        <button class="btn btn-secondary flex-grow-1 m-0" style="height: 46px;" wire:click="addToCart" @disabled($product->hasVariants() && !$selectedVariant)>{{ __('producto.add_to_cart') }}</button>
+                        <button class="btn pd-btn-add-to-cart flex-grow-1 m-0" wire:click="addToCart" @disabled($product->hasVariants() && !$selectedVariant)>{{ __('producto.add_to_cart') }}</button>
                         <button type="button" class="btn-favorite-minimal flex-shrink-0" style="height: 46px; width: 46px;" title="{{ __('producto.add_to_favorites') }}"
                             x-data="{ favorited: false }"
                             :class="favorited ? 'is-favorited' : ''"
@@ -268,12 +393,18 @@
                     <div>
                         <span class="pd-section-title d-block">{{ __('producto.shipping_section_title') }}</span>
 
+                        @if($product->tieneEnvioGratis() || $freeShippingThreshold)
                         <div class="d-flex align-items-center gap-2 p-2 mb-3 rounded" style="background-color: #f8f9fa; border: 1px dashed #ced4da;">
                             <span class="material-symbols-outlined" style="color: #198754; font-size: 1.2rem;">local_shipping</span>
                             <span style="font-size: 0.85rem; color: #495057; font-weight: 500;">
-                                {!! __('producto.free_shipping_banner') !!}
+                                @if($product->tieneEnvioGratis())
+                                    {!! __('producto.free_shipping_banner_product') !!}
+                                @elseif($freeShippingThreshold)
+                                    {!! __('producto.free_shipping_banner_threshold', ['amount' => number_format($freeShippingThreshold, 2)]) !!}
+                                @endif
                             </span>
                         </div>
+                        @endif
 
                         <div class="delivery-card-container">
                             <div class="delivery-item d-flex align-items-center justify-content-between p-3 mb-2">
@@ -281,100 +412,64 @@
                                     <span class="material-symbols-outlined me-3 icon-gold">local_shipping</span>
                                     <div>
                                         <h6 class="mb-1 fw-semibold text-main">{{ __('producto.home_delivery_title') }}</h6>
-                                        <p class="mb-0 text-muted small" id="shipping-result">{{ __('producto.home_delivery_desc') }}</p>
+                                        <p class="mb-0 text-muted small" id="shipping-result">
+                                            @if($modalDistrito && $modalShippingZone)
+                                                {{ __('producto.shipping_result_prefix') }} <strong class="text-main">{{ $modalDistrito }}</strong>: <span class="text-success fw-semibold">S/ {{ number_format($modalShippingZone->price, 2) }}</span>
+                                            @else
+                                                {{ __('producto.home_delivery_desc') }}
+                                            @endif
+                                        </p>
                                     </div>
                                 </div>
-                                <button type="button" class="btn-consultar" data-bs-toggle="modal" data-bs-target="#deliveryModal" data-type="shipping">{{ __('producto.consult') }}</button>
+                                <button type="button" class="btn-consultar" data-bs-toggle="modal" data-bs-target="#shippingModal">{{ __('producto.calculate_cost') }}</button>
                             </div>
                             <div class="delivery-item d-flex align-items-center justify-content-between p-3">
                                 <div class="d-flex align-items-start">
                                     <span class="material-symbols-outlined me-3 icon-gold">storefront</span>
                                     <div>
                                         <h6 class="mb-1 fw-semibold text-main">{{ __('producto.pickup_title') }}</h6>
-                                        <p class="mb-0 text-muted small" id="pickup-result">{{ __('producto.pickup_desc') }}</p>
+                                        <p class="mb-0 text-muted small" id="pickup-result">
+                                            @if($selectedPickupPoint)
+                                                {{ __('producto.pickup_result_prefix') }} <strong class="text-main">{{ $selectedPickupPoint->name }}</strong> <span class="text-success fw-semibold">({{ __('producto.free_label') }})</span>
+                                            @else
+                                                {{ __('producto.pickup_desc') }}
+                                            @endif
+                                        </p>
                                     </div>
                                 </div>
-                                <button type="button" class="btn-consultar" data-bs-toggle="modal" data-bs-target="#deliveryModal" data-type="pickup">{{ __('producto.consult') }}</button>
+                                <button type="button" class="btn-consultar" data-bs-toggle="modal" data-bs-target="#deliveryModal">{{ __('producto.view_stores') }}</button>
                             </div>
                         </div>
                     </div>
                 </div>
+
+                @if(!empty($product->features) && count($product->features) > 0)
+                <div class="pd-grid-techsheet">
+                    <div class="pd-features-header">
+                        <div class="pd-features-accent"></div>
+                        <h3 class="pd-features-title">{{ __('producto.tech_sheet_title') }}</h3>
+                    </div>
+
+                    <div class="pd-features-grid">
+                        @foreach($product->features as $key => $value)
+                        <div class="pd-feature-row">
+                            <span class="pd-feature-key">{{ $key }}</span>
+                            <span class="pd-feature-value">{{ $value }}</span>
+                        </div>
+                        @endforeach
+                    </div>
+
+                    <div class="pd-techsheet-description text-muted lh-lg" style="font-size: 1rem;">
+                        {!! $product->description !!}
+                    </div>
+                </div>
+                @else
+                <div class="pd-grid-description text-muted lh-lg" style="font-size: 1rem;">
+                    {!! $product->description !!}
+                </div>
+                @endif
             </div>
         </div>
-    </div>
-
-    <div class="product-features-container">
-        <section class="features-section pb-5" style="background-color: var(--color-bg-cream);">
-            <div class="container">
-                <div class="row g-5 align-items-stretch">
-                    <div class="col-lg-5">
-                        @if(!empty($product->features) && count($product->features) > 0)
-                        <div class="card h-100" style="background: #ffffff; border-radius: 20px; border: 1px solid var(--color-border-subtle);">
-                            <div class="card-body p-4 p-lg-5 d-flex flex-column">
-
-                                <div class="d-flex align-items-center mb-4 pb-2">
-                                    <div style="width: 4px; height: 24px; background-color: var(--color-primary); border-radius: 4px; margin-right: 12px;"></div>
-                                    <h3 class="m-0 fs-5 fw-semibold text-uppercase" style="color: var(--color-text-main); letter-spacing: 1px;">
-                                        {{ __('producto.tech_sheet_title') }}
-                                    </h3>
-                                </div>
-
-                                <div class="flex-grow-1" style="max-height: 380px; overflow-y: auto; padding-right: 10px;">
-                                    <ul class="list-unstyled m-0">
-                                        @foreach($product->features as $key => $value)
-                                        <li class="d-flex justify-content-between align-items-center py-3 transition-all hover-bg-light" style="border-bottom: 1.5px dotted rgba(0,0,0,0.15);">
-                                            <span class="fw-medium text-uppercase" style="color: #8c8c8c; font-size: 0.75rem; letter-spacing: 1px;">
-                                                {{ $key }}
-                                            </span>
-                                            <span class="fw-medium text-end ps-4" style="color: var(--color-text-main); font-size: 0.95rem;">
-                                                {{ $value }}
-                                            </span>
-                                        </li>
-                                        @endforeach
-                                    </ul>
-                                </div>
-
-                            </div>
-                        </div>
-                        @endif
-                    </div>
-
-                    <div class="col-lg-7">
-                        <div class="product-story-box overflow-hidden shadow-sm w-100" style="border-radius: 20px; position: relative; min-height: 450px; height: 100%;">
-
-                            <img src="{{ $product->image ? asset('storage/' . $product->image) : asset('images/producto-cafe.png') }}"
-                                alt="{{ __('producto.story_heading', ['name' => $product->name]) }}"
-                                class="w-100 h-100 object-fit-cover"
-                                style="position: absolute; top: 0; left: 0; z-index: 1;">
-
-                            <div class="story-overlay position-absolute w-100 h-100 d-flex flex-column justify-content-end p-4 p-md-5"
-                                style="top: 0; left: 0; z-index: 2; background: linear-gradient(to top, rgba(30, 15, 5, 0.95) 0%, rgba(30, 15, 5, 0.4) 60%, transparent 100%);">
-
-                                <div class="col-12 col-md-11">
-                                    <span class="badge mb-3 px-3 py-2 text-uppercase fw-semibold" style="background: var(--color-bg-cream); color: var(--color-text-main); font-size: 0.65rem; letter-spacing: 1.5px; border-radius: 30px;">
-                                        {{ __('producto.our_story_badge') }}
-                                    </span>
-
-                                    <h2 class="text-white fw-bold mb-3" style="font-size: 1.8rem; line-height: 1.2;">
-                                        {{ __('producto.story_heading', ['name' => $product->name]) }}
-                                    </h2>
-
-                                    <p class="text-white mb-4" style="font-size: 0.95rem; line-height: 1.6; opacity: 0.9;">
-                                        {{ __('producto.story_quote') }}
-                                    </p>
-
-                                    <a href="#" class="story-read-more">
-                                        {{ __('producto.story_read_more') }} <i class="fas fa-arrow-right fs-6"></i>
-                                    </a>
-                                </div>
-
-                            </div>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-        </section>
     </div>
 
     <x-slider-recommended title="{{ __('producto.recommended_title') }}" :products="$recommendedProducts" />

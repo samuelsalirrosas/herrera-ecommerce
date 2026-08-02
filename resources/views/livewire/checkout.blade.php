@@ -357,6 +357,106 @@
             animation: product-card-add-spin 0.7s linear infinite;
         }
 
+        /* Botón "Aplicar" del cupón: acción secundaria, no debe competir con
+           "Finalizar pedido" (.btn-checkout, verde sólido). Ghost button con el
+           mismo verde de marca, mismas medidas que .form-control (altura 50px,
+           radio 10px) para que quede alineado en el flex con el input. */
+        .btn-coupon-apply {
+            height: 50px;
+            padding: 0 20px;
+            border-radius: 10px;
+            border: 1.5px solid var(--color-primary);
+            background-color: transparent;
+            color: var(--color-primary);
+            font-weight: 600;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .btn-coupon-apply:hover:not(:disabled) {
+            background-color: var(--color-primary);
+            color: var(--color-text-on-accent);
+        }
+
+        .btn-coupon-apply:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+        }
+
+        /* Mismo spinner que .btn-step-advance-spinner pero en verde, porque acá
+           el fondo del botón sigue transparente mientras carga (no sólido). */
+        .btn-coupon-apply-spinner {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 2.5px solid rgba(var(--color-primary-rgb), 0.35);
+            border-top-color: var(--color-primary);
+            animation: product-card-add-spin 0.7s linear infinite;
+        }
+
+        .coupon-input-wrap {
+            position: relative;
+        }
+
+        /* text-transform en el input mayuscula lo que se escribe, pero el
+           navegador también lo aplica al placeholder por herencia -- por eso
+           el placeholder se veía en mayúsculas aunque el texto en el atributo
+           ya estaba en minúscula. Se anula solo para el placeholder. */
+        .coupon-input {
+            text-transform: uppercase;
+            padding-right: 2.25rem;
+        }
+
+        .coupon-input::placeholder {
+            text-transform: none;
+        }
+
+        /* Bootstrap agrega su propio ícono de validación (círculo rojo) al
+           input cuando tiene .is-invalid -- acá solo queremos el botón "x"
+           circular de .coupon-input-clear-btn, sin ese ícono nativo compitiendo
+           al lado. Se anula el background-image y se vuelve al padding propio
+           del input (Bootstrap también agranda el padding-right para dejarle
+           espacio a su ícono). */
+        .coupon-input.is-invalid {
+            background-image: none;
+            padding-right: 2.25rem;
+        }
+
+        .coupon-input-icons {
+            position: absolute;
+            top: 50%;
+            right: 12px;
+            transform: translateY(-50%);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Botón "x" para limpiar el cupón -- solo visible con texto en el
+           input (ver x-show="hasText"), discreto para no competir con el
+           botón "Aplicar". */
+        .coupon-input-clear-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: none;
+            padding: 0;
+            background-color: rgba(0, 0, 0, 0.08);
+            color: #666;
+            font-size: 11px;
+            line-height: 1;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .coupon-input-clear-btn:hover {
+            background-color: rgba(0, 0, 0, 0.15);
+            color: #333;
+        }
+
         /* Animación para la pantalla de éxito */
         .fade-in-up {
             animation: fadeInUp 0.6s ease-out forwards;
@@ -865,7 +965,7 @@
                 </p>
                 <p class="text-muted mb-0">
                     Sigue su estado y fecha de entrega estimada en la sección
-                    <a href="{{ $whatsappUrl }}" target="_blank" class="fw-semibold">Mis Pedidos</a>.
+                    <a href="{{ route('orders.index') }}" class="fw-semibold">Mis Pedidos</a>.
                 </p>
             </div>
         </div>
@@ -917,6 +1017,12 @@
                         <span class="fw-semibold text-success text-nowrap">-S/ {{ number_format($savedPromocionEnvio, 2) }}</span>
                     </div>
                     @endif
+                    @if($savedCouponDiscount > 0)
+                    <div class="d-flex justify-content-between mb-3 pb-3 border-bottom">
+                        <span class="text-success">Cupón "{{ $savedCouponCode }}"</span>
+                        <span class="fw-semibold text-success text-nowrap">-S/ {{ number_format($savedCouponDiscount, 2) }}</span>
+                    </div>
+                    @endif
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="fw-semibold text-brown">Total</span>
                         <span class="fw-bold text-gold text-nowrap">S/ {{ number_format($savedTotal, 2) }}</span>
@@ -934,7 +1040,7 @@
                 @if($stage === 'pago')
                 <h3 class="fw-bold mb-4" style="color: #2b170f;">Método de Pago</h3>
                 @else
-                <h3 class="fw-bold mb-4" style="color: #2b170f;">{{ $addressConfirmed ? 'Mi dirección' : 'Agregar nueva dirección' }}</h3>
+                <h3 class="fw-bold mb-4" style="color: #2b170f;">Información de entrega</h3>
                 @endif
 
                 @if($stage === 'entrega')
@@ -1427,9 +1533,9 @@
                 @endif
 
             </div>
-            <div class="col-lg-5">
+            <div class="col-lg-5 position-sticky" style="top: 20px;">
                 <h3 class="fw-semibold mb-4" style="color: #2b170f;">Resumen de compra</h3>
-                <div class="checkout-card p-4 position-sticky" style="top: 20px;">
+                <div class="checkout-card p-4">
 
                     <div class="mb-4" x-data="{ productosOpen: false }">
                         <button type="button" @click="productosOpen = !productosOpen" class="d-flex align-items-center justify-content-between w-100 border-0 bg-transparent p-0 text-start">
@@ -1483,7 +1589,7 @@
                         <div wire:loading.remove wire:target="deliveryOption,selectedAddressId,guardarNuevaDireccion">
                             <div class="d-flex justify-content-between {{ $this->promocionEnvioGratis() > 0 ? 'mb-2' : 'mb-3 pb-3 border-bottom' }}">
                                 <span class="text-muted">Envío</span>
-                                <span class="fw-medium text-dark">{{ $costoEnvio > 0 ? 'S/ ' . number_format($costoEnvio, 2) : 'Gratis' }}</span>
+                                <span class="fw-medium {{ $costoEnvio > 0 ? 'text-dark' : 'text-success' }}">{{ $costoEnvio > 0 ? 'S/ ' . number_format($costoEnvio, 2) : 'Gratis' }}</span>
                             </div>
                             @if($this->promocionEnvioGratis() > 0)
                             <div class="d-flex justify-content-between mb-3 pb-3 border-bottom">
@@ -1492,6 +1598,13 @@
                             </div>
                             @endif
                         </div>
+
+                        @if($couponDiscount > 0)
+                        <div class="d-flex justify-content-between mb-3 pb-3 border-bottom">
+                            <span class="text-success">Cupón "{{ $appliedCouponCode }}"</span>
+                            <span class="fw-medium text-success">-S/ {{ number_format($couponDiscount, 2) }}</span>
+                        </div>
+                        @endif
 
                         <div wire:loading.block wire:target="deliveryOption,selectedAddressId,guardarNuevaDireccion" class="mb-3 pb-3 border-bottom">
                             <div class="d-flex justify-content-between mb-2">
@@ -1510,32 +1623,63 @@
 
                         @if($stage === 'pago')
                         <div wire:key="resumen-pago">
+                            <div class="mb-4 pb-4 border-bottom">
+                                <label class="fw-semibold text-dark mb-2 d-block">Cupón de descuento</label>
+                                @if($appliedCouponCode)
+                                <div class="d-flex align-items-center justify-content-between p-2 border rounded">
+                                    <span class="text-success"><i class="fas fa-tag me-1"></i> "{{ $appliedCouponCode }}" aplicado</span>
+                                    <button type="button" wire:click="quitarCupon" wire:loading.attr="disabled" wire:target="quitarCupon" class="btn btn-link btn-sm text-danger p-0">Quitar</button>
+                                </div>
+                                @else
+                                <div x-data="{ hasText: {{ $couponCode !== '' ? 'true' : 'false' }} }">
+                                    <div class="d-flex gap-2">
+                                        <div class="coupon-input-wrap flex-grow-1">
+                                            <input type="text" wire:model="couponCode" wire:keydown.enter.prevent="aplicarCupon" placeholder="Ingresa el código" maxlength="50"
+                                                oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
+                                                x-on:input="hasText = $event.target.value.length > 0"
+                                                :class="{ 'is-invalid': hasText && @js($errors->has('couponCode')) }"
+                                                class="form-control coupon-input">
+                                            <div class="coupon-input-icons">
+                                                <button type="button" x-show="hasText" x-cloak x-on:click="hasText = false" wire:click="$set('couponCode', '')" class="coupon-input-clear-btn" aria-label="Limpiar cupón">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <button type="button" wire:click="aplicarCupon" wire:loading.attr="disabled" wire:target="aplicarCupon" class="btn btn-coupon-apply text-nowrap">
+                                            <span wire:loading.remove wire:target="aplicarCupon">Aplicar</span>
+                                            <span wire:loading.flex wire:target="aplicarCupon" class="align-items-center gap-2">
+                                                <span class="btn-coupon-apply-spinner"></span>
+                                            </span>
+                                        </button>
+                                    </div>
+                                    @error('couponCode') <span class="text-danger small fw-medium d-block mt-2" x-show="hasText" x-cloak>{{ $message }}</span> @enderror
+                                </div>
+                                @endif
+                            </div>
+
                             <div class="mb-4">
 
-                                <div class="legal-option-container">
-                                    <input type="checkbox" id="termsCheck" class="custom-legal-checkbox" wire:model.live="acceptTerms">
-                                    <label for="termsCheck" class="legal-label-text m-0">
-                                        He leído y acepto los <a href="{{ route('terminos') }}" target="_blank">Términos y Condiciones</a> de Herrera.
-                                    </label>
-                                </div>
-                                @error('acceptTerms') <span class="text-danger small fw-medium d-block mb-3 ps-3">{{ $message }}</span> @enderror
-
+                                @if(! auth()->check() || ! auth()->user()->wants_promotions)
                                 <div class="legal-option-container">
                                     <input type="checkbox" id="promoCheck" class="custom-legal-checkbox" wire:model="acceptPromos">
                                     <label for="promoCheck" class="legal-label-text m-0">
                                         Autorizo el envío de promociones personalizadas y ofertas especiales, así como que se me informe sobre la marca, productos y eventos de Herrera.
                                     </label>
                                 </div>
+                                @endif
                             </div>
 
-                            {{-- Habilitado solo cuando: se aceptaron los T&C Y la verificación del método
-                             de pago activo está completa (Yape: 3 dígitos + captura; Plin: captura;
-                             BCP/BBVA: 8 dígitos) -- se evalúa con $wire en el cliente (Alpine) para que
-                             reaccione al tipear sin esperar un roundtrip al servidor. --}}
+                            <p class="text-muted small text-center mb-3" style="line-height: 20px;">
+                                Al hacer clic en "Finalizar pedido", confirmas que has leído y aceptas los <a href="{{ route('terminos') }}" target="_blank" class="text-nowrap">Términos y Condiciones</a> de Herrera.
+                            </p>
+
+                            {{-- Habilitado solo cuando la verificación del método de pago activo está
+                             completa (Yape: 3 dígitos + captura; Plin: captura; BCP/BBVA: 8 dígitos)
+                             -- se evalúa con $wire en el cliente (Alpine) para que reaccione al tipear
+                             sin esperar un roundtrip al servidor. --}}
                             <button type="button" wire:click="procesarPedido" wire:loading.attr="disabled" wire:target="procesarPedido"
                                 x-bind:disabled="
-                                ! $wire.acceptTerms
-                                || ($wire.metodoPago === 'yape' && (! $wire.paymentProof || $wire.yapeCode.filter(d => d !== '').length < 3))
+                                ($wire.metodoPago === 'yape' && (! $wire.paymentProof || $wire.yapeCode.filter(d => d !== '').length < 3))
                                 || ($wire.metodoPago === 'plin' && ! $wire.paymentProof)
                                 || (['bcp', 'bbva'].includes($wire.metodoPago) && $wire.operationCode.filter(d => d !== '').length < 8)
                             "
@@ -1574,8 +1718,16 @@
         // sin esto, si el usuario llegó a "Finalizar pedido" habiendo scrolleado hacia
         // abajo en el formulario de pago, la pantalla de éxito se renderiza en el mismo
         // scroll y el título "¡Pedido Recibido!" queda tapado arriba, fuera de vista.
-        document.addEventListener('order-placed', () => {
-            window.scrollTo(0, 0);
+        // El doble requestAnimationFrame es necesario porque el timeline padre (en
+        // /carrito, ver cart-component.blade.php) también escucha 'order-placed' y
+        // cambia de step -- si scrolleamos antes de que ese segundo render termine,
+        // el navbar sticky-top vuelve a tapar el título cuando el layout crece después.
+        window.addEventListener('order-placed', () => {
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    window.scrollTo(0, 0);
+                });
+            });
         });
 
         document.addEventListener('intento-abrir-whatsapp', (event) => {

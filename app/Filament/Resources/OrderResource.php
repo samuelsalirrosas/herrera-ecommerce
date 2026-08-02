@@ -60,12 +60,12 @@ class OrderResource extends Resource
                                 Select::make('status')
                                     ->label('Estado')
                                     ->options([
-                                        // Alineado al tracker del Step 4 del checkout (Validando/En
+                                        // Alineado al tracker del Step 4 del checkout (En revisión/En
                                         // preparación/En camino/Entregado): 'processing' y 'completed'
                                         // mantienen su valor interno (solo cambia el label), y se agrega
                                         // 'shipped' como estado nuevo -- antes no existía un paso
                                         // intermedio entre "en preparación" y "entregado".
-                                        'pending' => 'Pendiente',
+                                        'pending' => 'En revisión',
                                         'processing' => 'En preparación',
                                         'shipped' => 'En camino',
                                         'completed' => 'Entregado',

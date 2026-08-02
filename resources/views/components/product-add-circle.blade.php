@@ -27,6 +27,7 @@
      /tienda, sliders, panel de Categorías). Reemplaza por completo al botón
      "Agregar" + stepper que vivía debajo de la foto. --}}
 <div class="product-card-add" style="width: {{ $addPillWidth }}; height: {{ $favSize }};"
+    @click.stop
     @mouseenter="if (qty > 0) { expanded = true; pendingCollapse = false }"
     @mouseleave="if (qty > 0) { if (loading) { pendingCollapse = true } else { expanded = false } }"
     x-data="{

@@ -155,44 +155,22 @@
             iconAnchor: [15, 15]
         });
 
-        // 4. Agregar Puntos de Entrega
-        // 4. Agregar Puntos de Entrega
-        var puntosEntrega = [{
-                lat: -11.0543,
-                lng: -75.3276,
-                title: "Punto de Venta - Chanchamayo",
-                desc: "Av. Circunvalación 315<br><small>Atención presencial y recojo</small>"
-            },
-            {
-                lat: -11.9814,
-                lng: -77.0062,
-                title: "Punto de Venta - Lima (SJL)",
-                desc: "Jr. Anemonas 541, San Juan de Lurigancho<br><small>Atención presencial y recojo</small>"
-            },
-            {
-                lat: -13.4125,
-                lng: -76.1311,
-                title: "Punto de Venta - Chincha",
-                desc: "Mercado Pueblo Nuevo Psto. 33, Pueblo Nuevo<br><small>Atención presencial y recojo</small>"
-            },
-            {
-                lat: -9.9372,
-                lng: -76.2325,
-                title: "Punto de Venta - Huánuco",
-                desc: "Jr. Brasil Mz. P Lt. 5, Amarilis<br><small>Atención presencial y recojo</small>"
-            },
-            {
-                lat: -9.2977,
-                lng: -75.9966,
-                title: "Punto de Venta - Tingo María",
-                desc: "Av. Amazonas 916 / Jesús Alberto Páez Mz. D.1 Lt. 3<br><small>Atención presencial y recojo</small>"
-            }
-        ];
+        // Icono destacado para el Punto de Retiro marcado como "Sede central" en Filament
+        var iconSedeCentral = L.divIcon({
+            className: 'custom-icon',
+            html: "<div style='background-color:var(--color-primary); width:24px; height:24px; border-radius:50%; border:3px solid #2b170f; box-shadow: 0 0 8px rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center;'><i class='fas fa-star' style='color:var(--color-text-on-accent); font-size:10px;'></i></div>",
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+        });
 
-        puntosEntrega.forEach(function(punto) {
-            var htmlSimple = "<div style='padding: 15px;'><h6 class='fw-semibold' style='color: #2b170f; margin-bottom: 5px;'>" + punto.title + "</h6><p class='mb-0 small text-muted'>" + punto.desc + "</p></div>";
+        // 4. Agregar Puntos de Retiro (dinámico: todos los PickupPoint activos con
+        // coordenadas cargadas, gestionados desde Filament -> Ventas -> Puntos de retiro).
+        var puntosRetiro = @json($pickupPoints);
+
+        puntosRetiro.forEach(function(punto) {
+            var htmlSimple = "<div style='padding: 15px;'><h6 class='fw-semibold' style='color: #2b170f; margin-bottom: 5px;'>" + punto.name + "</h6><p class='mb-0 small text-muted'>" + punto.address + "<br><small>" + punto.schedule_text + "</small></p></div>";
             L.marker([punto.lat, punto.lng], {
-                icon: iconPunto
+                icon: punto.is_headquarters ? iconSedeCentral : iconPunto
             }).addTo(map).bindPopup(htmlSimple);
         });
 

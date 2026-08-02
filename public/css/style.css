@@ -210,6 +210,22 @@ a.more {
   background: var(--color-bg-dark) !important;
   padding-top: 20px;
   padding-bottom: 20px;
+  /* Reaparecer es rápido a propósito (ver .navbar-hidden más abajo): si el
+     "show" tarda lo mismo que el "hide", mientras el navbar todavía está
+     deslizándose de vuelta se alcanza a ver, por una fracción de segundo, el
+     contenido de la página que va quedando destapado arriba -- justo lo que
+     se reportó como "vacío" sobre el navbar al scrollear hacia arriba. */
+  transition: transform 0.15s ease-out;
+}
+
+/* Se oculta hacia arriba al scrollear hacia abajo y reaparece al scrollear
+   hacia arriba (ver navHidden en el x-data del <body>, layouts/app.blade.php).
+   transform en vez de display/visibility para que la transición sea suave.
+   Duración distinta a la de arriba: al ocultarse no hay nada que "destapar",
+   así que puede ser más lento sin generar el mismo efecto. */
+.custom-navbar.navbar-hidden {
+  transition: transform 0.3s ease-in;
+  transform: translateY(-100%);
 }
 
 .custom-navbar .navbar-brand {
@@ -297,7 +313,19 @@ a.more {
   }
 }
 
+/* display:flex + align-items:center acá (no solo en el ".custom-navbar-cta"
+   padre) a propósito -- el "align-items-md-center" del <ul> ya centra cada
+   <li> ENTRE SÍ como items del flex, pero el contenido DENTRO de cada <li>
+   (el <button>/<a> del selector de idioma, el avatar, el carrito) seguía
+   posicionándose por flujo de texto normal (vertical-align:baseline, el
+   default), no por flex -- distinto contenido (ícono+texto vs. círculo
+   sólido vs. ícono suelto) tiene distinta línea base, así que quedaban
+   descuadrados verticalmente entre sí aunque los 3 midieran los mismos 42px
+   de alto. Convertir cada <li> en su propio contenedor flex centrado saca a
+   su contenido de ese flujo por completo. */
 .custom-navbar .custom-navbar-cta > li {
+  display: flex;
+  align-items: center;
   margin-left: 0px;
   margin-right: 0px;
 }
@@ -468,6 +496,15 @@ a.more {
   color: var(--color-text-on-accent);
   background-color: var(--color-primary-hover-dark);
   border-color: var(--color-primary-hover-dark);
+}
+
+/* Bloquea el scroll de la página detrás de un modal -- toggleada en <body>
+   por JS/Alpine cuando el modal abre/cierra (ver variant-picker.blade.php:
+   x-init con $watch sobre "$wire.show"). El modal sigue scrolleando su
+   propio contenido internamente vía overflow-y:auto en su propio contenedor
+   (ej. ".variant-picker-modal-box"), independiente de esto. */
+.modal-scroll-lock {
+  overflow: hidden;
 }
 
 /* Botón cerrar (X) compartido por TODOS los modales del sitio (auth-modal, quick-view
@@ -1666,9 +1703,42 @@ textarea {
     line-height: 1;
   }
 
+  /* Avatar del usuario (nav-auth-status.blade.php). "var(--btn-md-height)" (42px, NO un valor fijo
+     propio) a propósito: es la misma variable que usan ".locale-toggle" (arriba)
+     y ".cart-nav-link" (más abajo) para su alto -- con los 3 exactamente a la
+     misma altura y ".align-items-md-center" en ".custom-navbar-cta" (que ya
+     los centra verticalmente entre sí), sus 3 dropdowns/paneles se abren
+     alineados a la misma altura en vez de quedar unos px salteados. El avatar
+     real (img o iniciales, en nav-auth-status.blade.php) también mide
+     "var(--btn-md-height)" -- exactamente lo mismo que este wrapper, sin
+     padding de sobra, para que el círculo visible sea del mismo tamaño que
+     el botón de idioma/carrito de al lado (antes el avatar medía 38px fijo
+     contra un toggle de 42px, y se veía visiblemente más chico). */
+  .custom-navbar .custom-navbar-cta .user-avatar-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--btn-md-height);
+    height: var(--btn-md-height);
+    border-radius: 50%;
+    transition: box-shadow 0.15s ease;
+  }
+
+  /* box-shadow (anillo hacia AFUERA), no background-color -- el avatar real
+     mide lo mismo que este wrapper (sin padding de sobra, ver arriba), así
+     que un fondo por detrás quedaría 100% tapado por el avatar y el hover
+     se veía sin ningún efecto. El box-shadow no necesita espacio interno: se
+     dibuja por fuera del círculo sin importar qué tan lleno esté. */
+  .custom-navbar .custom-navbar-cta .user-avatar-toggle:hover,
+  .custom-navbar .custom-navbar-cta .user-avatar-toggle[aria-expanded="true"] {
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18);
+  }
+
   /* Panel del selector de idioma: mismo look de tarjeta clara (Snow +
      borde sutil + sombra) que .herrera-dropdown-menu, en vez del blanco
-     plano/azul de Bootstrap por defecto que no encaja con la marca. */
+     plano/azul de Bootstrap por defecto que no encaja con la marca. Comparte
+     esta clase también el dropdown del avatar (".user-dropdown-menu" la
+     combina, ver más abajo). */
   .locale-dropdown-menu {
     background-color: var(--color-bg-soft);
     border: 1px solid var(--color-border-subtle);
@@ -1676,6 +1746,13 @@ textarea {
     box-shadow: var(--shadow-lg);
     padding: 6px;
     min-width: 130px;
+    /* Pisa el "--bs-dropdown-spacer" de Bootstrap (0.125rem/2px por default)
+       -- con tan poco margen el panel queda pegado al botón/avatar apenas se
+       despliega. Funciona igual para el selector de idioma (posicionado
+       "static", sin Popper) y para el del avatar (con Popper): el margen es
+       una propiedad de caja que se suma después del cálculo de posición,
+       sin importar cuál de los 2 modos esté calculando esa posición. */
+    margin-top: 8px !important;
   }
 
   /* Sin esto, los <li> quedan pegados uno al otro y solo el padding interno de
@@ -1704,6 +1781,32 @@ textarea {
     background-color: var(--color-primary);
     color: var(--color-text-on-accent);
     font-weight: 600;
+  }
+
+  /* Dropdown de cuenta (avatar): mismo look que .locale-dropdown-menu, pero
+     más ancho -- el selector de idioma es angosto a propósito, este necesita
+     más aire para ícono + texto de "Perfil" / "Mis Pedidos" / "Cerrar sesión". */
+  .locale-dropdown-menu.user-dropdown-menu {
+    min-width: 200px;
+  }
+
+  .user-dropdown-menu .locale-dropdown-item i {
+    width: 16px;
+    margin-right: 10px;
+    text-align: center;
+    font-size: 0.85em;
+  }
+
+  /* "Cerrar sesión": rojo discreto y desaturado, no el rojo vivo de Bootstrap
+     (.text-danger), para que no compita visualmente con el resto del menú. */
+  .user-dropdown-menu .logout-dropdown-item {
+    color: #b85c5c;
+  }
+
+  .user-dropdown-menu .logout-dropdown-item:hover,
+  .user-dropdown-menu .logout-dropdown-item:focus {
+    background-color: rgba(184, 92, 92, 0.08);
+    color: #a24b4b;
   }
 
   /* "Iniciar sesión": de pill sólido a ghost/outline — menos peso que
@@ -2353,10 +2456,10 @@ html.skeleton-loading .custom-navbar {
   overflow: hidden;
   background-color: var(--color-bg-cream);
   transition: opacity 0.4s ease;
-  /* display:flex + flex-column: permite que el bloque final (subscription +
-     testimonials, de altura variable en el contenido real) use flex-fill
-     para ocupar TODO el espacio restante y no dejar un hueco en blanco al
-     final si el contenido real resulta más alto que lo estimado arriba. */
+  /* display:flex + flex-column: permite que el bloque final (testimonials,
+     de altura variable en el contenido real) use flex-fill para ocupar TODO
+     el espacio restante y no dejar un hueco en blanco al final si el
+     contenido real resulta más alto que lo estimado arriba. */
   display: flex;
   flex-direction: column;
 }
@@ -2486,7 +2589,7 @@ html.skeleton-loading .custom-navbar {
 .pd-badge {
   display: inline-block;
   padding: 2px 8px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
   font-size: var(--text-xxs);
   font-weight: 500;
   letter-spacing: 0.2px;
@@ -2503,43 +2606,39 @@ html.skeleton-loading .custom-navbar {
    los badges Secundarios (debajo del precio); la versión normal es para Principales
    (sobre la imagen). Badge::cssClass() decide cuál de las dos según el grupo. */
 .badge-default {
-  background: #FFFFFF;
-  color: var(--color-text-main);
-  border: 1px solid var(--color-text-main);
+  background: #D4AF37;
+  color: #FFFFFF;
+  border: 1px solid #B88E1F;
 }
 
 .badge-default-soft {
-  background: #FFFFFF;
-  color: #D9BC85;
-  border: 1px solid #D9BC85;
+  background: #F5F0E6;
+  color: #1A3626;
+  border: 1px solid #E2D7C3;
 }
 
 .badge-special {
-  background: linear-gradient(135deg, var(--color-brand-teal) 0%, var(--color-brand-bronze) 100%);
+  background: linear-gradient(135deg, #2E6343 0%, #142B1E 100%);
   color: #FFFFFF;
   border: none;
 }
 
 .badge-special-soft {
-  background: linear-gradient(
-    135deg, 
-    color-mix(in srgb, var(--color-brand-teal) 30%, white) 0%, 
-    color-mix(in srgb, var(--color-brand-bronze) 30%, white) 100%
-  );
-  color: var(--color-brand-teal); /* Texto oscuro para mejor contraste */
+  background: linear-gradient(135deg, #F0F9F4 0%, #CBEAD7 100%);
+  color: #0D2818;
   border: none;
 }
 
 .badge-info {
-  background: #2E2E2E;
+  background: #C85A32;
   color: #FFFFFF;
-  border: none;
+  border: 1px solid #A64320;
 }
 
 .badge-info-soft {
-  background: #E5E5E5;
-  color: #3b3d43;
-  border: none;
+  background: #F3F4F6;
+  color: #374151;
+  border: 1px solid #E5E7EB;
 }
 
 /* Oscurece la foto mientras la pill de agregar/cantidad está expandida. z-index:1 la
@@ -2843,6 +2942,52 @@ html.skeleton-loading .custom-navbar {
   cursor: default;
 }
 
+/* Estado de confirmación en línea de "Vaciar carrito" -- mismo tono de texto
+   que .cart-clear-btn, sin fondo/borde nuevo, solo el botón "Sí" en un rojo de
+   alerta genérico (a diferencia del resto de acciones del carrito, acá SÍ
+   corresponde: es la única acción realmente destructiva/sin deshacer). */
+.cart-clear-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--text-sm);
+}
+
+.cart-clear-confirm-text {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.cart-clear-confirm-yes {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #dc3545;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  transition: opacity .15s ease;
+}
+
+.cart-clear-confirm-yes:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+/* Mismo anillo de loading que .cart-qty-pill-spinner / .btn-step-advance-spinner
+   (comparten @keyframes product-card-add-spin) -- en rojo para leerse como
+   parte de esta acción destructiva, no el teal de marca. */
+.cart-clear-confirm-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(220, 53, 69, 0.25);
+  border-top-color: #dc3545;
+  animation: product-card-add-spin 0.7s linear infinite;
+}
+
 /* Los 3 bloques visuales de la card-body (marca+nombre / precio / badges grises):
    .product-card-body agrupa los bloques con espaciado "normal", cada .product-card-block
    agrupa sus propias filas con espaciado "reducido" -- dos niveles, ambos con tokens
@@ -2980,8 +3125,8 @@ html.skeleton-loading .custom-navbar {
    del catálogo Badge (color_variant "default"), reutilizado a propósito para no sumar
    un color nuevo. Reutiliza el tamaño/padding/radio de .pd-badge. */
 .discount-badge {
-  background: #F7EEDD;
-  color: #7A5C29;
+  background: linear-gradient(135deg, #E63946 0%, #C52833 100%);;
+  color: #FFFFFF;
   white-space: nowrap;
 }
 
@@ -3233,7 +3378,7 @@ html.skeleton-loading .custom-navbar {
 
 /* --- SECCIÓN CATEGORÍAS (Estilo Boutique) --- */
 .categories-section {
-  padding: var(--space-xl) 0;
+  padding: var(--space-lg) 0;
   background-color: #ffffff;
 }
 
@@ -3333,6 +3478,336 @@ html.skeleton-loading .custom-navbar {
   .trust-item:last-child {
     border-right: none;
   }
+}
+
+/* --- SECCIÓN STORIES ("Herrera en Acción") --- */
+.stories-section {
+  padding: var(--space-lg) 0;
+  background-color: #ffffff;
+}
+
+.stories-scroll {
+  display: flex;
+  /* "safe center": centra cuando las burbujas caben en el ancho disponible
+     (pocas stories, sin dejar hueco a la derecha); si no caben, se comporta
+     como flex-start y prioriza que el contenido siga siendo alcanzable con
+     scroll en vez de recortarse contra el borde izquierdo. */
+  justify-content: safe center;
+  gap: 20px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 4px 12px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.stories-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.stories-scroll::-webkit-scrollbar-thumb {
+  background: rgba(43, 23, 15, 0.15);
+  border-radius: 999px;
+}
+
+.story-bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  width: 84px;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+
+/* Anillo tipo Instagram: degradado de marca (teal -> teal claro -> dorado)
+   como fondo circular; el hueco blanco entre el anillo y la foto lo genera
+   el border blanco de .story-thumb, no un padding/gap aparte. */
+.story-ring {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  padding: 3px;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-light) 45%, var(--color-primary-hover) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease;
+}
+
+.story-bubble:hover .story-ring,
+.story-bubble:focus-visible .story-ring {
+  transform: scale(1.06);
+}
+
+.story-thumb {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #ffffff;
+  display: block;
+}
+
+.story-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #2b170f;
+  text-align: center;
+  max-width: 84px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- VISOR DE STORIES (modal fullscreen, estilo Instagram) --- */
+.story-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 1080;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.story-viewer.is-open {
+  display: flex;
+}
+
+.story-viewer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 8, 6, 0.92);
+}
+
+/* Frame: define el tamaño/posición del recuadro (igual que antes lo hacía
+   .story-viewer-stage) pero SIN recortar contenido, para que las flechas de
+   navegación -- ver .story-nav más abajo -- puedan vivir como hijas suyas y
+   sobresalir hacia afuera del recuadro visible sin que overflow:hidden se
+   las coma. El recorte real (esquinas redondeadas, fondo negro) se lo queda
+   .story-viewer-stage, que ahora solo llena el frame al 100%. */
+.story-viewer-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: 395px;
+  max-height: 100vh;
+}
+
+@media (min-width: 576px) {
+  .story-viewer-frame {
+    height: min(92vh, 850px);
+  }
+}
+
+.story-viewer-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+}
+
+@media (min-width: 576px) {
+  .story-viewer-stage {
+    border-radius: var(--radius-sm);
+  }
+}
+
+.story-progress-row {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+}
+
+.story-progress-bar {
+  flex: 1;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.3);
+  overflow: hidden;
+}
+
+.story-progress-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: #ffffff;
+  border-radius: 999px;
+}
+
+.story-viewer-header {
+  position: absolute;
+  top: 22px;
+  left: 12px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.story-viewer-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.story-viewer-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid rgba(255, 255, 255, 0.8);
+}
+
+.story-viewer-title {
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* Botón de play/pause, en el lugar donde antes iba la X (ver
+   .story-viewer-close, que ahora vive afuera del stage). Mismo lenguaje
+   visual que los botones de navegación. */
+.story-viewer-playpause {
+  background: transparent;
+  border: none;
+  color: #fff;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease;
+}
+
+.story-viewer-playpause:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Relleno sólido en vez del trazo outline default -- mismo truco que
+   .trust-icon/.testimonial-stars (FILL 1). opsz 20 porque acá el ícono se ve
+   chico (18px dentro de un botón de 34px); usar el opsz 48 de esas otras
+   reglas se ve borroso/desproporcionado a este tamaño. */
+.story-viewer-playpause .material-symbols-outlined {
+  font-size: 18px;
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+
+.story-viewer-media {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
+/* Cubre todo el recuadro (sin barras negras a los lados); recorta lo que
+   sobre del encuadre en vez de mostrarlo completo, igual que un Story real. */
+.story-media-el {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Botones circulares de navegación: hijas de .story-viewer-frame (no de
+   .story-viewer-stage, que recorta con overflow:hidden), posicionadas con un
+   offset NEGATIVO relativo al propio recuadro -- no al ancho del viewport --
+   así quedan siempre pegadas a su borde envolviéndolo visualmente, sin
+   importar cuán ancha sea la pantalla.
+   En pantallas angostas el frame ocupa el 100% del ancho (sin espacio libre
+   a los costados), así que un offset negativo las sacaría de la pantalla;
+   la media query las trae hacia adentro, superpuestas al borde del video. */
+.story-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.story-nav:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.story-nav-prev {
+  left: 10px;
+}
+
+.story-nav-next {
+  right: 10px;
+}
+
+@media (min-width: 700px) {
+  .story-nav-prev {
+    left: -56px;
+  }
+
+  .story-nav-next {
+    right: -56px;
+  }
+}
+
+/* Botón de cerrar: fixed al viewport (no a .story-viewer-frame), siempre
+   anclado a la esquina de la pantalla sin importar el tamaño/posición del
+   recuadro. En pantallas angostas baja debajo del header para no superponerse
+   con el botón de play/pause (ver .story-viewer-playpause), que vive en esa
+   misma esquina dentro del recuadro cuando este ocupa todo el ancho. */
+.story-viewer-close {
+  position: fixed;
+  top: 70px;
+  right: 16px;
+  z-index: 3;
+  background: rgba(255, 255, 255, 0.14);
+  border: none;
+  color: #fff;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.story-viewer-close:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+@media (min-width: 700px) {
+  .story-viewer-close {
+    top: 24px;
+    right: 24px;
+  }
+}
+
+html.story-viewer-locked,
+html.story-viewer-locked body {
+  overflow: hidden;
 }
 
 /* --- SECCIÓN TESTIMONIOS (Estilo Premium) --- */
@@ -3438,15 +3913,8 @@ html.skeleton-loading .custom-navbar {
   margin: 0;
 }
 
-/* --- SECCIÓN SUSCRIPCIÓN PREMIUM --- */
-.subscription-section {
-  padding: var(--space-xl) 0;
-  background-color: #F8F5F0;
-  /* Fondo crema para que la tarjeta blanca resalte */
-}
-
 .product-slider-section {
-  padding: var(--space-xl) 0;
+  padding: var(--space-lg) 0;
   background-color: #F8F5F0;
   /* Fondo crema para que la tarjeta blanca resalte */
 }
@@ -3485,179 +3953,6 @@ html.skeleton-loading .custom-navbar {
 @media (min-width: 1200px) {
   .tns-product-slider:not(.tns-slider) > .slider-item,
   .lista-productos-estatica:not(.tns-slider) > .slider-item { width: 20%; }
-}
-
-.subscription-card {
-  background-color: #ffffff;
-  border-radius: 20px;
-  box-shadow: 0 15px 45px rgba(43, 23, 15, 0.06);
-  overflow: hidden;
-  /* Hace que la imagen respete los bordes redondeados */
-}
-
-/* Etiqueta superior (Badge) */
-.sub-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background-color: var(--color-bg-soft);
-  color: var(--color-primary);
-  padding: 6px 16px;
-  border-radius: 30px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-}
-
-.sub-badge .material-symbols-outlined {
-  font-size: 1.1rem;
-}
-
-/* Textos de la tarjeta */
-.sub-title {
-  color: #2b170f;
-  font-family: var(--font-main);
-  font-size: 2.8rem;
-  font-weight: 700;
-  line-height: 1.1;
-  margin-bottom: 20px;
-}
-
-.sub-desc {
-  color: rgba(43, 23, 15, 0.7);
-  font-size: 1.05rem;
-  line-height: 1.6;
-}
-
-/* Lista de beneficios */
-.sub-benefits {
-  list-style: none;
-  padding: 0;
-  margin: 30px 0;
-}
-
-.sub-benefits li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-  color: #2b170f;
-  font-size: 1rem;
-}
-
-.sub-benefits li .material-symbols-outlined {
-  color: #2E7D32;
-  /* Verde orgánico para el check */
-  font-variation-settings: 'FILL' 1;
-}
-
-/* Botón Dorado Premium */
-.btn-premium-gold {
-  background-color: var(--color-primary);
-  color: var(--color-text-on-accent);
-  border: none;
-  padding: 14px 32px;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 1rem;
-  transition: all 0.3s ease;
-}
-
-.btn-premium-gold:hover {
-  background-color: var(--color-primary-hover);
-  color: var(--color-primary);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(var(--color-primary-hover-rgb), 0.3);
-}
-
-/* --- IMAGEN Y TARJETA FLOTANTE --- */
-.sub-image-wrapper {
-  height: 100%;
-  min-height: 450px;
-  position: relative;
-}
-
-.sub-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  /* Asegura que la foto quede bien centrada */
-}
-
-/* Tarjeta oscura flotante */
-.floating-delivery-card {
-  position: absolute;
-  bottom: 30px;
-  right: 30px;
-  background-color: var(--color-bg-dark);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 20px;
-  border-radius: 14px;
-  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.3);
-  width: 280px;
-}
-
-.truck-icon-wrapper {
-  background-color: var(--color-primary);
-  color: var(--color-text-on-accent);
-  width: 45px;
-  height: 45px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.delivery-label {
-  display: block;
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 0.75rem;
-  margin-bottom: 2px;
-}
-
-.delivery-date {
-  color: #ffffff;
-  font-size: 1.1rem;
-  font-weight: 600;
-}
-
-/* Barra de progreso visual */
-.delivery-progress-bg {
-  background-color: rgba(255, 255, 255, 0.15);
-  height: 6px;
-  border-radius: 10px;
-  margin-top: 15px;
-  overflow: hidden;
-}
-
-.delivery-progress-fill {
-  background-color: #4CAF50;
-  /* Verde brillante para indicar que está activo */
-  height: 100%;
-  width: 75%;
-  /* Simula que el pedido ya avanzó */
-  border-radius: 10px;
-}
-
-.delivery-status {
-  display: block;
-  text-align: right;
-  color: rgba(255, 255, 255, 0.5);
-  font-size: 0.7rem;
-  margin-top: 6px;
-}
-
-/* Ajustes para celulares */
-@media (max-width: 991px) {
-  .floating-delivery-card {
-    bottom: 20px;
-    right: 50%;
-    transform: translateX(50%);
-    /* Centra la tarjetita en móviles */
-    width: 90%;
-  }
 }
 
 .option-card {
@@ -3861,6 +4156,58 @@ html.skeleton-loading .custom-navbar {
   /* Activas al 100% */
 }
 
+/* Wrapper de cada miniatura del PDP -- mismo motivo que ".variant-picker-thumb-wrap"
+   (modal de vista rápida): el tamaño vive en este <div>, no directo en el
+   <img> (elemento reemplazado, con tamaño intrínseco propio que rompe
+   "aspect-ratio" + "flex-basis" -- ver ese comentario para el detalle del
+   bug real que esto evita). "width:100%" acá es la regla base (todos los
+   anchos), reemplaza al "w-100" que antes llevaba el <img> directamente --
+   en mobile, donde ".pd-thumb-wrap" no tiene flex-basis fijo (ver media
+   query de abajo), esto reproduce el mismo comportamiento de fila que había
+   antes. */
+.pd-thumb-wrap {
+  width: 100%;
+}
+
+.pd-thumb-wrap .thumb-img {
+  width: 100%;
+  height: 100%;
+}
+
+/* Miniaturas del PDP en desktop -- mismo principio de "vista parcial" que
+   ".pd-variant-grid--carousel" (más abajo) y ".variant-picker-thumb-wrap"
+   (modal de vista rápida): en vez de dejar que las miniaturas de más se
+   corten sin avisar contra "max-height: 500px" (lo que pasaba antes: solo
+   se veían las primeras ~6, el resto quedaba invisible sin ninguna pista de
+   que existían), el alto de cada una se calcula para que siempre se vean 5
+   completas + la mitad de la 6ta cortada al borde inferior, como pista de
+   que hay más para deslizar -- con scroll-snap vertical y arrastre con mouse
+   (ver "pdDragScroll('y')" en variant-picker.blade.php, montado una sola vez
+   en el layout, por eso está disponible acá también). SOLO en desktop
+   (min-width:768px, el breakpoint de ".flex-md-column" de acá al lado): en
+   mobile la columna se vuelve fila horizontal (".flex-column-reverse" del
+   wrap exterior) y ya scrollea sola, sin necesitar este cálculo. Fijo en
+   píxeles (no porcentaje) porque el contenedor solo tiene "max-height", no
+   "height" -- un alto no definido no deja resolver un flex-basis en %. */
+@media (min-width: 768px) {
+  .product-thumbnails {
+    overflow-x: hidden;
+    scroll-snap-type: y mandatory;
+    cursor: grab;
+  }
+
+  .product-thumbnails.is-dragging {
+    scroll-snap-type: none;
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  .pd-thumb-wrap {
+    flex: 0 0 calc((500px - (5 * 0.625rem)) / 5.5);
+    scroll-snap-align: start;
+  }
+}
+
 /* Ocultar scrollbar pero permitir desplazamiento si hay muchas fotos */
 .custom-scrollbar::-webkit-scrollbar {
   width: 0px;
@@ -3881,6 +4228,362 @@ html.skeleton-loading .custom-navbar {
     max-width: 100% !important;
     max-height: none !important;
   }
+}
+
+/* --- Buy box: presentaciones, precio y botón de agregar ---
+   Compartido entre el detalle de producto completo (product-detail.blade.php)
+   y el modal de vista rápida (variant-picker.blade.php) -- ambos renderizan
+   <x-product-buybox-core>, por eso viven acá (global) y no en el <style> de
+   una sola vista. */
+.pd-variant-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text-main);
+  margin-bottom: 20px;
+}
+
+.pd-variant-title-hint {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+/* Descripción corta del buy box (solo el modal de vista rápida la usa, ver
+   prop "showDescription" en product-buybox-core.blade.php) -- recortada a 2
+   líneas como red de seguridad visual además del recorte por caracteres que
+   ya hace Str::limit() en el propio Blade. Mismo patrón que
+   ".product-card-name" (arriba en este archivo): display:-webkit-box +
+   line-clamp. */
+.pd-buybox-description {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pd-variant-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 200px));
+  align-items: stretch;
+  column-gap: var(--spacing-sm);
+  row-gap: 20px;
+}
+
+.pd-variant-card {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
+  border: 1.5px solid #e5ded4;
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  cursor: pointer;
+}
+
+.pd-variant-card:hover {
+  border-color: var(--color-primary-hover);
+}
+
+/* Modificador: carrusel horizontal de 2 filas fijas -- usado solo por el
+   modal de vista rápida (variant-picker.blade.php), que no puede crecer en
+   alto para acomodar N presentaciones (ver ".variant-picker-modal-box":
+   overflow:hidden, sin scroll vertical). En vez de eso, el alto queda fijo a
+   2 filas y las presentaciones que no entran se resuelven deslizando
+   HORIZONTALMENTE, con scroll-snap para que el usuario nunca quede a mitad
+   de una tarjeta al soltar. El ancho de columna se calcula (grid-auto-columns)
+   para que en cualquier punto de scroll se vean exactamente 3 columnas
+   completas + la mitad de la 4ta "asomando" y cortada al ras del borde del
+   contenedor, como pista visual de que hay más presentaciones -- despejando
+   "(100% - 2 gaps) / 3.5": el 3.5 es "3 columnas enteras + media" (antes
+   2.5 -- con la tarjeta compacta mucho más baja ahora, 2.5 columnas dejaban
+   cada tarjeta desproporcionadamente ancha para su contenido real). El
+   detalle de producto completo (columna mucho más ancha, sin límite de alto)
+   sigue con el auto-fit base, sin este modificador. */
+.pd-variant-grid--carousel {
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, auto);
+  grid-template-columns: none;
+  grid-auto-columns: calc((100% - (2 * 0.625rem)) / 3.5);
+  column-gap: 0.625rem;
+  /* Más aire que el column-gap de arriba a propósito: el badge de descuento
+     (".pd-variant-discount-badge", top:-7px) de la fila de abajo queda muy
+     cerca del borde inferior de la tarjeta de arriba si el row-gap es chico. */
+  row-gap: 1rem;
+  overflow-x: auto;
+  /* overflow-x distinto de "visible" fuerza a overflow-y a "auto" (regla del
+     spec de CSS), así que este contenedor también recorta verticalmente --
+     sin este padding-top, el check de "seleccionado" (".pd-variant-check",
+     top:-6px) y el badge de descuento (top:-7px) de la PRIMERA fila quedan
+     cortados contra el borde superior del contenedor. Reducido junto con el
+     offset de esos 2 badges (antes -8px/-11px) para no dejar tanto aire
+     muerto arriba de la 1ra fila. */
+  padding-top: 0.5rem;
+  /* Separa la 2da fila del "Desde"/precio que viene justo debajo (".pd-price-block") --
+     el "mb-2" que ya trae el <div> de la grilla (product-buybox-core.blade.php)
+     se sentía pegado. */
+  padding-bottom: 0.5rem;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  cursor: grab;
+}
+
+.pd-variant-grid--carousel .pd-variant-card {
+  scroll-snap-align: start;
+}
+
+/* Estado activo de "arrastrar con el mouse" (ver x-data en
+   product-buybox-core.blade.php) -- el snap queda desactivado MIENTRAS se
+   arrastra (si no, el navegador pelea con el scrollLeft que estamos fijando
+   a mano en cada mousemove) y vuelve a activarse solo al soltar, que es
+   cuando sí queremos que la grilla se acomode a la columna más cercana. */
+.pd-variant-grid--carousel.is-dragging {
+  scroll-snap-type: none;
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* Modificador: tarjeta compacta -- el modal de vista rápida no puede
+   scrollear verticalmente (ver ".variant-picker-modal-box"), así que las
+   tarjetas de presentación tienen que ocupar el mínimo alto posible: padding
+   reducido vs ".pd-variant-card" base (PDP, columna ancha, más aire). Nombre
+   y precio se apilan en 2 líneas (en vez de compartir una sola fila) para
+   que el nombre completo ("250 gr", "1 kg", etc.) tenga todo el ancho de la
+   tarjeta disponible y nunca necesite truncarse con "...": antes iban lado a
+   lado y el nombre se recortaba cuando no entraba junto al precio. */
+.pd-variant-card--compact {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  /* Top asimétrico a propósito: ".pd-variant-discount-badge" (top:-7px,
+     ~18px de alto) queda encima de la tarjeta, pero su borde inferior cae
+     unos px DENTRO de ella -- con el padding-top chico que tenía antes
+     (igual al resto), esa franja se comía el nombre de la presentación. Este
+     padding-top le da margen para respirar SIN estirar el resto de la
+     tarjeta (bottom/horizontal siguen chicos); se aplica a las 6 tarjetas
+     por igual (tengan o no descuento) para que la fila quede pareja. */
+  padding: 0.85rem 0.65rem 0.35rem;
+  gap: 0.1rem;
+}
+
+.pd-variant-card--compact .pd-variant-name {
+  width: 100%;
+  font-size: 0.78rem;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.pd-variant-card--compact .pd-variant-price-wrap {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.pd-variant-card--compact .pd-variant-price {
+  font-size: 0.85rem;
+}
+
+.pd-variant-card--compact .pd-variant-price-old {
+  font-size: 10px;
+}
+
+.pd-variant-card.is-selected {
+  border-color: var(--color-primary);
+  background-color: rgba(var(--color-primary-rgb), 0.06);
+}
+
+.pd-variant-name {
+  font-weight: 600;
+  font-size: 0.8rem;
+  /* "body" fija line-height en 28px en vez de un múltiplo relativo (ver
+     linea ~175) -- sin este override, este span (y ".pd-variant-price" de
+     abajo) heredan ese alto de línea fijo aunque su font-size sea mucho más
+     chico, y terminan dominando el alto de la tarjeta muy por encima del
+     padding real. */
+  line-height: 1.2;
+  color: var(--color-text-main);
+  text-align: left;
+  /* El nombre y el precio comparten la misma fila en ".pd-variant-card" base
+     (PDP) -- sin nowrap, un nombre largo como "5 kg (saco)" se partía en 2
+     líneas dentro del espacio angosto que le dejaba el precio (que sí tiene
+     flex-shrink:0, ver ".pd-variant-price-wrap"). Ahora que la grilla scrollea
+     (".pd-variant-grid--carousel", sin min-width:0 en la tarjeta) la columna
+     puede crecer para dar lugar al nombre completo en una sola línea en vez
+     de truncarlo con ellipsis. */
+  white-space: nowrap;
+}
+
+.pd-variant-price-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  text-align: right;
+}
+
+.pd-variant-price-old {
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1;
+  color: #9ca3af;
+  text-decoration: line-through;
+  /* Sin esto, "S/ 320.00" se parte en "S/" y "320.00" (2 líneas) apenas la
+     columna del carrusel queda angosta -- mismo motivo que el nowrap de
+     ".pd-variant-name" más abajo. */
+  white-space: nowrap;
+}
+
+.pd-variant-price {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+
+.pd-variant-discount-badge {
+  position: absolute;
+  top: -7px;
+  left: 8px;
+  background-color: var(--color-primary-hover);
+  color: var(--color-text-on-accent);
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: var(--radius-full);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.15);
+  z-index: 2;
+}
+
+.pd-variant-check {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background: var(--color-primary);
+  color: var(--color-text-on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.6rem;
+  z-index: 3;
+}
+
+/* Badges (principales/secundarios) a tamaño "grande" -- el buy box los usa
+   más grandes que la tarjeta compacta de /tienda (".pd-badge" base es
+   compartida con esa card, ver arriba en este archivo), por eso se escala
+   acá vía una clase aparte en vez de tocar la regla global. */
+.pd-badge-lg {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pd-badge-lg.discount-badge {
+  border-radius: var(--radius-lg) !important;
+}
+
+.pd-price {
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  color: var(--color-primary);
+  line-height: 1;
+}
+
+.pd-old-price {
+  font-size: var(--text-base);
+  font-weight: 400;
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+  line-height: 1;
+}
+
+.pd-from-label {
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+/* Reserva de altura del bloque de precio -- evita el "salto" (CLS) al cambiar
+   de presentación, cuando se pasa entre "Desde + precio", "precio tachado +
+   precio final" y "solo precio final" (alturas distintas de contenido). */
+.pd-price-block {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 56px;
+}
+
+.pd-price-top-line {
+  display: block;
+  min-height: 18px;
+  line-height: 18px;
+  margin-bottom: 4px;
+}
+
+.pd-price-top-line--hidden {
+  visibility: hidden;
+}
+
+/* Mismo botón que ".cart-drawer-checkout-btn" (botón "Descubrir productos" /
+   "Ir al carrito" del drawer) -- fondo Stormy Teal, texto blanco, pill, 48px
+   de alto. */
+.pd-btn-add-to-cart {
+  background-color: var(--color-primary);
+  color: var(--color-text-on-accent);
+  border: none;
+  border-radius: var(--radius-full);
+  height: 48px;
+  padding: 0 15px;
+  font-weight: 600;
+  transition: background-color 0.3s ease;
+}
+
+.pd-btn-add-to-cart:hover {
+  background-color: var(--color-primary-dark);
+  color: var(--color-text-on-accent);
+}
+
+.pd-btn-add-to-cart:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+/* Hermano outline de ".pd-btn-add-to-cart" -- misma altura/tipografía/pill,
+   para la acción secundaria del modal de vista rápida ("Agregar al carrito"
+   junto a "Comprar ahora"). */
+.pd-btn-outline {
+  background-color: transparent;
+  color: var(--color-primary);
+  border: 1.5px solid var(--color-primary);
+  border-radius: var(--radius-full);
+  height: 48px;
+  padding: 0 15px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.pd-btn-outline:hover {
+  background-color: var(--color-primary);
+  color: var(--color-text-on-accent);
+}
+
+.pd-btn-outline:disabled {
+  opacity: .6;
+  cursor: not-allowed;
 }
 
 /* --- Tarjetas de productos relacionados --- */
@@ -4244,14 +4947,18 @@ html.skeleton-loading .custom-navbar {
 }
 
 /* Badge de estado de pedido (x-order-status-badge) -- mismos 5 estados que el
-   tracker del Step 4 del checkout (Validando/En preparación/En camino/Entregado)
-   más Cancelado. Tinte suave + texto sólido del mismo tono, en vez de los colores
-   default de Bootstrap (text-bg-warning, etc.) usados en /perfil y Filament, para
-   que se vea integrado con la paleta Stormy Teal / Golden Bronze del storefront. */
+   tracker del Step 4 del checkout (En revisión/En preparación/En camino/Entregado)
+   más Cancelado. Progresión de 2 tonos por familia en vez de un color por estado:
+   Bronze claro -> Bronze intenso para los 2 estados "en curso" (En revisión/En
+   preparación), Teal claro -> Teal intenso (sólido) para los 2 estados de avance/
+   cierre positivo (En camino/Entregado). Cancelado es la única excepción fuera de
+   la paleta de marca (gris neutro) porque es el único estado negativo/cerrado --
+   forzarlo dentro de Teal o Bronze lo haría leerse como "en curso" o "positivo". */
 .order-status-badge {
     display: inline-flex;
     align-items: center;
-    padding: 0.35rem 0.9rem;
+    height: 24px;
+    padding: 0 0.9rem;
     border-radius: var(--radius-full);
     font-size: var(--text-xs);
     font-weight: 600;
@@ -4259,18 +4966,18 @@ html.skeleton-loading .custom-navbar {
 }
 
 .order-status-badge.is-pending {
-    background-color: rgba(var(--color-primary-hover-rgb), 0.14);
-    color: var(--color-primary-hover-dark);
+    background-color: rgba(var(--color-primary-hover-rgb), 0.15);
+    color: var(--color-primary-hover);
 }
 
 .order-status-badge.is-processing {
-    background-color: rgba(var(--color-primary-rgb), 0.10);
-    color: var(--color-primary);
+    background-color: rgba(var(--color-primary-hover-rgb), 0.30);
+    color: var(--color-primary-hover-dark);
 }
 
 .order-status-badge.is-shipped {
-    background-color: rgba(var(--color-primary-rgb), 0.20);
-    color: var(--color-primary-dark);
+    background-color: rgba(var(--color-primary-rgb), 0.15);
+    color: var(--color-primary);
 }
 
 .order-status-badge.is-completed {
@@ -4279,6 +4986,6 @@ html.skeleton-loading .custom-navbar {
 }
 
 .order-status-badge.is-cancelled {
-    background-color: rgba(220, 53, 69, 0.10);
-    color: #b02a37;
+    background-color: #E5E7EB;
+    color: #6B7280;
 }

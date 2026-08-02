@@ -59,6 +59,21 @@ class PickupPointResource extends Resource
                             ->minValue(0)
                             ->default(1),
 
+                        TextInput::make('lat')
+                            ->label('Latitud')
+                            ->numeric()
+                            ->step(0.0000001)
+                            ->minValue(-90)
+                            ->maxValue(90)
+                            ->helperText('Para ubicar el punto en el mapa de /contactanos.'),
+
+                        TextInput::make('lng')
+                            ->label('Longitud')
+                            ->numeric()
+                            ->step(0.0000001)
+                            ->minValue(-180)
+                            ->maxValue(180),
+
                         Toggle::make('active')
                             ->label('Activo')
                             ->default(true),
@@ -66,6 +81,10 @@ class PickupPointResource extends Resource
                         Toggle::make('is_default')
                             ->label('Punto por defecto')
                             ->helperText('Se sugiere cuando la dirección del cliente no coincide con ningún otro punto. Solo puede haber uno por defecto -- marcar este desmarca cualquier otro.'),
+
+                        Toggle::make('is_headquarters')
+                            ->label('Sede central')
+                            ->helperText('Se destaca con un ícono distinto en el mapa de /contactanos. Solo puede haber una sede central -- marcar esta desmarca cualquier otra.'),
                     ])
                     ->columns(2),
 
@@ -124,6 +143,10 @@ class PickupPointResource extends Resource
 
                 Tables\Columns\IconColumn::make('is_default')
                     ->label('Por defecto')
+                    ->boolean(),
+
+                Tables\Columns\IconColumn::make('is_headquarters')
+                    ->label('Sede central')
                     ->boolean(),
             ])
             ->actions([

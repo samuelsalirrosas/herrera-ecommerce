@@ -71,6 +71,15 @@
             padding: 0 var(--spacing-lg);
         }
 
+        /* Bloqueo de UI mientras se vacía el carrito (clearCart) -- sin skeleton
+           a propósito: la lista sigue viéndose (a diferencia de refreshCart, que
+           sí usa skeleton porque cambia de contenido) atenuada + no clickeable,
+           ya que va a desaparecer entera en cuanto la petición resuelva. */
+        .cart-drawer-body.is-clearing {
+            opacity: .5;
+            pointer-events: none;
+        }
+
         /* align-items:center (no flex-start) para que la imagen quede centrada
            respecto al bloque de texto (nombre+presentación+qty) -- el ícono de
            eliminar y el precio/subtotal, al vivir en .cart-drawer-item-side con
@@ -366,40 +375,67 @@
             </div>
         </div>
 
-        <div class="cart-drawer-body">
-            @forelse($cartItems as $item)
-                <div class="cart-drawer-item" wire:key="cart-drawer-item-{{ $item['cart_id'] }}">
-                    <img class="cart-drawer-item-img" src="{{ asset($item['image']) }}" alt="{{ $item['name'] }}"
-                         onerror="this.onerror=null; this.removeAttribute('src'); this.classList.add('is-broken');">
+        <div class="cart-drawer-body" wire:loading.class="is-clearing" wire:target="clearCart">
+            {{-- refreshCart() (#[On('addToCart')]/updateCartQuantity/removeFromCart) es
+                 lo que corre cuando OTRO componente (ej. ProductDetail, o
+                 MisPedidos::volverAComprar) dispara esos eventos -- ese round-trip no es
+                 instantáneo, y como el drawer ya se abrió (Alpine, sin esperar a
+                 Livewire), sin este skeleton se veía vacío/con el contenido viejo por
+                 unos milisegundos antes de refrescar. --}}
+            <div wire:loading.remove wire:target="refreshCart">
+                @forelse($cartItems as $item)
+                    <div class="cart-drawer-item" wire:key="cart-drawer-item-{{ $item['cart_id'] }}">
+                        <a href="{{ route('product.show', $item['slug']) }}" class="d-block flex-shrink-0">
+                            <img class="cart-drawer-item-img" src="{{ asset($item['image']) }}" alt="{{ $item['name'] }}"
+                                 onerror="this.onerror=null; this.removeAttribute('src'); this.classList.add('is-broken');">
+                        </a>
 
-                    <div class="cart-drawer-item-info">
-                        <span class="cart-drawer-item-name">{{ $item['name'] }}</span>
-                        @if($item['variant'])
-                            <span class="cart-drawer-item-variant">{{ $item['variant'] }}</span>
-                        @endif
-                        <x-cart-qty-pill :cart-id="$item['cart_id']" :qty="$item['qty']" />
-                    </div>
-
-                    <div class="cart-drawer-item-side">
-                        <button type="button" wire:click="removeItem('{{ $item['cart_id'] }}')" class="cart-drawer-remove-btn" title="{{ __('carrito.remove_item') }}">
-                            <x-icon-trash />
-                        </button>
-
-                        <div class="cart-drawer-item-price-block">
-                            <span class="cart-drawer-item-subtotal">S/ {{ number_format($item['subtotal'], 2) }}</span>
-                            @if($item['original_subtotal'])
-                                <span class="cart-drawer-item-oldprice">S/ {{ number_format($item['original_subtotal'], 2) }}</span>
+                        <div class="cart-drawer-item-info">
+                            <span class="cart-drawer-item-name">{{ $item['name'] }}</span>
+                            @if($item['variant'])
+                                <span class="cart-drawer-item-variant">{{ $item['variant'] }}</span>
                             @endif
+                            <x-cart-qty-pill :cart-id="$item['cart_id']" :qty="$item['qty']" />
+                        </div>
+
+                        <div class="cart-drawer-item-side">
+                            <button type="button" wire:click="removeItem('{{ $item['cart_id'] }}')"
+                                wire:loading.attr="disabled" wire:target="removeItem('{{ $item['cart_id'] }}'), clearCart"
+                                class="cart-drawer-remove-btn" title="{{ __('carrito.remove_item') }}">
+                                <x-icon-trash />
+                            </button>
+
+                            <div class="cart-drawer-item-price-block">
+                                <span class="cart-drawer-item-subtotal">S/ {{ number_format($item['subtotal'], 2) }}</span>
+                                @if($item['original_subtotal'])
+                                    <span class="cart-drawer-item-oldprice">S/ {{ number_format($item['original_subtotal'], 2) }}</span>
+                                @endif
+                            </div>
                         </div>
                     </div>
+                @empty
+                    <div class="cart-drawer-empty">
+                        <i class="fas fa-shopping-basket" aria-hidden="true"></i>
+                        <p class="mb-1 cart-drawer-empty-title">{{ __('carrito.empty_title') }}</p>
+                        <p class="mb-0 cart-drawer-empty-desc">{{ __('carrito.empty_desc') }}</p>
+                    </div>
+                @endforelse
+            </div>
+
+            <div wire:loading.block wire:target="refreshCart" class="cart-drawer-skeleton">
+                @for ($i = 0; $i < 3; $i++)
+                <div class="cart-drawer-item">
+                    <div class="skeleton cart-drawer-item-img"></div>
+                    <div class="cart-drawer-item-info">
+                        <div class="skeleton" style="height: 14px; width: 75%;"></div>
+                        <div class="skeleton" style="height: 12px; width: 40%;"></div>
+                    </div>
+                    <div class="cart-drawer-item-side">
+                        <div class="skeleton" style="height: 14px; width: 50px;"></div>
+                    </div>
                 </div>
-            @empty
-                <div class="cart-drawer-empty">
-                    <i class="fas fa-shopping-basket" aria-hidden="true"></i>
-                    <p class="mb-1 cart-drawer-empty-title">{{ __('carrito.empty_title') }}</p>
-                    <p class="mb-0 cart-drawer-empty-desc">{{ __('carrito.empty_desc') }}</p>
-                </div>
-            @endforelse
+                @endfor
+            </div>
         </div>
 
         <div class="cart-drawer-footer">
@@ -418,15 +454,16 @@
 
                 {{-- wire:loading.class reusa el mismo .is-loading que ya activa el guard
                      "checkingOut" de Alpine (pointer-events:none, cursor:not-allowed, opacity) --
-                     mientras un +/- de cantidad (<x-cart-qty-pill>) o un eliminar están en vuelo,
-                     este link queda bloqueado igual que cuando ya se hizo clic en él, para no
-                     navegar a /carrito con un total que está a punto de cambiar. --}}
+                     mientras un +/- de cantidad (<x-cart-qty-pill>), un eliminar o un vaciado
+                     completo están en vuelo, este link queda bloqueado igual que cuando ya se
+                     hizo clic en él, para no navegar a /carrito con un total que está a punto de
+                     cambiar (o a punto de desaparecer, si es un vaciado). --}}
                 <a href="{{ route('cart.index') }}"
                    class="btn cart-drawer-checkout-btn w-100 d-flex justify-content-center align-items-center"
                    x-data="{ checkingOut: false }"
                    :class="{ 'is-loading': checkingOut }"
                    :aria-disabled="checkingOut ? 'true' : 'false'"
-                   wire:loading.class="is-loading" wire:target="updateQuantity, removeItem"
+                   wire:loading.class="is-loading" wire:target="updateQuantity, removeItem, clearCart"
                    @click="
                         if (checkingOut) { $event.preventDefault(); return; }
                         checkingOut = true;

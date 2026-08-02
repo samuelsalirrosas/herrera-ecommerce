@@ -2,7 +2,12 @@
 
 namespace App\Livewire;
 
+use App\Models\PickupPoint;
 use App\Models\Product;
+use App\Models\ShippingFreeRule;
+use App\Models\ShippingZone;
+use App\Support\Ubigeo;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Livewire\Component;
 use Livewire\Attributes\Layout;
@@ -16,10 +21,42 @@ class ProductDetail extends Component
     public $currentHasDiscount = false;
     public $quantity = 1;
 
+    // Calculadora de costo de envío del modal "¿A dónde lo enviamos?" -- misma
+    // jerarquía departamento/provincia/distrito (por nombre) que usa el Repeater
+    // de ShippingZoneResource en Filament, para que ambos lados busquen igual.
+    public array $modalDepartamentos = [];
+    public array $modalProvincias = [];
+    public array $modalDistritos = [];
+    public ?string $modalDepartamento = null;
+    public ?string $modalProvincia = null;
+    public ?string $modalDistrito = null;
+    public ?ShippingZone $modalShippingZone = null;
+
+    // Modal "Selecciona una sede" (retiro en tienda) -- puntos reales del mismo
+    // módulo PickupPointResource de Filament, ya no la lista inventada del JS.
+    public Collection $pickupPoints;
+    public ?PickupPoint $selectedPickupPoint = null;
+
+    // Banner "Envío gratis" de la sección de envío -- monto de la regla global
+    // `min_order_amount` activa (ver ShippingFreeRule/ShippingFreeRuleResolver),
+    // usado solo como fallback cuando el producto en sí no trae envío gratis
+    // (Product::tieneEnvioGratis()). Null si no hay ninguna regla de ese tipo activa.
+    public ?float $freeShippingThreshold = null;
+
     public function mount(Product $product)
     {
         $this->product = $product;
         $this->product->load(['principalBadges', 'secundarioBadges']);
+        $this->modalDepartamentos = Ubigeo::departamentos();
+        $this->pickupPoints = PickupPoint::where('active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get();
+
+        $minOrderRule = ShippingFreeRule::where('type', 'min_order_amount')
+            ->where('active', true)
+            ->first();
+        $this->freeShippingThreshold = $minOrderRule ? (float) $minOrderRule->value : null;
 
         if ($product->hasVariants()) {
             if (count($product->variants) === 1) {
@@ -50,6 +87,34 @@ class ProductDetail extends Component
                 break;
             }
         }
+    }
+
+    public function updatedModalDepartamento($value)
+    {
+        $this->modalProvincia = null;
+        $this->modalDistrito = null;
+        $this->modalProvincias = Ubigeo::provinciasDeNombre($value);
+        $this->modalDistritos = [];
+        $this->modalShippingZone = null;
+    }
+
+    public function updatedModalProvincia($value)
+    {
+        $this->modalDistrito = null;
+        $this->modalDistritos = Ubigeo::distritosDeNombre($value, $this->modalDepartamento);
+        $this->modalShippingZone = null;
+    }
+
+    public function updatedModalDistrito($value)
+    {
+        $this->modalShippingZone = $value
+            ? ShippingZone::resolverPara($this->modalDepartamento, $this->modalProvincia, $value)
+            : null;
+    }
+
+    public function selectPickupPoint($pickupPointId)
+    {
+        $this->selectedPickupPoint = $this->pickupPoints->firstWhere('id', (int) $pickupPointId);
     }
 
     public function addToCart()

@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\Address;
+use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\PickupPoint;
 use App\Models\Product;
@@ -47,6 +48,8 @@ class Checkout extends Component
     public $savedTotal = 0;
     public $savedCostoEnvio = 0;
     public $savedPromocionEnvio = 0;
+    public $savedCouponDiscount = 0;
+    public $savedCouponCode = null;
     public $orderNumber = '';
     public $orderDate = '';
     public $orderStatus = '';
@@ -56,8 +59,7 @@ class Checkout extends Component
     // Datos de contacto (independientes de la dirección)
     public $nombres, $apellidos, $correo;
 
-    // Variables para los checkboxes
-    public $acceptTerms = false;
+    // Variable para el checkbox de promociones (T&C ahora se aceptan por clickwrap, ver checkout.blade.php)
     public $acceptPromos = false;
 
     // Direcciones guardadas (checkout ya requiere login+onboarding completo por
@@ -102,12 +104,19 @@ class Checkout extends Component
     // Despacho Programado.
     public bool $envioGratisPromoActiva = false;
 
+    // Cupón de descuento (Step 3 / pago). Se guarda solo el id + code aplicados
+    // -- el descuento se recalcula siempre desde BD (ver calcularDescuentoCupon())
+    // para revalidar vigencia/monto mínimo si el carrito cambia después de aplicarlo.
+    public $couponCode = '';
+    public ?int $appliedCouponId = null;
+    public ?string $appliedCouponCode = null;
+    public $couponDiscount = 0;
+
     protected $messages = [
         'nombres.required'     => 'El nombre es obligatorio.',
         'apellidos.required'   => 'El apellido es obligatorio.',
         'correo.required'      => 'El correo es obligatorio.',
         'correo.email'         => 'Ingresa un correo válido (ejemplo@correo.com).',
-        'acceptTerms.accepted' => 'Debes aceptar los términos para continuar.',
         'formDepartamentoId.required' => 'Selecciona un departamento.',
         'formProvinciaId.required'    => 'Selecciona una provincia.',
         'formDistritoId.required'     => 'Selecciona un distrito.',
@@ -133,6 +142,8 @@ class Checkout extends Component
             if (! $this->nombres && ! $this->apellidos) {
                 [$this->nombres, $this->apellidos] = array_pad(explode(' ', Auth::user()->name, 2), 2, '');
             }
+
+            $this->formCelular = $this->formCelular ?: (Auth::user()->phone ?? '');
 
             $this->cargarDireccionesGuardadas();
         }
@@ -222,7 +233,8 @@ class Checkout extends Component
 
     public function calcularTotal()
     {
-        $this->total = $this->subtotal + $this->costoEnvio - $this->promocionEnvioGratis();
+        $this->couponDiscount = $this->calcularDescuentoCupon();
+        $this->total = $this->subtotal + $this->costoEnvio - $this->promocionEnvioGratis() - $this->couponDiscount;
     }
 
     /**
@@ -251,13 +263,89 @@ class Checkout extends Component
         return (float) $this->costoEnvio;
     }
 
+    /**
+     * Descuento del cupón aplicado, revalidando en cada llamada (vigencia,
+     * límite de usos, monto mínimo) contra el subtotal ACTUAL -- si el carrito
+     * cambió después de aplicarlo (ej. se quitó un producto y ya no llega al
+     * mínimo), el cupón se descarta acá silenciosamente en vez de dejar un
+     * descuento inválido en el total.
+     */
+    protected function calcularDescuentoCupon(): float
+    {
+        if (! $this->appliedCouponId) {
+            return 0;
+        }
+
+        $coupon = Coupon::find($this->appliedCouponId);
+
+        if (! $coupon || ! $coupon->esValidoPara($this->subtotal)) {
+            $this->appliedCouponId = null;
+            $this->appliedCouponCode = null;
+            return 0;
+        }
+
+        return $coupon->calcularDescuento($this->subtotal);
+    }
+
+    public function aplicarCupon(): void
+    {
+        $this->resetErrorBag('couponCode');
+
+        if (trim($this->couponCode) === '') {
+            $this->addError('couponCode', 'Ingresa un código de cupón.');
+            return;
+        }
+
+        $code = Coupon::normalizeCode($this->couponCode);
+
+        if ($code === '') {
+            $this->addError('couponCode', 'El código solo puede tener letras y números, sin espacios, tildes ni símbolos.');
+            return;
+        }
+
+        $coupon = Coupon::where('code', $code)->first();
+
+        if (! $coupon) {
+            $this->addError('couponCode', 'Este cupón no existe.');
+            return;
+        }
+
+        if ($razon = $coupon->razonInvalidez($this->subtotal)) {
+            $this->addError('couponCode', $razon);
+            return;
+        }
+
+        $this->appliedCouponId = $coupon->id;
+        $this->appliedCouponCode = $coupon->code;
+        $this->couponCode = '';
+        $this->calcularTotal();
+    }
+
+    /** Refleja en el input, en vivo, la misma restricción de charset que el panel de Filament (ver CouponResource::form()). */
+    public function updatedCouponCode($value): void
+    {
+        $this->couponCode = Coupon::normalizeCode($value);
+
+        // Cualquier edición del campo (escribir, borrar, limpiar con el botón "x")
+        // descarta el error de la validación anterior -- no tiene sentido seguir
+        // mostrando "Este cupón no existe" sobre un código que el usuario ya cambió.
+        $this->resetErrorBag('couponCode');
+    }
+
+    public function quitarCupon(): void
+    {
+        $this->appliedCouponId = null;
+        $this->appliedCouponCode = null;
+        $this->resetErrorBag('couponCode');
+        $this->calcularTotal();
+    }
+
     protected function rules(): array
     {
         return [
             'nombres'     => 'required|string|min:2',
             'apellidos'   => 'required|string|min:2',
             'correo'      => 'required|email',
-            'acceptTerms' => 'accepted',
             'formDepartamentoId' => 'required|string',
             'formProvinciaId'    => 'required|string',
             'formDistritoId'     => 'required|string',
@@ -396,7 +484,7 @@ class Checkout extends Component
         $this->formCalle = '';
         $this->formNumero = '';
         $this->formInterior = '';
-        $this->formCelular = '';
+        $this->formCelular = Auth::user()->phone ?? '';
         $this->formLabel = '';
         $this->formFavorita = false;
         $this->provinciasDisponibles = [];
@@ -655,7 +743,7 @@ class Checkout extends Component
         }
 
         // 2. Validar TODO antes de procesar
-        $this->validarSolo(['nombres', 'apellidos', 'correo', 'acceptTerms']);
+        $this->validarSolo(['nombres', 'apellidos', 'correo']);
         $this->validate(['paymentProof' => 'nullable|image|max:5120']);
         $this->validarVerificacionPago();
 
@@ -665,6 +753,13 @@ class Checkout extends Component
         $proofPath = $this->paymentProof?->store('payment-proofs', 'public');
         $codigoVerificacion = $this->codigoVerificacionPago();
         $order = $this->guardarPedido($direccion, $codigoVerificacion, $proofPath);
+
+        // Persistimos el consentimiento de promos en el perfil (una sola vez basta:
+        // es un ratchet, nunca lo revertimos a false aquí) para que en la próxima
+        // compra el checkbox ya no se muestre -- ver condicional en checkout.blade.php.
+        if (Auth::check() && $this->acceptPromos) {
+            Auth::user()->update(['wants_promotions' => true]);
+        }
 
         // 3. Aquí es donde definimos tu número de WhatsApp
         $numeroWhatsApp = '51993648437';
@@ -701,6 +796,9 @@ class Checkout extends Component
                 $mensaje .= "🎁 Promoción de envío GRATUITO: -S/ " . number_format($this->promocionEnvioGratis(), 2) . "\n";
             }
         }
+        if ($this->couponDiscount > 0) {
+            $mensaje .= "🏷️ Cupón ({$this->appliedCouponCode}): -S/ " . number_format($this->couponDiscount, 2) . "\n";
+        }
         $mensaje .= "💰 *Total a Pagar: S/ " . number_format($this->total, 2) . "*\n";
 
         $metodo = strtoupper($this->metodoPago);
@@ -726,6 +824,8 @@ class Checkout extends Component
         $this->savedTotal = $this->total;
         $this->savedCostoEnvio = $this->costoEnvio;
         $this->savedPromocionEnvio = $this->promocionEnvioGratis();
+        $this->savedCouponDiscount = $this->couponDiscount;
+        $this->savedCouponCode = $this->appliedCouponCode;
         $this->orderNumber = $order->number;
         $this->orderDate = date('d/m/Y');
         $this->orderStatus = $order->status;
@@ -777,6 +877,9 @@ class Checkout extends Component
                 'number' => $this->generarNumeroOrden(),
                 'total_price' => $this->total,
                 'shipping_price' => $this->costoEnvio,
+                'coupon_id' => $this->appliedCouponId,
+                'coupon_code' => $this->appliedCouponCode,
+                'discount_amount' => $this->couponDiscount,
                 'payment_method' => $this->metodoPago,
                 'payment_verification_code' => $codigoVerificacion,
                 'payment_proof_path' => $proofPath,
@@ -799,6 +902,10 @@ class Checkout extends Component
                     'quantity' => $item['qty'],
                     'unit_price' => $item['price'],
                 ]);
+            }
+
+            if ($this->appliedCouponId) {
+                Coupon::where('id', $this->appliedCouponId)->increment('times_used');
             }
 
             return $order;

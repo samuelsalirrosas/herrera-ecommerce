@@ -13,6 +13,9 @@ class PickupPoint extends Model
         return [
             'active' => 'boolean',
             'is_default' => 'boolean',
+            'is_headquarters' => 'boolean',
+            'lat' => 'float',
+            'lng' => 'float',
         ];
     }
 
@@ -22,6 +25,13 @@ class PickupPoint extends Model
         static::saved(function (self $point) {
             if ($point->is_default) {
                 static::where('id', '!=', $point->id)->update(['is_default' => false]);
+            }
+
+            // is_headquarters es un concepto distinto de is_default (sede central
+            // a destacar en el mapa vs. punto sugerido en checkout), pero mismo
+            // patrón de exclusividad: solo puede haber una sede central.
+            if ($point->is_headquarters) {
+                static::where('id', '!=', $point->id)->update(['is_headquarters' => false]);
             }
         });
     }

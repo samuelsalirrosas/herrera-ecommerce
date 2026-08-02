@@ -1,0 +1,155 @@
+@props([
+    'product',
+    'selectedVariant' => null,
+    'currentPrice' => null,
+    'currentOriginalPrice' => null,
+    'currentHasDiscount' => false,
+    // Modificadores de la grilla/tarjeta de presentaciones -- tanto el modal
+    // de vista rápida como el detalle de producto completo pasan
+    // ".pd-variant-grid--carousel" (mismo carrusel de 2 filas + drag-scroll
+    // en ambos) y ".pd-variant-card--compact" (misma tarjeta apilada,
+    // nombre arriba/precio abajo, en ambos). Quedan como props en vez de
+    // hardcodeadas porque en teoría un tercer contexto (ej. una vista sin
+    // scroll horizontal) podría no pasarlas y quedarse con el layout base.
+    'variantGridClass' => '',
+    'variantCardClass' => '',
+    // Ritmo vertical compacto -- SOLO el modal de vista rápida lo activa,
+    // porque no puede scrollear verticalmente (ver ".variant-picker-modal-box"):
+    // título más chico, menos margen entre bloques y el bloque de precio con
+    // menos alto reservado. El detalle de producto completo NO lo pasa (tiene
+    // scroll de página normal) y mantiene el espaciado/tipografía del título
+    // normal -- aunque sí comparte la tarjeta apilada de arriba.
+    'compact' => false,
+    // Descripción corta debajo del título -- la pasan ambos lados. En el
+    // detalle de producto completo esto SÍ duplica la descripción (la
+    // completa sigue más abajo en ".pd-grid-techsheet"/".pd-grid-description"),
+    // a propósito: un teaser corto arriba, junto al precio, más el detalle
+    // completo más abajo en la ficha técnica.
+    'showDescription' => false,
+    // Arrastrar con el mouse para deslizar la grilla de presentaciones --
+    // la pasan ambos lados, porque ambos usan ".pd-variant-grid--carousel"
+    // (que sí scrollea horizontalmente en los 2 contextos).
+    'dragScroll' => false,
+])
+
+{{-- Núcleo del buy box: marca+nombre, grilla de presentaciones y bloque de
+     precio. Compartido entre el detalle de producto completo
+     (product-detail.blade.php, dentro de ".pd-grid-buybox") y el modal de
+     vista rápida (variant-picker.blade.php) -- el CSS (.pd-variant-*,
+     .pd-price-*, .pd-badge-lg) vive en public/css/style.css, no en un
+     <style> de una sola vista, justamente porque ambos lo usan. El método
+     Livewire "selectVariant($name)" al que apunta el wire:click de abajo
+     existe con la misma firma en ambos componentes (ProductDetail y
+     VariantPicker). --}}
+<div {{ $attributes }}>
+    @if($product->brand)
+    <p class="mb-1 text-uppercase fw-medium" style="font-size:0.72rem;letter-spacing:2px;color:var(--color-primary);">{{ $product->brand }}</p>
+    @endif
+    <h2 class="{{ $compact ? 'mb-1' : 'mb-3' }}" style="color: var(--color-text-main); {{ $compact ? 'font-size:1.3rem;line-height:1.2;' : '' }}">{{ $product->name }}</h2>
+
+    @if($showDescription && $product->description)
+    {{-- strip_tags: la descripción se guarda como HTML (ver el "{!! !!}" de
+         la Ficha Técnica en product-detail.blade.php) -- acá es solo texto
+         plano recortado, el ".pd-buybox-description" de abajo la limita
+         visualmente a 2 líneas como red de seguridad adicional. --}}
+    <p class="pd-buybox-description {{ $compact ? 'mb-2' : 'mb-3' }}">{{ \Illuminate\Support\Str::limit(strip_tags($product->description), 160) }}</p>
+    @endif
+
+    @if($product->hasVariants())
+    <div class="{{ $compact ? 'mt-2' : 'mt-3' }}">
+        <span class="pd-variant-title d-block" style="{{ $compact ? 'margin-bottom:8px;font-size:0.9rem;font-weight:700;' : '' }}">{{ __('producto.variant_section_title') }}@if(!$selectedVariant): <span class="pd-variant-title-hint">{{ __('producto.variant_select_hint') }}</span>@endif</span>
+        <div
+            class="pd-variant-grid {{ $variantGridClass }} mb-2"
+            @if($dragScroll)
+            {{-- Arrastrar con el mouse -- "pdDragScroll" es un Alpine.data
+                 registrado globalmente en variant-picker.blade.php (montado una
+                 sola vez en el layout, en toda página), reusado acá para no
+                 duplicar la misma lógica de arrastre 2 veces. "moved" distingue
+                 un drag real de un simple click: si el cursor se movió más de
+                 unos pocos px entre mousedown y mouseup, el click.capture de
+                 abajo cancela el click que llegaría al <button> de la tarjeta,
+                 para que soltar después de arrastrar no dispare "selectVariant"
+                 por accidente. mousemove y mouseup escuchan en ".window" (no
+                 solo en el elemento) para seguir arrastrando aunque el cursor
+                 salga de la grilla mientras el botón sigue presionado. --}}
+            x-data="pdDragScroll"
+            x-on:mousedown="dragStart($event)"
+            x-on:mousemove.window="dragMove($event)"
+            x-on:mouseup.window="dragEnd()"
+            x-on:mouseleave="dragEnd()"
+            x-on:dragstart.prevent
+            x-on:click.capture="if (moved) { $event.preventDefault(); $event.stopPropagation(); moved = false; }"
+            :class="{ 'is-dragging': dragging }"
+            @endif
+        >
+            @foreach($product->variants as $variant)
+            @php $variantInfo = $product->variantPriceInfo($variant); @endphp
+            <button
+                type="button"
+                wire:click="selectVariant('{{ $variant['name'] }}')"
+                class="pd-variant-card {{ $variantCardClass }} {{ $selectedVariant === $variant['name'] ? 'is-selected' : '' }}">
+                @if($variantInfo['has_discount'])
+                <span class="pd-variant-discount-badge">-{{ \App\Models\Product::discountPercent($variantInfo['original'], $variantInfo['effective']) }}%</span>
+                @endif
+                @if($selectedVariant === $variant['name'])
+                <span class="pd-variant-check"><i class="fas fa-check"></i></span>
+                @endif
+                <span class="pd-variant-name">{{ $variant['name'] }}</span>
+                <span class="pd-variant-price-wrap">
+                    @if($variantInfo['has_discount'])
+                    <span class="pd-variant-price-old">S/ {{ number_format($variantInfo['original'], 2) }}</span>
+                    @endif
+                    <span class="pd-variant-price">S/ {{ number_format($variantInfo['effective'], 2) }}</span>
+                </span>
+            </button>
+            @endforeach
+        </div>
+    </div>
+    @endif
+
+    <div class="{{ $compact ? 'mt-2' : 'mt-3' }} pd-price-block" style="{{ $compact ? 'min-height:40px;' : '' }}">
+        @php
+            $showFromLabel = $product->hasVariants() && !$selectedVariant;
+            $range = $showFromLabel ? $product->catalogPriceInfo() : null;
+        @endphp
+
+        {{-- Línea superior (etiqueta "Desde" / precio tachado) -- se mantiene
+             siempre en el DOM y reserva su alto con visibility:hidden cuando
+             no aplica, para que el bloque de precio no cambie de altura al
+             cambiar de presentación (evita CLS). --}}
+        <span class="pd-price-top-line {{ $showFromLabel ? 'pd-from-label' : 'pd-old-price' }} {{ ($showFromLabel || $currentHasDiscount) ? '' : 'pd-price-top-line--hidden' }}">
+            @if($showFromLabel)
+                {{ __('producto.price_from') }}
+            @elseif($currentHasDiscount)
+                S/ {{ number_format($currentOriginalPrice, 2) }}
+            @else
+                &nbsp;
+            @endif
+        </span>
+
+        <div class="d-flex align-items-center flex-wrap gap-3 mb-1">
+            <span class="pd-price">
+                @if($showFromLabel)
+                    S/ {{ number_format($range['price'], 2) }}
+                @else
+                    S/ {{ number_format($currentPrice, 2) }}
+                @endif
+            </span>
+
+            @if(!$showFromLabel && $currentHasDiscount)
+            <span class="pd-badge pd-badge-lg discount-badge">-{{ \App\Models\Product::discountPercent($currentOriginalPrice, $currentPrice) }}%</span>
+            @endif
+        </div>
+
+        {{-- Badges Secundarios — mismo estilo que en la tarjeta de listado,
+             independientes de los badges Principales (superpuestos sobre la
+             imagen, fuera de este componente). --}}
+        @if($product->secundarioBadges->isNotEmpty())
+        <x-badge-row class="gap-2 mt-2">
+            @foreach(\App\Models\Badge::sortForDisplay($product->secundarioBadges)->take(2) as $badge)
+            <span class="pd-badge pd-badge-lg {{ $badge->cssClass() }}">{{ $badge->name }}</span>
+            @endforeach
+        </x-badge-row>
+        @endif
+    </div>
+</div>

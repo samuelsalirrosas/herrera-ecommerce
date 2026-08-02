@@ -4,7 +4,7 @@
      por defecto acá a propósito -- ver la nota en icon-close.blade.php sobre
      por qué $attributes->merge() con "style" sería riesgoso (pisaría el
      style del caller en vez de combinarse). --}}
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
      stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" {{ $attributes }}>
     <path d="M3 6h18" />
     <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />

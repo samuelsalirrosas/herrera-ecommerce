@@ -28,6 +28,14 @@ return [
     'trust_support_title' => 'Soporte 24/7',
     'trust_support_desc' => 'Estamos aquí para ayudarte',
 
+    'stories_subtitle' => 'Congresos y Concursos',
+    'stories_title' => 'Herrera en Acción',
+    'stories_open_aria' => 'Ver historia: :title',
+    'stories_close' => 'Cerrar',
+    'stories_toggle_play' => 'Pausar o reproducir',
+    'stories_prev' => 'Anterior',
+    'stories_next' => 'Siguiente',
+
     'categories_subtitle' => 'Colección Exclusiva',
     'categories_title' => 'Nuestras Líneas de Origen',
     'category_cafe' => 'Café',
@@ -42,17 +50,6 @@ return [
     'match_title_highlight' => 'AMOR A PRIMER SORBO',
     'match_desc' => '¿No sabes qué elegir? Déjanos guiarte hacia tu sabor Herrera perfecto en 30 segundos.',
     'match_cta' => 'ENCONTRAR MI MEDIA TAZA',
-
-    'subscription_badge' => 'Suscripción Herrera',
-    'subscription_title' => 'Tus esenciales,<br>siempre a tiempo.',
-    'subscription_desc' => 'Olvídate de hacer el mismo pedido cada mes. Recibe tu café, cacao o miel favoritos automáticamente y ahorra en cada envío.',
-    'subscription_benefit1' => '<strong>10% de descuento</strong> fijo en cada pedido',
-    'subscription_benefit2' => 'Envíos gratuitos a partir de 2 productos',
-    'subscription_benefit3' => 'Sin contratos: cancela cuando quieras',
-    'subscription_cta' => 'Suscribirme',
-    'subscription_delivery_label' => 'Tu primera entrega sería el:',
-    'subscription_delivery_date' => '1 de Abril',
-    'subscription_delivery_status' => 'Envío programado',
 
     'testimonials_subtitle' => 'Lo que dicen los expertos',
     'testimonials_title' => 'Recomendaciones',

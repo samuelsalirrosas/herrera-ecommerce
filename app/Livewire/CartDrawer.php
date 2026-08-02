@@ -88,6 +88,7 @@ class CartDrawer extends Component
             $this->cartItems[] = [
                 'cart_id' => $cartId,
                 'name' => $product->name,
+                'slug' => $product->slug,
                 'image' => $product->image ? 'storage/' . $product->image : 'images/producto-cafe.png',
                 'variant' => $displayVariant,
                 'price' => $price,
@@ -155,6 +156,7 @@ class CartDrawer extends Component
     #[On('addToCart')]
     #[On('updateCartQuantity')]
     #[On('removeFromCart')]
+    #[On('cart-updated')]
     public function refreshCart()
     {
         $this->loadCart();

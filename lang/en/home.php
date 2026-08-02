@@ -28,6 +28,14 @@ return [
     'trust_support_title' => '24/7 Support',
     'trust_support_desc' => "We're here to help",
 
+    'stories_subtitle' => 'Conferences and Contests',
+    'stories_title' => 'Herrera in Action',
+    'stories_open_aria' => 'View story: :title',
+    'stories_close' => 'Close',
+    'stories_toggle_play' => 'Pause or play',
+    'stories_prev' => 'Previous',
+    'stories_next' => 'Next',
+
     'categories_subtitle' => 'Exclusive Collection',
     'categories_title' => 'Our Origin Lines',
     'category_cafe' => 'Coffee',
@@ -42,17 +50,6 @@ return [
     'match_title_highlight' => 'LOVE AT FIRST SIP',
     'match_desc' => "Not sure what to choose? Let us guide you to your perfect Herrera flavor in 30 seconds.",
     'match_cta' => 'FIND MY HALF CUP',
-
-    'subscription_badge' => 'Herrera Subscription',
-    'subscription_title' => 'Your essentials,<br>always on time.',
-    'subscription_desc' => 'Forget placing the same order every month. Get your favorite coffee, cacao or honey automatically and save on every shipment.',
-    'subscription_benefit1' => '<strong>10% fixed discount</strong> on every order',
-    'subscription_benefit2' => 'Free shipping from 2 products',
-    'subscription_benefit3' => 'No contracts: cancel anytime',
-    'subscription_cta' => 'Subscribe',
-    'subscription_delivery_label' => 'Your first delivery would be on:',
-    'subscription_delivery_date' => 'April 1st',
-    'subscription_delivery_status' => 'Delivery scheduled',
 
     'testimonials_subtitle' => 'What the experts say',
     'testimonials_title' => 'Recommendations',

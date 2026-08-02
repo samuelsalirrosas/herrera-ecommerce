@@ -13,7 +13,10 @@ class PickupPointSeeder extends Seeder
      * direcciones siguen siendo ficticias, pendientes de reemplazo por el negocio).
      * departamento/provincia reproducen exactamente la tabla de sugerencia que
      * tenía PuntosRetiro::sugerir(); is_default reemplaza el "default => 'chanchamayo'"
-     * de aquel match().
+     * de aquel match(). lat/lng reproducen las coordenadas que antes vivían
+     * hardcodeadas en el array "puntosEntrega" de contacto.blade.php;
+     * is_headquarters marca Chanchamayo como sede central (ya rotulada
+     * "Sede Principal" en el nombre y mostrada como tal en la tarjeta de contacto).
      */
     public function run(): void
     {
@@ -27,6 +30,8 @@ class PickupPointSeeder extends Seeder
                 'provincia' => null,
                 'distrito' => null,
                 'is_default' => false,
+                'lat' => -11.9814,
+                'lng' => -77.0062,
             ],
             [
                 'name' => 'Punto de retiro Huánuco',
@@ -37,6 +42,8 @@ class PickupPointSeeder extends Seeder
                 'provincia' => null,
                 'distrito' => null,
                 'is_default' => false,
+                'lat' => -9.9372,
+                'lng' => -76.2325,
             ],
             [
                 'name' => 'Punto de retiro Tingo María',
@@ -47,6 +54,8 @@ class PickupPointSeeder extends Seeder
                 'provincia' => 'Leoncio Prado',
                 'distrito' => null,
                 'is_default' => false,
+                'lat' => -9.2977,
+                'lng' => -75.9966,
             ],
             [
                 'name' => 'Punto de retiro Chincha',
@@ -57,6 +66,8 @@ class PickupPointSeeder extends Seeder
                 'provincia' => 'Chincha',
                 'distrito' => null,
                 'is_default' => false,
+                'lat' => -13.4125,
+                'lng' => -76.1311,
             ],
             [
                 'name' => 'Punto de retiro Chanchamayo (Sede Principal)',
@@ -67,6 +78,9 @@ class PickupPointSeeder extends Seeder
                 'provincia' => 'Chanchamayo',
                 'distrito' => null,
                 'is_default' => true,
+                'is_headquarters' => true,
+                'lat' => -11.0543,
+                'lng' => -75.3276,
             ],
         ];
 

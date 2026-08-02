@@ -5,6 +5,8 @@ use Illuminate\Http\Request;
 use App\Models\Product;
 use App\Models\HomeSlide;
 use App\Models\Category;
+use App\Models\PickupPoint;
+use App\Models\Story;
 use App\Livewire\ProductDetail;
 use App\Livewire\Checkout;
 use App\Http\Controllers\ReclamoController;
@@ -28,7 +30,8 @@ Route::prefix('{locale}')->middleware('setlocale')->group(function () {
         $products = Product::where('is_active', true)->with(['principalBadges', 'secundarioBadges'])->latest()->get();
         $homeSlides = HomeSlide::where('is_active', true)->orderBy('sort_order')->get();
         $homeCategories = Category::where('is_active', true)->where('is_featured_home', true)->orderBy('sort_order')->get();
-        return view('welcome', compact('products', 'homeSlides', 'homeCategories'));
+        $stories = Story::where('is_active', true)->with('items.media')->orderBy('sort_order')->get();
+        return view('welcome', compact('products', 'homeSlides', 'homeCategories', 'stories'));
     })->name('home');
 
     // Un solo slug en español por ruta, reutilizado bajo /es y /en — solo el
@@ -53,7 +56,13 @@ Route::prefix('{locale}')->middleware('setlocale')->group(function () {
         ->name('orders.index');
     Route::view('/terminos-y-condiciones', 'terminos')->name('terminos');
     Route::view('/nuestra-historia', 'nosotros')->name('nosotros');
-    Route::view('/contactanos', 'contacto')->name('contacto');
+    Route::get('/contactanos', function () {
+        $pickupPoints = PickupPoint::where('active', true)
+            ->whereNotNull('lat')
+            ->whereNotNull('lng')
+            ->get(['name', 'address', 'schedule_text', 'lat', 'lng', 'is_headquarters']);
+        return view('contacto', compact('pickupPoints'));
+    })->name('contacto');
     Route::get('/tienda', \App\Livewire\Tienda::class)->name('tienda');
 
     Route::view('/envios-y-devoluciones', 'envios')->name('envios');

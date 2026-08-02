@@ -9,7 +9,9 @@
     $decreaseClick = $isLastUnit
         ? "removeItem('{$cartId}')"
         : "updateQuantity('{$cartId}', 'decrease')";
-    $targets = "updateQuantity('{$cartId}', 'decrease'), updateQuantity('{$cartId}', 'increase'), removeItem('{$cartId}')";
+    // "clearCart" incluido en el target -- estos botones también deben
+    // bloquearse mientras se vacía el carrito completo (ver cart-drawer.blade.php).
+    $targets = "updateQuantity('{$cartId}', 'decrease'), updateQuantity('{$cartId}', 'increase'), removeItem('{$cartId}'), clearCart";
 @endphp
 
 {{-- Mismo lenguaje visual que el botón circular de /tienda (product-add-circle):

@@ -2,7 +2,7 @@
 
 @php
     $estadoMeta = [
-        'pending'    => ['label' => 'Validando', 'class' => 'is-pending'],
+        'pending'    => ['label' => 'En revisión', 'class' => 'is-pending'],
         'processing' => ['label' => 'En preparación', 'class' => 'is-processing'],
         'shipped'    => ['label' => 'En camino', 'class' => 'is-shipped'],
         'completed'  => ['label' => 'Entregado', 'class' => 'is-completed'],

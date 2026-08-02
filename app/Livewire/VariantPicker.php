@@ -22,18 +22,38 @@ class VariantPicker extends Component
     public bool $show = false;
     public ?Product $product = null;
     public ?string $selectedVariant = null;
+    public $currentPrice = null;
+    public $currentOriginalPrice = null;
+    public $currentHasDiscount = false;
+    public $quantity = 1;
 
     #[On('open-variant-picker')]
     public function open($productId): void
     {
         $this->product = Product::with(['principalBadges', 'secundarioBadges'])->find($productId);
         $this->selectedVariant = null;
+        $this->currentPrice = null;
+        $this->currentOriginalPrice = null;
+        $this->currentHasDiscount = false;
+        $this->quantity = 1;
         $this->show = (bool) $this->product;
     }
 
+    // Misma lógica que ProductDetail::selectVariant() -- el precio mostrado en
+    // el buy box (pd-price-block) sigue a la variante elegida, no al agregado
+    // "Desde" del catálogo.
     public function selectVariant(string $name): void
     {
-        $this->selectedVariant = $name;
+        foreach ($this->product->variants as $variant) {
+            if ($variant['name'] === $name) {
+                $info = $this->product->variantPriceInfo($variant);
+                $this->selectedVariant = $name;
+                $this->currentPrice = $info['effective'];
+                $this->currentOriginalPrice = $info['has_discount'] ? $info['original'] : null;
+                $this->currentHasDiscount = $info['has_discount'];
+                break;
+            }
+        }
     }
 
     public function close(): void
@@ -47,7 +67,7 @@ class VariantPicker extends Component
             return;
         }
 
-        $newQty = $this->mergeIntoSessionCart($this->cartId(), 1);
+        $newQty = $this->mergeIntoSessionCart($this->cartId(), (int) $this->quantity);
 
         // Reusa el listener ya existente de CartCounter (fija la cantidad, no la
         // suma) solo para forzar su re-render con el total correcto -- la propia
@@ -63,7 +83,7 @@ class VariantPicker extends Component
             return;
         }
 
-        $this->mergeIntoSessionCart($this->cartId(), 1);
+        $this->mergeIntoSessionCart($this->cartId(), (int) $this->quantity);
         $this->redirect(route('cart.index'));
     }
 

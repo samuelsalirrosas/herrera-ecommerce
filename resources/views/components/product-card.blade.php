@@ -15,10 +15,9 @@
     }
 @endphp
 
-<div class="card h-100 product-card-ui">
-
-    <div class="product-card-image-wrap"
-        x-data="{
+<div class="card h-100 product-card-ui"
+    style="cursor: pointer;"
+    x-data="{
             addExpanded: false,
             @if(count($cardImages) > 1)
             images: {{ json_encode($cardImages) }},
@@ -121,8 +120,15 @@
             }
             @endif
         }"
-        @cart-pill-toggle="addExpanded = $event.detail.show"
-        @if(count($cardImages) > 1) x-init="initCarousel()" @endif>
+    @cart-pill-toggle="addExpanded = $event.detail.show"
+    @if(count($cardImages) > 1) x-init="initCarousel()" @endif
+    @click="if (!dragMoved) { window.location.href = @js(route('product.show', $product->slug ?? '#')); }">
+
+    {{-- Toda la card es clicable hacia el detalle del producto -- los botones de
+         acción (círculo +/cantidad, flechas del carrusel) usan @click.stop/.prevent.stop
+         para no disparar esta navegación. dragMoved solo existe cuando hay carrusel
+         (2+ fotos); en el resto de los casos es undefined -> !dragMoved siempre true. --}}
+    <div class="product-card-image-wrap">
 
         {{-- Oscurece la foto cuando la pill está expandida O cuando el mouse está sobre
              el círculo "+" (aunque todavía no haya cantidad). addExpanded vive acá (en
@@ -144,9 +150,7 @@
         <x-product-add-circle :product="$product" :compact="$compact" />
 
         @if(count($cardImages) > 1)
-        <a href="{{ route('product.show', $product->slug ?? '#') }}" class="d-block h-100" draggable="false"
-            @click="if (dragMoved) { $event.preventDefault(); }"
-            @dragstart.prevent>
+        <div class="d-block h-100" draggable="false" @dragstart.prevent>
             <div class="product-card-carousel-viewport" x-ref="viewport" draggable="false"
                 @pointerdown="onPointerDown($event)"
                 @pointermove.window="onPointerMove($event)"
@@ -161,7 +165,7 @@
                     @endforeach
                 </div>
             </div>
-        </a>
+        </div>
 
         <button type="button" class="card-carousel-arrow card-carousel-prev" aria-label="{{ __('producto.prev_photo') }}"
             @click.prevent.stop="goToWrapped(current - 1)">
@@ -172,9 +176,9 @@
             <i class="fas fa-chevron-right"></i>
         </button>
         @else
-        <a href="{{ route('product.show', $product->slug ?? '#') }}" class="d-block h-100">
+        <div class="d-block h-100">
             <img src="{{ $cardImages[0] }}" alt="{{ $product->name }}">
-        </a>
+        </div>
         @endif
     </div>
 

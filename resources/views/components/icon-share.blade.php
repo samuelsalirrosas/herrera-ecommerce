@@ -2,7 +2,7 @@
      mismo criterio que icon-trash.blade.php: Font Awesome Free no trae una
      variante de trazo fino de este glyph. --}}
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-     stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" {{ $attributes->merge(['stroke-width' => '1.75']) }}>
+     stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" {{ $attributes->merge(['stroke-width' => '2']) }}>
     <circle cx="18" cy="5" r="3" />
     <circle cx="6" cy="12" r="3" />
     <circle cx="18" cy="19" r="3" />

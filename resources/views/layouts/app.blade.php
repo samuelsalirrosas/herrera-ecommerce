@@ -149,10 +149,22 @@ $onCartRoute = request()->routeIs('cart.index');
 $navbarCartCount = array_sum(array_column(session('cart', []), 'qty'));
 $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
 @endphp
-<body x-data="{ mobileMenuOpen: false, navCartCount: {{ $navbarCartCount }} }"
+<body x-data="{ mobileMenuOpen: false, navCartCount: {{ $navbarCartCount }}, navHidden: false, navLastScrollY: 0 }"
       x-on:keydown.escape.window="mobileMenuOpen = false"
-      @nav-cart-count-updated.window="navCartCount = $event.detail.count">
-    <nav class="custom-navbar navbar navbar-expand-md navbar-dark bg-dark sticky-top shadow-sm" style="z-index: 1050;" arial-label="Furni navigation bar">
+      @nav-cart-count-updated.window="navCartCount = $event.detail.count"
+      {{-- Navbar sticky que se oculta al bajar y reaparece al subir: solo se
+           esconde pasado 80px (evita el parpadeo justo al empezar a scrollear
+           desde arriba) y reaparece con cualquier scroll hacia arriba, sin
+           importar cuánto se haya bajado. --}}
+      x-init="
+          navLastScrollY = window.scrollY;
+          window.addEventListener('scroll', () => {
+              const currentY = Math.max(window.scrollY, 0);
+              navHidden = currentY > 80 && currentY > navLastScrollY;
+              navLastScrollY = currentY;
+          }, { passive: true });
+      ">
+    <nav class="custom-navbar navbar navbar-expand-md navbar-dark bg-dark sticky-top shadow-sm" style="z-index: 1050;" arial-label="Furni navigation bar" :class="{ 'navbar-hidden': navHidden && !mobileMenuOpen }">
         <div class="container d-flex align-items-center">
 
             <div class="d-flex align-items-center">

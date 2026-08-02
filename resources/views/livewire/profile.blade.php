@@ -74,7 +74,7 @@
                                 // Filament (OrderResource) -- alineadas al tracker del Step 4 del
                                 // checkout (Validando/En preparación/En camino/Entregado).
                                 $estadoLabels = [
-                                    'pending' => 'Pendiente',
+                                    'pending' => 'En revisión',
                                     'processing' => 'En preparación',
                                     'shipped' => 'En camino',
                                     'completed' => 'Entregado',

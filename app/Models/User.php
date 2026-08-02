@@ -56,6 +56,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         'phone_country_code',
         'birth_date',
         'onboarding_completed_at',
+        'wants_promotions',
     ];
 
     /**
@@ -81,6 +82,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
             'birth_date' => 'date',
             'onboarding_completed_at' => 'datetime',
             'is_admin' => 'boolean',
+            'wants_promotions' => 'boolean',
         ];
     }
 }

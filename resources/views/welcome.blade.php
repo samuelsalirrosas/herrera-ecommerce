@@ -115,6 +115,17 @@
                 @endfor
             </div>
 
+            {{-- Stories --}}
+            <div class="skeleton mx-auto mb-4" style="height: 16px; width: 200px;"></div>
+            <div class="d-flex gap-3 mb-5" style="overflow: hidden;">
+                @for ($i = 0; $i < 6; $i++)
+                <div class="text-center flex-shrink-0" style="width: 84px;">
+                    <div class="skeleton mx-auto mb-2" style="height: 72px; width: 72px; border-radius: 50%;"></div>
+                    <div class="skeleton mx-auto" style="height: 10px; width: 60px;"></div>
+                </div>
+                @endfor
+            </div>
+
             {{-- Nuestras Líneas de Origen --}}
             <div class="skeleton mx-auto mb-4" style="height: 16px; width: 240px;"></div>
             <div class="row g-4 mb-5">
@@ -139,29 +150,12 @@
             <div class="skeleton mb-5" style="height: 220px; border-radius: 24px;"></div>
         </div>
 
-        {{-- Subscription + Testimonials: sección de altura variable en el contenido real
-             (columnas que se apilan en mobile, texto/tarjetas de alto dependiente del contenido).
-             Usamos flex-fill en vez de adivinar un px fijo, para que este bloque siempre
-             ocupe TODO el espacio restante del overlay y no quede un hueco en blanco al
-             final del skeleton si el contenido real termina siendo más alto de lo estimado. --}}
+        {{-- Testimonials: sección de altura variable en el contenido real (texto/tarjetas
+             de alto dependiente del contenido). Usamos flex-fill en vez de adivinar un px
+             fijo, para que este bloque siempre ocupe TODO el espacio restante del overlay
+             y no quede un hueco en blanco al final del skeleton si el contenido real
+             termina siendo más alto de lo estimado. --}}
         <div class="container d-flex flex-column flex-fill pb-5" style="min-height: 0;">
-
-            {{-- Subscription --}}
-            <div class="flex-fill mb-5 bg-white shadow-sm rounded-4 overflow-hidden" style="min-height: 260px;">
-                <div class="row g-0 h-100 align-items-stretch">
-                    <div class="col-12 col-lg-6 d-flex flex-column justify-content-center p-4 p-lg-5">
-                        <div class="skeleton mb-3" style="height: 22px; width: 150px; border-radius: 50px;"></div>
-                        <div class="skeleton mb-2" style="height: 28px; width: 85%;"></div>
-                        <div class="skeleton mb-4" style="height: 28px; width: 55%;"></div>
-                        <div class="skeleton mb-2" style="height: 12px; width: 90%;"></div>
-                        <div class="skeleton mb-4" style="height: 12px; width: 70%;"></div>
-                        <div class="skeleton" style="height: 46px; width: 160px; border-radius: 8px;"></div>
-                    </div>
-                    <div class="col-12 col-lg-6 d-none d-lg-block">
-                        <div class="skeleton h-100" style="border-radius: 0; min-height: 260px;"></div>
-                    </div>
-                </div>
-            </div>
 
             {{-- Testimonials --}}
             <div class="flex-fill d-flex flex-column" style="min-height: 220px;">
@@ -270,6 +264,81 @@
     </div>
 </section>
 
+@if($stories->isNotEmpty())
+<section class="stories-section">
+    <div class="container">
+        <div class="text-center mb-4">
+            <span class="section-subtitle d-block mb-2">{{ __('home.stories_subtitle') }}</span>
+            <h2 class="section-title">{{ __('home.stories_title') }}</h2>
+        </div>
+
+        <div class="stories-scroll">
+            @foreach($stories as $index => $story)
+                <button type="button" class="story-bubble" data-story-index="{{ $index }}" aria-label="{{ __('home.stories_open_aria', ['title' => $story->title]) }}">
+                    <span class="story-ring">
+                        <img src="{{ $story->coverUrl() }}" alt="{{ $story->title }}" class="story-thumb" loading="lazy">
+                    </span>
+                    <span class="story-label">{{ $story->title }}</span>
+                </button>
+            @endforeach
+        </div>
+    </div>
+</section>
+
+<div class="story-viewer" id="storyViewer" role="dialog" aria-modal="true" aria-hidden="true">
+    {{-- Sin data-story-close: el fondo NO cierra el visor, solo el botón X. --}}
+    <div class="story-viewer-backdrop"></div>
+
+    {{-- Las flechas viven dentro de este frame (relativas al recuadro, no al
+         viewport) para quedar siempre pegadas a su borde sin importar el
+         ancho de la pantalla. El frame no recorta contenido (a diferencia
+         del stage) para que las flechas puedan sobresalir hacia afuera. --}}
+    <div class="story-viewer-frame">
+        <button type="button" class="story-nav story-nav-prev" data-story-prev aria-label="{{ __('home.stories_prev') }}">
+            <span class="material-symbols-outlined">chevron_left</span>
+        </button>
+
+        <div class="story-viewer-stage">
+            <div class="story-progress-row" id="storyProgressRow"></div>
+
+            <div class="story-viewer-header">
+                <div class="story-viewer-identity">
+                    <img src="" alt="" class="story-viewer-avatar" id="storyViewerAvatar">
+                    <span class="story-viewer-title" id="storyViewerTitle"></span>
+                </div>
+                <button type="button" class="story-viewer-playpause" id="storyViewerPlayPause" aria-label="{{ __('home.stories_toggle_play') }}">
+                    <span class="material-symbols-outlined" id="storyViewerPlayPauseIcon">pause</span>
+                </button>
+            </div>
+
+            <div class="story-viewer-media" id="storyViewerMedia"></div>
+        </div>
+
+        <button type="button" class="story-nav story-nav-next" data-story-next aria-label="{{ __('home.stories_next') }}">
+            <span class="material-symbols-outlined">chevron_right</span>
+        </button>
+    </div>
+
+    {{-- Fixed al viewport (no al recuadro): siempre en la esquina de la
+         pantalla, sin importar el tamaño/posición del stage. --}}
+    <button type="button" class="story-viewer-close" data-story-close aria-label="{{ __('home.stories_close') }}">
+        <span class="material-symbols-outlined">close</span>
+    </button>
+</div>
+
+{{-- Datos de las stories para el visor (app.js) -- JSON_HEX_TAG/AMP/APOS/QUOT
+     evita que un título con "</script>" o similar rompa el documento. --}}
+<script type="application/json" id="storiesData">{!! json_encode($stories->map(fn ($story) => [
+    'title' => $story->title,
+    'cover' => $story->coverUrl(),
+    'items' => $story->items->map(fn ($item) => [
+        'url' => $item->mediaUrl(),
+        'isVideo' => $item->isVideo(),
+        'duration' => (int) ($item->duration ?: 5),
+    ])->values(),
+])->values(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+@endif
+
 <section class="categories-section">
     <div class="container text-center">
         <span class="section-subtitle d-block mb-2">{{ __('home.categories_subtitle') }}</span>
@@ -315,75 +384,6 @@
                 </div>
             </div>
         </a>
-    </div>
-</section>
-
-<section class="subscription-section" style="background-color: transparent;">
-    <div class="container">
-        <div class="subscription-card bg-white shadow-sm position-relative" style="border-radius: var(--radius-lg); overflow: hidden;">
-
-
-            <div class="row g-0 align-items-stretch">
-
-                <div class="col-12 col-lg-6 d-flex flex-column justify-content-center p-4 p-lg-5">
-                    <div class="mb-3 mt-4 mt-lg-0">
-                        <span class="sub-badge">
-                            <span class="material-symbols-outlined" style="font-size: 1.2rem; vertical-align: middle; color: var(--color-primary);">
-                                diamond
-                            </span>
-                            {{ __('home.subscription_badge') }}
-                        </span>
-                    </div>
-
-                    <h2 class="sub-title mb-2" style="font-size: 2.2rem; line-height: 1.1;">{!! __('home.subscription_title') !!}</h2>
-                    <p class="sub-desc mb-4" style="font-size: 0.95rem; color: #555;">{{ __('home.subscription_desc') }}</p>
-
-                    <ul class="sub-benefits mb-4 list-unstyled">
-                        <li class="mb-2 d-flex align-items-center gap-2">
-                            <span class="material-symbols-outlined text-success">check_circle</span>
-                            <span>{!! __('home.subscription_benefit1') !!}</span>
-                        </li>
-                        <li class="mb-2 d-flex align-items-center gap-2">
-                            <span class="material-symbols-outlined text-success">check_circle</span>
-                            <span>{{ __('home.subscription_benefit2') }}</span>
-                        </li>
-                        <li class="mb-0 d-flex align-items-center gap-2">
-                            <span class="material-symbols-outlined text-success">check_circle</span>
-                            <span>{{ __('home.subscription_benefit3') }}</span>
-                        </li>
-                    </ul>
-
-                    <div>
-                        <button class="btn-premium-gold">{{ __('home.subscription_cta') }}</button>
-                    </div>
-                </div>
-
-                <div class="col-12 col-lg-6 position-relative" style="min-height: 350px;">
-                    <img src="{{ asset('images/hero_suscripcion.jpg') }}" alt="Suscripción Productos Herrera" class="position-absolute top-0 start-0 w-100 h-100 object-fit-cover" loading="lazy">
-
-                    <div class="floating-delivery-card position-absolute bottom-0 end-0 m-3 m-lg-4" style="z-index: 5; min-width: 240px;">
-                        <div class="d-flex align-items-center">
-                            <div class="truck-icon-wrapper">
-                                <span class="material-symbols-outlined">local_shipping</span>
-                            </div>
-                            <div class="ms-3 text-start">
-                                <span class="delivery-label">{{ __('home.subscription_delivery_label') }}</span>
-                                <strong class="delivery-date d-block" id="fecha-entrega-dinamica" style="font-size: 1.1rem;">{{ __('home.subscription_delivery_date') }}</strong>
-                            </div>
-                        </div>
-
-                        <div class="delivery-progress-bg mt-2">
-                            <div class="delivery-progress-fill" style="width: 45%;"></div>
-                        </div>
-
-                        <div class="text-end mt-1">
-                            <span class="delivery-status" style="font-size: 0.7rem; color: rgba(255,255,255,0.7);">{{ __('home.subscription_delivery_status') }}</span>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-        </div>
     </div>
 </section>
 

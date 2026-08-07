@@ -202,7 +202,7 @@
             width: 100%;
             text-align: left;
             background: #fff;
-            border: 1.5px solid var(--color-border-subtle);
+            border: 2px solid var(--color-border-subtle);
             border-radius: var(--radius-lg);
             padding: 1rem 1.75rem 1rem 1.25rem;
             cursor: pointer;
@@ -210,8 +210,8 @@
         }
 
         .mis-pedidos-order-item:hover {
-            border-color: var(--color-border-subtle);
-            background-color: rgba(var(--color-primary-rgb), 0.02);
+            border: 2px solid var(--color-border-box);
+            background-color: rgba(var(--color-primary-rgb), 0.035);
         }
 
         /* La tarjeta seleccionada debe ser la que más destaque -- borde completo
@@ -220,7 +220,7 @@
            evidente sin dejar de sentirse sutil (nada de bordes de un solo lado). */
         .mis-pedidos-order-item.is-active {
             border: 2px solid var(--color-primary);
-            background-color: rgba(var(--color-primary-rgb), 0.035);
+            background-color: var(--color-bg-white);
         }
 
         .mis-pedidos-order-item.is-active .mis-pedidos-order-number {
@@ -690,7 +690,16 @@
                 @php
                     $order = $selectedOrder;
                     $subtotal = $order->items->sum(fn ($item) => $item->unit_price * $item->quantity);
-                    $descuentoEnvio = max(0, ($subtotal + $order->shipping_price) - $order->total_price);
+                    // Bug real: antes esto asumía que TODA la diferencia entre
+                    // (subtotal + envío) y total_price era la promoción de envío
+                    // gratis -- si el pedido además tenía un cupón, su descuento
+                    // quedaba escondido ADENTRO de este número y mostrado con la
+                    // etiqueta de envío (o de plano no se mostraba si el cupón
+                    // era mayor al envío). "discount_amount"/"coupon_code" ya se
+                    // guardan aparte en el pedido (ver Checkout::guardarPedido()),
+                    // así que el cupón se resta primero y lo que sobra es
+                    // realmente solo la promo de envío.
+                    $descuentoEnvio = max(0, ($subtotal + $order->shipping_price) - $order->discount_amount - $order->total_price);
 
                     $trackerStep = match($order->status) {
                         'pending' => 1, 'processing' => 2, 'shipped' => 3, 'completed' => 4,
@@ -703,7 +712,11 @@
                         4 => ['label' => 'Entregado', 'icon' => 'fa-check-circle'],
                     ];
 
+                    // Fallback para pedidos viejos cuyo payment_method ya no tiene un
+                    // PaymentMethod real detrás (ver App\Models\PaymentMethod, gestionado
+                    // desde Filament) -- si existe, se prefiere su logo/nombre actuales.
                     $metodoPagoLabels = ['yape' => 'Yape', 'plin' => 'Plin', 'bcp' => 'BCP', 'bbva' => 'BBVA'];
+                    $metodoPagoRecord = \App\Models\PaymentMethod::where('code', $order->payment_method)->first();
 
                     $puntoRetiro = $order->delivery_type === 'retiro'
                         ? \App\Models\PickupPoint::find($order->pickup_point_key)
@@ -809,6 +822,12 @@
                             <span class="fw-medium text-success">-S/ {{ number_format($descuentoEnvio, 2) }}</span>
                         </div>
                         @endif
+                        @if($order->discount_amount > 0)
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-success">Cupón "{{ $order->coupon_code }}"</span>
+                            <span class="fw-medium text-success">-S/ {{ number_format($order->discount_amount, 2) }}</span>
+                        </div>
+                        @endif
                         <div class="mis-pedidos-summary-total d-flex justify-content-between">
                             <span class="fw-semibold" style="color: #2b170f;">Total pagado</span>
                             <span class="fw-bold" style="color: var(--color-primary);">S/ {{ number_format($order->total_price, 2) }}</span>
@@ -844,10 +863,12 @@
 
                     <p class="mis-pedidos-section-title mb-3">Método de pago</p>
                     <div class="d-flex align-items-center gap-2">
-                        @if(file_exists(public_path("images/{$order->payment_method}-logo.png")))
+                        @if($metodoPagoRecord?->logo)
+                        <img src="{{ $metodoPagoRecord->logoUrl() }}" alt="{{ $metodoPagoRecord->name }}" class="mis-pedidos-payment-logo">
+                        @elseif(file_exists(public_path("images/{$order->payment_method}-logo.png")))
                         <img src="{{ asset("images/{$order->payment_method}-logo.png") }}" alt="{{ $metodoPagoLabels[$order->payment_method] ?? $order->payment_method }}" class="mis-pedidos-payment-logo">
                         @endif
-                        <span class="fw-semibold" style="color: #2b170f;">{{ $metodoPagoLabels[$order->payment_method] ?? $order->payment_method }}</span>
+                        <span class="fw-semibold" style="color: #2b170f;">{{ $metodoPagoRecord->name ?? ($metodoPagoLabels[$order->payment_method] ?? $order->payment_method) }}</span>
                     </div>
 
                     <div class="mis-pedidos-divider"></div>

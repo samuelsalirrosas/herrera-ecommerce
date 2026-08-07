@@ -122,6 +122,7 @@
         .nav-hide-on-cart {
             display: none !important;
         }
+
     </style>
 </head>
 
@@ -131,6 +132,18 @@
 // bandera SVG mostrar junto a cada código de idioma. Se define acá (y no
 // dentro del dropdown desktop) porque el drawer mobile la reutiliza también.
 $localeFlagIso = ['es' => 'es', 'en' => 'gb'];
+
+// Auto-ocultar el navbar con scroll (x-init de abajo) Y quedar sticky/fijo en
+// pantalla son exclusivos de /inicio y /tienda -- en cualquier otra ruta
+// (carrito -- con o sin productos, checkout, winstate, detalle de producto,
+// perfil, etc.) el navbar fluye normal dentro del documento: sube y sale de
+// vista junto con el resto del contenido al scrollear, no queda anclado
+// arriba. Esto es independiente del ocultamiento de opciones en /carrito de
+// abajo ($hideNavOptions) -- una regla es sobre scroll, la otra sobre qué
+// elementos se muestran, no se pisan entre sí. routeIs() compara por nombre
+// de ruta, no por URL, así que funciona igual con cualquier prefijo de idioma
+// (/es/tienda, /en/tienda) sin parsear la URL a mano.
+$navAutoHideRoute = request()->routeIs('home') || request()->routeIs('tienda');
 
 // Misma fórmula de conteo que usa el pulso del ícono del carrito
 // (cart-counter.blade.php: suma de qty, no cantidad de líneas distintas), pero
@@ -155,7 +168,11 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
       {{-- Navbar sticky que se oculta al bajar y reaparece al subir: solo se
            esconde pasado 80px (evita el parpadeo justo al empezar a scrollear
            desde arriba) y reaparece con cualquier scroll hacia arriba, sin
-           importar cuánto se haya bajado. --}}
+           importar cuánto se haya bajado. Acotado a /inicio y /tienda
+           ($navAutoHideRoute) -- en el resto de rutas ni siquiera se agrega
+           el listener, así que navHidden se queda en "false" y el navbar (sin
+           la clase "sticky-top", ver más abajo) fluye normal con la página. --}}
+      @if($navAutoHideRoute)
       x-init="
           navLastScrollY = window.scrollY;
           window.addEventListener('scroll', () => {
@@ -163,8 +180,14 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
               navHidden = currentY > 80 && currentY > navLastScrollY;
               navLastScrollY = currentY;
           }, { passive: true });
-      ">
-    <nav class="custom-navbar navbar navbar-expand-md navbar-dark bg-dark sticky-top shadow-sm" style="z-index: 1050;" arial-label="Furni navigation bar" :class="{ 'navbar-hidden': navHidden && !mobileMenuOpen }">
+      "
+      @endif
+      >
+    {{-- "sticky-top" (position:sticky) SOLO en /inicio y /tienda -- en el
+         resto de rutas el navbar es un elemento normal del documento (sin
+         position especial), así que se va con el scroll como cualquier otro
+         contenido en vez de quedar anclado arriba. --}}
+    <nav class="custom-navbar navbar navbar-expand-md navbar-dark bg-dark shadow-sm {{ $navAutoHideRoute ? 'sticky-top' : '' }}" style="z-index: 1050;" arial-label="Furni navigation bar" :class="{ 'navbar-hidden': navHidden && !mobileMenuOpen }">
         <div class="container d-flex align-items-center">
 
             <div class="d-flex align-items-center">
@@ -232,7 +255,7 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
                                                 @if($favProduct->principalBadges->isNotEmpty())
                                                 <x-badge-row class="product-card-badges">
                                                     @foreach(\App\Models\Badge::sortForDisplay($favProduct->principalBadges)->take(2) as $badge)
-                                                    <span class="pd-badge {{ $badge->cssClass() }}">{{ $badge->name }}</span>
+                                                    <x-badge :badge="$badge" />
                                                     @endforeach
                                                 </x-badge-row>
                                                 @endif
@@ -275,38 +298,16 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
                 <livewire:cart-counter />
             </ul>
 
-            {{-- justify-content-end: red de seguridad para que .custom-navbar-cta (donde
-                 vive el carrito) se mantenga pegado al borde derecho incluso cuando
-                 .custom-navbar-nav (los menús, que hoy son los que llevan el ms-auto
-                 que empuja todo el bloque a la derecha) recibe .nav-hide-on-cart
-                 (display:none -- ignorado por flexbox igual que si no estuviera en el
-                 DOM) -- sin esto, al desaparecer ese ms-auto el carrito saltaría hacia
-                 la izquierda por quedar como único hijo visible del flex. --}}
             <div class="collapse navbar-collapse justify-content-end" id="navbarsFurni">
-                {{-- Menús inicio/tienda/nosotros/contacto: ocultos en /carrito con el
-                     carrito no vacío (ver comentario de .nav-hide-on-cart arriba). --}}
-                <ul class="custom-navbar-nav navbar-nav ms-auto mb-2 mb-md-0 {{ $hideNavOptions ? 'nav-hide-on-cart' : '' }}"
-                    :class="{ 'nav-hide-on-cart': {{ $onCartRoute ? 'true' : 'false' }} && navCartCount >= 1 }">
-                    <li class="nav-item {{ request()->routeIs('home') ? 'active' : '' }}">
-                        <a class="nav-link" href="{{ route('home') }}">{{ __('nav.home') }}</a>
-                    </li>
-
-                    <li class="nav-item {{ request()->routeIs('tienda*') ? 'active' : '' }}">
-                        <a class="nav-link" href="{{ route('tienda') }}">{{ __('nav.tienda') }}</a>
-                    </li>
-
-                    <li class="nav-item {{ request()->routeIs('nosotros') ? 'active' : '' }}">
-                        <a class="nav-link" href="{{ route('nosotros') }}">{{ __('nav.nosotros') }}</a>
-                    </li>
-
-                    <li class="nav-item {{ request()->routeIs('contacto') ? 'active' : '' }}">
-                        <a class="nav-link" href="{{ route('contacto') }}">{{ __('nav.contacto') }}</a>
-                    </li>
-                    <!--<li><a class="nav-link text-warning" href="/admin">Panel Admin</a></li>-->
-                </ul>
+                {{-- Accesos directos (Inicio/Tienda/Nosotros/Contacto) quitados de esta
+                     barra a pedido -- quedan disponibles en el drawer mobile
+                     (.mobile-drawer-nav, más abajo), que es la navegación principal en
+                     pantallas chicas. --}}
                 <ul class="custom-navbar-cta navbar-nav mb-2 mb-md-0 ms-5 align-items-md-center">
                     {{-- Selector de idioma + avatar: ocultos en /carrito con el carrito
-                         no vacío (ver comentario de .nav-hide-on-cart arriba). --}}
+                         no vacío (ver comentario de .nav-hide-on-cart arriba). El carrito
+                         (<livewire:cart-counter> más abajo) se queda SIEMPRE visible --
+                         nunca se le agrega esta clase. --}}
                     <li class="nav-item dropdown {{ $hideNavOptions ? 'nav-hide-on-cart' : '' }}"
                         :class="{ 'nav-hide-on-cart': {{ $onCartRoute ? 'true' : 'false' }} && navCartCount >= 1 }">
                         <button class="btn btn-link nav-link dropdown-toggle text-uppercase locale-toggle" type="button" id="localeDropdown" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false">
@@ -541,6 +542,30 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
         </div>
     </footer>
     <script src="{{ asset('js/bootstrap.bundle.min.js') }}"></script>
+    {{-- Cierra cualquier dropdown de Bootstrap abierto del navbar (categorías,
+         idioma, perfil/avatar -- los 3 usan data-bs-toggle="dropdown") al
+         hacer scroll -- si no, el menú se queda flotando en su posición
+         original mientras el navbar/contenido se mueve debajo, quedando
+         desalineado de su botón (más notorio ahora que el navbar ya no queda
+         sticky fuera de /inicio y /tienda, ver más abajo). Un solo listener
+         global (no uno por dropdown) porque alcanza con recorrer los
+         ".dropdown-menu.show" presentes en cada scroll y pedirle a la
+         instancia de Bootstrap de cada uno (vía su propio botón toggle,
+         enlazado por "aria-labelledby") que se cierre -- Bootstrap ya se
+         encarga de la animación/estado (aria-expanded, clase .show) él
+         mismo. Plano, sin Alpine, a propósito: corre en TODAS las páginas
+         (los 3 dropdowns viven en el navbar de cualquier ruta), no solo
+         /inicio y /tienda como el auto-ocultar del navbar. --}}
+    <script>
+        window.addEventListener('scroll', () => {
+            document.querySelectorAll('.dropdown-menu.show').forEach((menu) => {
+                const toggle = document.getElementById(menu.getAttribute('aria-labelledby'));
+                if (toggle) {
+                    bootstrap.Dropdown.getInstance(toggle)?.hide();
+                }
+            });
+        }, { passive: true });
+    </script>
     <script src="{{ asset('js/tiny-slider.js') }}"></script>
     <script src="{{ asset('js/custom.js') }}"></script>
     <script src="{{ asset('js/app.js') }}"></script>

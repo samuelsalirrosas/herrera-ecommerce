@@ -95,5 +95,8 @@ routes/web.php        → todas las rutas públicas + admin.reclamos
 - Posible referencia rota a `is_featured` en filtro de orden de `/tienda`.
 - README es el genérico de Laravel, no documenta el proyecto real (por eso este archivo).
 
+**Style**
+No debes tener codigo css dentro del html.
+
 ---
 **Nota para Claude:** antes de asumir que un flujo está "completo" (especialmente pedidos/pagos), revisa el código real — varias piezas del dominio (Order, Sanctum, is_featured) están presentes pero no necesariamente conectadas al flujo público.

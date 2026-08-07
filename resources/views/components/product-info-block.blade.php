@@ -26,7 +26,7 @@
     @if($showPrincipalBadges && $product->principalBadges->isNotEmpty())
     <x-badge-row class="gap-1">
         @foreach(\App\Models\Badge::sortForDisplay($product->principalBadges)->take(2) as $badge)
-        <span class="pd-badge {{ $badge->cssClass() }}">{{ $badge->name }}</span>
+        <x-badge :badge="$badge" />
         @endforeach
     </x-badge-row>
     @endif
@@ -59,11 +59,22 @@
     </div>
     @endif
 
-    {{-- Bloque 2: Desde/A solo + Precio con descuento + Precio tachado --}}
+    {{-- Bloque 2: "Desde" (solo si el producto tiene variantes, igual que
+         antes) + Precio con descuento + Precio tachado. Productos de precio
+         único (sin variantes) ya NO muestran ningún label acá -- antes decía
+         "A solo", se quitó a pedido, pero el &nbsp; se mantiene para reservar
+         la misma altura de línea y que la fila de precio no salte entre
+         tarjetas con/sin label dentro del mismo grid. --}}
     @unless($hidePrice)
     <div class="product-card-block">
         <div class="product-card-row-fromlabel">
-            <span class="product-card-from-label">{{ $priceInfo['from'] ? __('producto.price_from') : __('producto.price_at_only') }}</span>
+            <span class="product-card-from-label">
+                @if($priceInfo['from'])
+                    {{ __('producto.price_from') }}
+                @else
+                    &nbsp;
+                @endif
+            </span>
         </div>
 
         <div class="d-flex align-items-center gap-2 product-card-row-price">
@@ -71,7 +82,7 @@
                 S/ {{ number_format($priceInfo['price'], 2) }}
             </p>
             @if($priceInfo['original'])
-            <span class="pd-badge discount-badge">-{{ \App\Models\Product::discountPercent($priceInfo['original'], $priceInfo['price']) }}%</span>
+            <x-discount-badge :percentage="\App\Models\Product::discountPercent($priceInfo['original'], $priceInfo['price'])" />
             @endif
         </div>
 
@@ -88,7 +99,7 @@
         @if($product->secundarioBadges->isNotEmpty())
         <x-badge-row class="gap-1">
             @foreach(\App\Models\Badge::sortForDisplay($product->secundarioBadges)->take(2) as $badge)
-            <span class="pd-badge {{ $badge->cssClass() }}">{{ $badge->name }}</span>
+            <x-badge :badge="$badge" />
             @endforeach
         </x-badge-row>
         @endif

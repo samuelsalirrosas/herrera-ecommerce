@@ -21,6 +21,16 @@ class ProductDetail extends Component
     public $currentHasDiscount = false;
     public $quantity = 1;
 
+    // Cuánto de CADA presentación puntual ya hay en el carrito (session('cart'),
+    // ver CLAUDE.md) -- keyed por el mismo cart_id "{id}-{variante sin espacios}"
+    // que usan ProductDetail::addToCart()/VariantPicker::cartId(). Se muestra
+    // como badge en cada tarjeta de presentación (ver product-buybox-core.blade.php),
+    // mismo criterio que "qtyInCart" en Product::quickViewPayload() (usado por el
+    // modal de vista rápida) -- pero acá no hace falta ese método porque este
+    // componente ya vive en una request normal (no en el payload de un evento de
+    // window), así que se lee session('cart') directo en mount().
+    public array $cartQuantities = [];
+
     // Calculadora de costo de envío del modal "¿A dónde lo enviamos?" -- misma
     // jerarquía departamento/provincia/distrito (por nombre) que usa el Repeater
     // de ShippingZoneResource en Filament, para que ambos lados busquen igual.
@@ -57,6 +67,12 @@ class ProductDetail extends Component
             ->where('active', true)
             ->first();
         $this->freeShippingThreshold = $minOrderRule ? (float) $minOrderRule->value : null;
+
+        foreach (session('cart', []) as $cartKey => $item) {
+            if (is_string($cartKey) && str_starts_with($cartKey, $product->id . '-')) {
+                $this->cartQuantities[$cartKey] = (int) ($item['qty'] ?? 0);
+            }
+        }
 
         if ($product->hasVariants()) {
             if (count($product->variants) === 1) {
@@ -139,6 +155,16 @@ class ProductDetail extends Component
         );
 
         $this->dispatch('cart-updated');
+
+        // "cartQuantities" (badge de cada tarjeta de presentación) se actualiza
+        // acá mismo, optimista -- el "addToCart" de arriba recién muta
+        // session('cart') en la request APARTE de CartCounter (ver su
+        // #[On('addToCart')]), que esta misma instancia de ProductDetail no
+        // vuelve a escuchar. Sumar acá directo evita esperar ese roundtrip para
+        // que el badge refleje lo que el usuario recién agregó.
+        if ($this->product->hasVariants()) {
+            $this->cartQuantities[$cartItemId] = ($this->cartQuantities[$cartItemId] ?? 0) + (int) $this->quantity;
+        }
     }
 
     #[Layout('layouts.app')]

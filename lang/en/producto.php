@@ -18,6 +18,7 @@ return [
     'breadcrumb_catalog_fallback' => 'Catalog',
     'variant_section_title' => 'Options',
     'variant_select_hint' => 'Select an option to continue.',
+    'already_in_cart' => 'You have :qty',
     'price_from' => 'From',
     'add_to_cart' => 'Add to cart',
     'buy_now' => 'Buy now',

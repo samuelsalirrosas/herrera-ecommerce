@@ -80,11 +80,13 @@
             pointer-events: none;
         }
 
-        /* align-items:center (no flex-start) para que la imagen quede centrada
-           respecto al bloque de texto (nombre+presentación+qty) -- el ícono de
-           eliminar y el precio/subtotal, al vivir en .cart-drawer-item-side con
-           align-self:stretch, no se ven afectados por este center: se reparten
-           arriba/abajo con su propio justify-content:space-between interno. */
+        /* align-items:center (vuelve de align-items:stretch/display:grid -- se
+           probó una imagen que escalara dinámicamente al alto de la fila y se
+           descartó ese enfoque a propósito: ahora TODAS las imágenes miden lo
+           mismo, sin importar cuántas líneas tenga la info de esa fila, ver
+           .cart-drawer-item-img). El ícono de eliminar y el precio/subtotal, en
+           .cart-drawer-item-side con su propio align-self:stretch, siguen
+           ocupando el alto completo de la fila igual que antes. */
         .cart-drawer-item {
             display: flex;
             align-items: center;
@@ -97,39 +99,59 @@
             border-bottom: none;
         }
 
-        /* Tamaño fijo y cuadrado, SIN depender de la altura del bloque de texto
-           hermano (nombre+presentación+qty) -- ese bloque puede tener 2 o 3
-           líneas según si el producto tiene variante, y un align-self:stretch
-           acá antes hacía que la imagen creciera/deformara según cada fila. Con
-           width+height fijos, la imagen mantiene 1:1 siempre y el
-           align-items:center ya heredado de .cart-drawer-item (no hay override
-           acá) la centra verticalmente contra ese bloque, sin estirarla. */
-        .cart-drawer-item-img {
-            width: 64px;
-            height: 64px;
-            border-radius: var(--radius-md);
-            object-fit: cover;
+        .cart-drawer-item-img-link {
+            display: block;
             flex-shrink: 0;
-            background-color: var(--color-bg-cream);
         }
 
-        /* Placeholder gris cuando la imagen no cargó (404/archivo faltante) --
-           el onerror del <img> quita el src y agrega esta clase; sin src, el
-           navegador no dibuja el ícono de "imagen rota", solo queda el fondo.
-           Gris derivado de --color-text-muted (no un hex nuevo fuera de la
-           paleta), a baja opacidad para que se lea como superficie neutra. */
+        /* Tamaño fijo (no dinámico): todas las imágenes del drawer miden
+           exactamente 81.6x81.6 -- el alto real que ocupa una fila de 3 líneas
+           (nombre + presentación + qty), medido en DevTools -- tenga la fila 2 o
+           3 líneas de info. Es un valor fijo a propósito (no `height:100%` ni
+           `aspect-ratio` calculado desde la fila): ver .cart-drawer-item-info,
+           que centra verticalmente su contenido cuando falta la línea de
+           "Presentación" en vez de reservarle un hueco.
+           background-color gris (no --color-bg-cream, que usa el resto del sitio
+           para este mismo propósito -- ver product-detail/cart-component/
+           checkout): se pidió gris acá para que se note detrás de imágenes con
+           transparencia (PNG/SVG con fondo alpha). Mismo tono que .is-broken de
+           abajo (derivado de --color-text-muted, no un hex nuevo fuera de la
+           paleta). */
+        .cart-drawer-item-img {
+            display: block;
+            width: 81.6px;
+            height: 81.6px;
+            border-radius: var(--radius-md);
+            object-fit: cover;
+            background-color: rgba(106, 106, 106, 0.15);
+        }
+
+        /* Placeholder cuando la imagen no cargó (404/archivo faltante) -- el
+           onerror del <img> quita el src y agrega esta clase; sin src, el
+           navegador no dibuja el ícono de "imagen rota", solo queda el fondo. Ya
+           es el mismo gris que .cart-drawer-item-img de arriba (ver ese
+           comentario) -- esta clase queda igual por claridad semántica (imagen
+           rota vs. imagen transparente), aunque el color coincida. */
         .cart-drawer-item-img.is-broken {
             background-color: rgba(106, 106, 106, 0.15);
         }
 
         /* Nombre + presentación + quantity agrupados y compactos. gap chico +
            line-height ajustado en cada línea -- el line-height por defecto del
-           texto agrega más aire visual que el gap del flex por sí solo. */
+           texto agrega más aire visual que el gap del flex por sí solo.
+
+           justify-content:center: cuando el producto NO tiene variante, la línea
+           de "Presentación" simplemente no se renderiza (ver el condicional sobre
+           $item['variant'] más abajo) -- no se le reserva un hueco vacío. Con la imagen ahora en
+           tamaño fijo (ver .cart-drawer-item-img) la fila completa la sigue
+           definiendo en alto la más alta del drawer, y este center evita que
+           nombre+qty queden pegados arriba con un espacio muerto debajo. */
         .cart-drawer-item-info {
             flex: 1 1 auto;
             min-width: 0;
             display: flex;
             flex-direction: column;
+            justify-content: center;
             gap: 8px;
         }
 
@@ -150,8 +172,9 @@
         }
 
         /* Columna derecha: ícono de eliminar arriba, precio/subtotal abajo (a la
-           altura del quantity) -- stretch para ocupar el alto completo de la fila
-           pese a que el padre centra verticalmente por defecto. */
+           altura del quantity) -- align-self:stretch para ocupar el alto completo
+           de la fila pese a que el padre (.cart-drawer-item) centra verticalmente
+           por defecto (align-items:center). */
         .cart-drawer-item-side {
             flex-shrink: 0;
             align-self: stretch;
@@ -236,6 +259,28 @@
             flex: 0 0 auto;
             padding: var(--spacing-lg);
             border-top: 1px solid var(--color-border-subtle);
+        }
+
+        /* Subtotal (precios originales) y Descuento -- mismos renglones que el
+           resumen de checkout (ver checkout.blade.php), pero en tono muted/success
+           respectivamente para no competir visualmente con el Total de abajo. */
+        .cart-drawer-subtotal-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: var(--spacing-sm);
+        }
+
+        .cart-drawer-subtotal-label,
+        .cart-drawer-subtotal-amount {
+            font-size: var(--text-sm);
+            color: var(--color-text-muted);
+        }
+
+        .cart-drawer-discount-amount {
+            font-size: var(--text-sm);
+            font-weight: 600;
+            color: var(--color-success, #198754);
         }
 
         .cart-drawer-total-row {
@@ -385,7 +430,7 @@
             <div wire:loading.remove wire:target="refreshCart">
                 @forelse($cartItems as $item)
                     <div class="cart-drawer-item" wire:key="cart-drawer-item-{{ $item['cart_id'] }}">
-                        <a href="{{ route('product.show', $item['slug']) }}" class="d-block flex-shrink-0">
+                        <a href="{{ route('product.show', $item['slug']) }}" class="cart-drawer-item-img-link">
                             <img class="cart-drawer-item-img" src="{{ asset($item['image']) }}" alt="{{ $item['name'] }}"
                                  onerror="this.onerror=null; this.removeAttribute('src'); this.classList.add('is-broken');">
                         </a>
@@ -393,7 +438,7 @@
                         <div class="cart-drawer-item-info">
                             <span class="cart-drawer-item-name">{{ $item['name'] }}</span>
                             @if($item['variant'])
-                                <span class="cart-drawer-item-variant">{{ $item['variant'] }}</span>
+                                <span class="cart-drawer-item-variant">{{ __('producto.variant_label', ['variant' => $item['variant']]) }}</span>
                             @endif
                             <x-cart-qty-pill :cart-id="$item['cart_id']" :qty="$item['qty']" />
                         </div>
@@ -406,10 +451,10 @@
                             </button>
 
                             <div class="cart-drawer-item-price-block">
-                                <span class="cart-drawer-item-subtotal">S/ {{ number_format($item['subtotal'], 2) }}</span>
                                 @if($item['original_subtotal'])
                                     <span class="cart-drawer-item-oldprice">S/ {{ number_format($item['original_subtotal'], 2) }}</span>
                                 @endif
+                                <span class="cart-drawer-item-subtotal">S/ {{ number_format($item['subtotal'], 2) }}</span>
                             </div>
                         </div>
                     </div>
@@ -425,7 +470,9 @@
             <div wire:loading.block wire:target="refreshCart" class="cart-drawer-skeleton">
                 @for ($i = 0; $i < 3; $i++)
                 <div class="cart-drawer-item">
-                    <div class="skeleton cart-drawer-item-img"></div>
+                    <div class="cart-drawer-item-img-link">
+                        <div class="skeleton cart-drawer-item-img"></div>
+                    </div>
                     <div class="cart-drawer-item-info">
                         <div class="skeleton" style="height: 14px; width: 75%;"></div>
                         <div class="skeleton" style="height: 12px; width: 40%;"></div>
@@ -440,6 +487,18 @@
 
         <div class="cart-drawer-footer">
             @if(count($cartItems) > 0)
+                <div class="cart-drawer-subtotal-row">
+                    <span class="cart-drawer-subtotal-label">{{ __('carrito.subtotal') }}</span>
+                    <span class="cart-drawer-subtotal-amount">S/ {{ number_format($originalTotal, 2) }}</span>
+                </div>
+
+                @if($discountTotal > 0)
+                    <div class="cart-drawer-subtotal-row">
+                        <span class="cart-drawer-subtotal-label">{{ __('carrito.discount') }}</span>
+                        <span class="cart-drawer-discount-amount">-S/ {{ number_format($discountTotal, 2) }}</span>
+                    </div>
+                @endif
+
                 <div class="cart-drawer-total-row">
                     <span class="cart-drawer-total-label">{{ __('carrito.total') }}</span>
                     <span class="cart-drawer-total-amount">S/ {{ number_format($cartTotal, 2) }}</span>

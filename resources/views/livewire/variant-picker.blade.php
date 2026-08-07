@@ -1,14 +1,72 @@
 <div
-    x-data
-    x-init="$watch('$wire.show', (value) => document.body.classList.toggle('modal-scroll-lock', value))"
+    x-data="{
+        show: false,
+        // Payload completo de Product::quickViewPayload() -- null hasta el
+        // primer open(). Ver el listener 'open-variant-picker.window' más abajo:
+        // lo manda product-add-circle.blade.php via window.dispatchEvent (NO
+        // Livewire.dispatch), así que abrir el modal NUNCA implica un
+        // roundtrip al servidor -- todo lo que se muestra acá ya viajó en ese
+        // evento.
+        product: null,
+        selectedVariant: null,
+        quantity: 1,
+        // SOLO se activa durante el roundtrip real de agregar/comprar --ESE
+        // sí es Livewire de verdad (mutar session('cart') es server-side por
+        // definición, ver VariantPicker::addToCart()/buyNow()) -- nunca
+        // durante abrir el modal o elegir presentación, que son 100% locales.
+        adding: false,
+
+        get selectedInfo() {
+            if (!this.product || !this.selectedVariant) return null;
+            return this.product.variants.find((v) => v.name === this.selectedVariant) || null;
+        },
+
+        money(amount) {
+            return 'S/ ' + Number(amount).toFixed(2);
+        },
+
+        open(product) {
+            this.product = product;
+            this.selectedVariant = null;
+            this.quantity = 1;
+            this.show = true;
+        },
+
+        close() {
+            this.show = false;
+        },
+
+        selectVariant(name) {
+            this.selectedVariant = name;
+        },
+
+        async addToCart() {
+            if (!this.selectedVariant || this.adding) return;
+            this.adding = true;
+            const result = await this.$wire.addToCart(this.product.id, this.selectedVariant, this.quantity);
+            this.adding = false;
+            if (result && result.ok) {
+                this.close();
+            }
+        },
+
+        async buyNow() {
+            if (!this.selectedVariant || this.adding) return;
+            this.adding = true;
+            // buyNow() termina en un redirect() del lado del servidor -- Livewire
+            // lo aplica solo apenas resuelve esta llamada, no hace falta hacer
+            // nada más acá (ni resetear 'adding': la página va a cambiar).
+            await this.$wire.buyNow(this.product.id, this.selectedVariant, this.quantity);
+        },
+    }"
+    x-init="$watch('show', (value) => document.body.classList.toggle('modal-scroll-lock', value))"
+    x-on:open-variant-picker.window="open($event.detail)"
 >
 <style>
     /* Overlay compartido por el bottom sheet (mobile) y el modal (desktop). Se
        mantiene siempre presente en el DOM (nunca se retira condicionalmente)
        para que opacity/transform puedan animar en vez de aparecer/desaparecer
-       de golpe -- mismo criterio que .auth-modal-overlay, pero con transición
-       explícita en vez de x-transition porque acá quien manda es Livewire
-       ($show), no Alpine. */
+       de golpe -- mismo criterio que .auth-modal-overlay. */
     .variant-picker-overlay {
         position: fixed;
         inset: 0;
@@ -94,6 +152,16 @@
         margin-right: 0.4rem;
     }
 
+    /* "Ya tienes X" -- cuánto de ESTA presentación puntual ya hay en el
+       carrito (ver Product::quickViewPayload(), "qtyInCart"). Mismo verde de
+       éxito que ".coupon-applied-card" (checkout.blade.php) para que el
+       cliente lo lea como "ya tienes esto" y no como una alerta/error. */
+    .variant-picker-row-in-cart {
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: #28a745;
+    }
+
     /* --- Modal (desktop) --- */
     .variant-picker-modal {
         position: fixed;
@@ -116,16 +184,19 @@
     /* overflow: hidden (NO auto) a propósito -- regla estricta de UX: el modal
        de vista rápida nunca debe mostrar scrollbar, ni interna ni de la página
        detrás (ver ".modal-scroll-lock" en public/css/style.css). El contenido
-       se diseña compacto (".pd-variant-card--compact", prop "compact" del
-       componente product-buybox-core.blade.php) para entrar en el max-height
-       de abajo en pantallas de escritorio estándar; max-height queda como red
-       de seguridad, no como scroll esperado. */
+       se diseña compacto (".pd-variant-card--compact") para entrar en el
+       max-height de abajo en pantallas de escritorio estándar; max-height
+       queda como red de seguridad, no como scroll esperado.
+
+       960px, no 760px -- la columna de imagen (.col-5, 41.67% de ese ancho) se
+       veía angosta/recortada. min(960px, 92vw) para no desbordar en pantallas
+       medianas (ej. laptops de 1024px con la barra del navegador/devtools
+       restando ancho real de viewport). */
     .variant-picker-modal-box {
         position: relative;
         background-color: var(--color-modal-bg);
         border-radius: var(--radius-xl);
-        max-width: 760px;
-        width: 100%;
+        width: min(960px, 92vw);
         max-height: 90vh;
         overflow: hidden;
         box-shadow: 0 20px 60px rgba(0, 0, 0, .25);
@@ -136,16 +207,33 @@
         padding: 2rem 1.75rem 1.75rem;
     }
 
-    /* Imagen principal + miniaturas del modal (desktop) -- mismo radio de borde
-       que ".product-gallery-main" del PDP, pero cuadrada (aspect-ratio) en vez
-       de altura fija: la columna del modal es angosta (col-5 de un modal de
-       760px), un alto fijo de 550px como en el PDP se vería desproporcionado. */
-    .variant-picker-gallery-main {
-        aspect-ratio: 1 / 1;
+    /* Alto FIJO (420px) -- las fotos reales del producto tienen dimensiones
+       distintas entre sí (una puede ser cuadrada, otra un rectángulo vertical
+       con texto, etc.), así que dejar que el contenedor creciera/encogiera
+       según CADA foto hacía que el recuadro entero "saltara" de tamaño al
+       cambiar de miniatura (ver changeMainImage() más abajo, cambia el "src"
+       del mismo <img>, no crea uno nuevo). Con alto fijo + display:flex
+       centrado, el recuadro nunca cambia de tamaño -- solo la foto de adentro
+       cambia. */
+    .variant-picker-gallery-main-wrap {
         width: 100%;
-        object-fit: cover;
+        height: 420px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
         border-radius: var(--radius-md);
         background-color: #f4f1ea;
+    }
+
+    /* object-fit:contain (NO cover) -- con alto fijo, "cover" recortaría
+       fotos que no calcen exacto en la proporción del recuadro; "contain"
+       muestra la foto completa siempre, con aire alrededor si su proporción
+       no coincide con la del recuadro, en vez de cortar parte de la imagen. */
+    .variant-picker-gallery-main {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
         transition: opacity 0.2s ease;
     }
 
@@ -153,12 +241,10 @@
        (public/css/style.css) -- el ancho de cada miniatura se calcula para que,
        sin importar cuántas fotos tenga el producto, siempre se vean 3 completas
        + la mitad de la 4ta cortada al borde derecho de la columna, como pista de
-       que hay más para deslizar (antes tenían un ancho fijo de 64px que dejaba a
-       la 5ta foto y siguientes completamente ocultas, sin ninguna señal de que
-       existían). scroll-snap-type se desactiva mientras se arrastra con el mouse
-       (ver ".is-dragging" y "pdDragScroll" más abajo) por la misma razón que en
-       el carrusel de presentaciones: si no, el navegador pelea con el scrollLeft
-       que fijamos a mano en cada mousemove. */
+       que hay más para deslizar. scroll-snap-type se desactiva mientras se
+       arrastra con el mouse (ver ".is-dragging" y "pdDragScroll" más abajo) --
+       si no, el navegador pelea con el scrollLeft que fijamos a mano en cada
+       mousemove. */
     .variant-picker-thumbs {
         display: flex;
         flex-direction: row;
@@ -181,11 +267,9 @@
        (el de la foto real), y combinarlo con "aspect-ratio" + "flex-basis"
        (flex:0 0, sin grow/shrink) hace que Chromium calcule mal el tamaño
        usado, dejando que el intrínseco de CADA foto se filtre en vez del
-       ancho calculado -- confirmado con Playwright: cada miniatura salía con
-       un ancho/alto distinto (cientos de px, el tamaño real de cada archivo)
-       en vez de los ~73px esperados. El wrapper no tiene tamaño intrínseco
-       propio, así que no sufre ese problema; el <img> adentro solo llena el
-       100%/100% que el wrapper ya le da. */
+       ancho calculado. El wrapper no tiene tamaño intrínseco propio, así que
+       no sufre ese problema; el <img> adentro solo llena el 100%/100% que el
+       wrapper ya le da. */
     .variant-picker-thumb-wrap {
         flex: 0 0 calc((100% - (3 * 0.625rem)) / 3.5);
         aspect-ratio: 1;
@@ -196,21 +280,33 @@
         width: 100%;
         height: 100%;
     }
+
+    /* Fila de badges simple (principales sobre la imagen, secundarios debajo
+       del precio) -- SIN el auto-hide-si-no-entra de ".badge-row"
+       (components/badge-row.blade.php): ese componente mide con
+       ResizeObserver en su propio x-init, que corre ANTES de que Alpine
+       expanda los x-for hijos con los badges reales (el x-init de un elemento
+       se procesa antes de que Alpine descienda a sus hijos), así que la
+       medición siempre veía 0 badges. Server ya manda como mucho 2 badges por
+       grupo (ver Product::quickViewPayload()) con nombres cortos, así que el
+       caso "no entran los 2" es infrecuente -- se acepta esa diferencia
+       puntual en vez de duplicar la lógica de medición acá. */
+    .variant-picker-badge-row {
+        display: flex;
+        align-items: center;
+        gap: var(--spacing-xs);
+    }
 </style>
 
 <script>
     // Arrastrar con el mouse (drag-to-scroll) para los carruseles del modal de
     // vista rápida Y del detalle de producto completo: las miniaturas (acá
-    // abajo, horizontal en el modal / vertical en el PDP en desktop -- ver
-    // ".product-thumbnails" en product-detail.blade.php) y la grilla de
-    // presentaciones de product-buybox-core.blade.php (prop "drag-scroll"),
-    // que ambos usan. Un solo Alpine.data registrado acá porque este
-    // componente vive montado UNA sola vez en el layout (ver la nota de
-    // VariantPicker.php), así que "pdDragScroll" queda disponible en
-    // cualquier página -- evita duplicar la misma lógica de arrastre varias
-    // veces. Acepta un eje opcional ("x" default, o "y" para el scroll
-    // vertical de las miniaturas del PDP): x-data="pdDragScroll" (bare) usa
-    // "x"; x-data="pdDragScroll('y')" usa "y".
+    // abajo) y la grilla de presentaciones. Un solo Alpine.data registrado acá
+    // porque este componente vive montado UNA sola vez en el layout, así que
+    // "pdDragScroll" queda disponible en cualquier página. Acepta un eje
+    // opcional ("x" default, o "y" para el scroll vertical de las miniaturas
+    // del PDP): x-data="pdDragScroll" (bare) usa "x"; x-data="pdDragScroll('y')"
+    // usa "y".
     //
     // El scroll táctil (dedo en mobile/tablet) NO pasa por acá -- ya funciona
     // solo con "overflow: auto" + "scroll-snap-type", que el navegador maneja
@@ -246,151 +342,234 @@
     });
 </script>
 
-    <div class="variant-picker-overlay {{ $show ? 'is-open' : '' }}" wire:click="close"></div>
+    <div class="variant-picker-overlay" :class="{ 'is-open': show }" @click="close()"></div>
 
     {{-- MOBILE: bottom sheet --}}
-    <div class="variant-picker-sheet d-md-none {{ $show ? 'is-open' : '' }}">
-        @if($product)
-        <div class="variant-picker-handle"></div>
+    <div class="variant-picker-sheet d-md-none" :class="{ 'is-open': show }">
+        <template x-if="product">
+            <div>
+                <div class="variant-picker-handle"></div>
 
-        <p class="mb-1 text-uppercase fw-medium" style="font-size:0.68rem;letter-spacing:2px;color:var(--color-primary);">{{ $product->brand }}</p>
-        <h6 class="fw-semibold mb-3" style="color: #2b170f;">{{ $product->name }}</h6>
+                <p class="mb-1 text-uppercase fw-medium" style="font-size:0.68rem;letter-spacing:2px;color:var(--color-primary);" x-text="product.brand"></p>
+                <h6 class="fw-semibold mb-3" style="color: #2b170f;" x-text="product.name"></h6>
 
-        <span class="d-block mb-2 text-muted" style="font-size: 0.8rem;">{{ __('producto.variant_section_title') }}</span>
+                <span class="d-block mb-2 text-muted" style="font-size: 0.8rem;">{{ __('producto.variant_section_title') }}</span>
 
-        @foreach($product->variants ?? [] as $variant)
-        @php $info = $product->variantPriceInfo($variant); @endphp
-        <button type="button" wire:click="selectVariant('{{ $variant['name'] }}')"
-            class="variant-picker-row {{ $selectedVariant === $variant['name'] ? 'is-selected' : '' }}">
-            <span class="variant-picker-row-name">{{ $variant['name'] }}</span>
-            <span>
-                @if($info['has_discount'])
-                <span class="variant-picker-row-oldprice">S/ {{ number_format($info['original'], 2) }}</span>
-                @endif
-                <span class="variant-picker-row-price">S/ {{ number_format($info['effective'], 2) }}</span>
-            </span>
-        </button>
-        @endforeach
+                <template x-for="variant in product.variants" :key="variant.name">
+                    <button type="button" @click="selectVariant(variant.name)"
+                        class="variant-picker-row" :class="{ 'is-selected': selectedVariant === variant.name }">
+                        <span class="d-flex flex-column align-items-start">
+                            <span class="variant-picker-row-name" x-text="variant.name"></span>
+                            <span x-show="variant.qtyInCart > 0" class="variant-picker-row-in-cart" x-text="'{{ __('producto.already_in_cart') }}'.replace(':qty', variant.qtyInCart)"></span>
+                        </span>
+                        <span>
+                            <span x-show="variant.hasDiscount" class="variant-picker-row-oldprice" x-text="money(variant.original)"></span>
+                            <span class="variant-picker-row-price" x-text="money(variant.effective)"></span>
+                        </span>
+                    </button>
+                </template>
 
-        <button type="button" wire:click="addToCart" @disabled(!$selectedVariant)
-            class="btn btn-secondary rounded-pill w-100 mt-2 d-flex align-items-center justify-content-center gap-2">
-            <i class="fas fa-plus"></i> Agregar
-        </button>
-        @endif
+                <button type="button" @click="addToCart()" :disabled="!selectedVariant || adding"
+                    class="btn btn-secondary rounded-pill w-100 mt-2 d-flex align-items-center justify-content-center gap-2">
+                    <i class="fas fa-plus"></i> Agregar
+                </button>
+            </div>
+        </template>
     </div>
 
     {{-- DESKTOP: modal centrado, estilo Ripley --}}
-    <div class="variant-picker-modal d-none d-md-flex {{ $show ? 'is-open' : '' }}">
-        @if($product)
-        @php
-            $cardImages = [];
-            if (!empty($product->image)) {
-                $cardImages[] = asset('storage/' . $product->image);
-            }
-            if (!empty($product->images) && is_array($product->images)) {
-                foreach ($product->images as $galleryImg) {
-                    $cardImages[] = asset('storage/' . $galleryImg);
-                }
-            }
-            if (empty($cardImages)) {
-                $cardImages[] = asset('images/producto-cafe.png');
-            }
-        @endphp
-        <div class="variant-picker-modal-box">
-            <button type="button" class="icon-close-btn position-absolute"
-                style="top: 1rem; right: 1rem; z-index: 2;"
-                wire:click="close" aria-label="Cerrar">
-                <x-icon-close aria-hidden="true" />
-            </button>
+    <div class="variant-picker-modal d-none d-md-flex" :class="{ 'is-open': show }">
+        <template x-if="product">
+            <div class="variant-picker-modal-box">
+                <button type="button" class="icon-close-btn position-absolute"
+                    style="top: 1rem; right: 1rem; z-index: 2;"
+                    @click="close()" aria-label="Cerrar">
+                    <x-icon-close aria-hidden="true" />
+                </button>
 
-            <div class="row g-0">
-                <div class="col-5 p-3">
-                    {{-- Badges Principales superpuestos sobre la imagen -- misma posición
-                         y clase (".product-card-badges") que en /tienda y el detalle de
-                         producto completo, para que se vean igual en los tres lugares. --}}
-                    <div class="position-relative">
-                        @if($product->principalBadges->isNotEmpty())
-                        <x-badge-row class="product-card-badges">
-                            @foreach(\App\Models\Badge::sortForDisplay($product->principalBadges)->take(2) as $badge)
-                            <span class="pd-badge pd-badge-lg {{ $badge->cssClass() }}">{{ $badge->name }}</span>
-                            @endforeach
-                        </x-badge-row>
-                        @endif
-                        <img id="variantPickerMainImage" src="{{ $cardImages[0] }}" alt="{{ $product->name }}" class="variant-picker-gallery-main">
-                    </div>
-
-                    @if(count($cardImages) > 1)
-                    <div
-                        class="variant-picker-thumbs custom-scrollbar"
-                        x-data="pdDragScroll"
-                        x-on:mousedown="dragStart($event)"
-                        x-on:mousemove.window="dragMove($event)"
-                        x-on:mouseup.window="dragEnd()"
-                        x-on:mouseleave="dragEnd()"
-                        x-on:dragstart.prevent
-                        x-on:click.capture="if (moved) { $event.preventDefault(); $event.stopPropagation(); moved = false; }"
-                        :class="{ 'is-dragging': dragging }"
-                    >
-                        @foreach($cardImages as $i => $img)
-                        <div class="variant-picker-thumb-wrap">
-                            <img src="{{ $img }}" class="thumb-img {{ $i === 0 ? 'active' : '' }}" alt="{{ __('producto.thumbnail_alt') }}" onclick="changeMainImage(this, 'variantPickerMainImage')">
+                <div class="row g-0">
+                    <div class="col-5 p-3">
+                        {{-- Badges Principales superpuestos sobre la imagen -- misma posición
+                             y clase (".product-card-badges") que en /tienda y el detalle de
+                             producto completo, para que se vean igual en los tres lugares.
+                             No usa <x-badge> (resources/views/components/badge.blade.php):
+                             ese componente resuelve color/nombre server-side desde un $badge
+                             Eloquent, pero acá el listado sale 100% de Alpine/JS
+                             (product.principalBadges, ver Product::quickViewPayload()) porque
+                             este modal no tiene un $product del lado del servidor sobre el que
+                             iterar (mismo motivo documentado más abajo para el buy box). Mismas
+                             clases CSS que <x-badge size="l"> emite (pd-badge pd-badge-l), para
+                             que el tamaño quede idéntico. --}}
+                        <div class="position-relative variant-picker-gallery-main-wrap">
+                            <div class="product-card-badges variant-picker-badge-row" style="position: absolute; top: 10px; left: 10px; right: 10px; z-index: 2;">
+                                <template x-for="badge in product.principalBadges" :key="badge.name">
+                                    <span class="pd-badge pd-badge-l" :class="badge.cssClass" x-text="badge.name"></span>
+                                </template>
+                            </div>
+                            <img id="variantPickerMainImage" :src="product.images[0]" :alt="product.name" class="variant-picker-gallery-main">
                         </div>
-                        @endforeach
-                    </div>
-                    @endif
-                </div>
 
-                <div class="col-7 p-3 d-flex flex-column justify-content-start">
-                    {{-- Núcleo del buy box (marca+nombre, presentaciones, precio) --
-                         mismo componente y mismas clases ".pd-*" que el detalle de
-                         producto completo, ver product-buybox-core.blade.php. "compact"
-                         y las clases --carousel/--compact son SOLO de acá: el modal no
-                         puede crecer en alto (ver ".variant-picker-modal-box"), así que
-                         el panel de presentaciones queda a 2 filas fijas y desliza
-                         horizontalmente en vez de vertical -- ver ".pd-variant-grid--carousel"
-                         en public/css/style.css. "custom-scrollbar" oculta la barra nativa
-                         (mismo utilitario que usan las miniaturas de la galería), el
-                         scroll-snap de abajo es la única señal de scroll que necesita. --}}
-                    <x-product-buybox-core
-                        :product="$product"
-                        :selected-variant="$selectedVariant"
-                        :current-price="$currentPrice"
-                        :current-original-price="$currentOriginalPrice"
-                        :current-has-discount="$currentHasDiscount"
-                        :compact="true"
-                        :show-description="true"
-                        :drag-scroll="true"
-                        variant-grid-class="pd-variant-grid--carousel custom-scrollbar"
-                        variant-card-class="pd-variant-card--compact"
-                    />
-
-                    {{-- Selector de cantidad -- idéntico al del detalle de producto
-                         completo (".herrera-qty.qty-detail"), ver product-detail.blade.php.
-                         mt-4 (no mt-2) a propósito: el carrusel de arriba ahora tiene alto
-                         FIJO (2 filas, sin importar cuántas presentaciones tenga el
-                         producto -- ver ".pd-variant-grid--carousel"), lo que dejó margen
-                         de sobra para separar el selector de cantidad de las presentaciones
-                         y de los botones de abajo sin arriesgar el scroll vertical que el
-                         modal no puede tener (ver ".variant-picker-modal-box"). --}}
-                    <div class="herrera-qty qty-detail flex-shrink-0 mt-4" x-data="{ qty: @entangle('quantity') }">
-                        <button type="button" class="qty-btn" @click="if(qty > 1) qty--" :disabled="qty <= 1">
-                            <span class="material-symbols-outlined fs-5">remove</span>
-                        </button>
-                        <input type="number" x-model="qty" class="qty-input" min="1" step="1" readonly>
-                        <button type="button" class="qty-btn" @click="qty++">
-                            <span class="material-symbols-outlined fs-5">add</span>
-                        </button>
+                        <template x-if="product.images.length > 1">
+                            <div
+                                class="variant-picker-thumbs custom-scrollbar"
+                                x-data="pdDragScroll"
+                                x-on:mousedown="dragStart($event)"
+                                x-on:mousemove.window="dragMove($event)"
+                                x-on:mouseup.window="dragEnd()"
+                                x-on:mouseleave="dragEnd()"
+                                x-on:dragstart.prevent
+                                x-on:click.capture="if (moved) { $event.preventDefault(); $event.stopPropagation(); moved = false; }"
+                                :class="{ 'is-dragging': dragging }"
+                            >
+                                <template x-for="(img, i) in product.images" :key="i">
+                                    <div class="variant-picker-thumb-wrap">
+                                        <img :src="img" class="thumb-img" :class="{ active: i === 0 }" alt="{{ __('producto.thumbnail_alt') }}" @click="changeMainImage($event.target, 'variantPickerMainImage')">
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
                     </div>
 
-                    <div class="d-flex gap-2 mt-3">
-                        <button type="button" wire:click="buyNow" @disabled(!$selectedVariant)
-                            class="btn pd-btn-add-to-cart flex-grow-1 m-0">{{ __('producto.buy_now') }}</button>
-                        <button type="button" wire:click="addToCart" @disabled(!$selectedVariant)
-                            class="btn pd-btn-outline flex-grow-1 m-0">{{ __('producto.add_to_cart') }}</button>
+                    <div class="col-7 p-3 d-flex flex-column justify-content-start">
+                        {{-- Núcleo del buy box (marca+nombre, presentaciones, precio) --
+                             réplica en Alpine de product-buybox-core.blade.php (mismas
+                             clases ".pd-*", CSS en public/css/style.css) -- ese componente
+                             es Blade/Livewire puro (@foreach, wire:click), no se reusa
+                             directo acá porque este modal ya no tiene un $product del
+                             lado del servidor sobre el que iterar. product-detail.blade.php
+                             (detalle de producto completo) sigue usando el componente
+                             Blade original, sin cambios. --}}
+                        <div>
+                            <p x-show="product.brand" class="mb-1 text-uppercase fw-medium" style="font-size:0.72rem;letter-spacing:2px;color:var(--color-primary);" x-text="product.brand"></p>
+                            <h2 class="mb-1" style="color: var(--color-text-main);font-size:1.3rem;line-height:1.2;" x-text="product.name"></h2>
+
+                            <p x-show="product.descriptionShort" class="pd-buybox-description mb-2" x-text="product.descriptionShort"></p>
+
+                            <div class="mt-2">
+                                <span class="pd-variant-title d-block" style="margin-bottom:8px;font-size:0.9rem;font-weight:700;">
+                                    {{ __('producto.variant_section_title') }}
+                                    <template x-if="!selectedVariant">
+                                        <span>: <span class="pd-variant-title-hint">{{ __('producto.variant_select_hint') }}</span></span>
+                                    </template>
+                                </span>
+                                <div
+                                    class="pd-variant-grid pd-variant-grid--carousel custom-scrollbar mb-2"
+                                    x-data="pdDragScroll"
+                                    x-on:mousedown="dragStart($event)"
+                                    x-on:mousemove.window="dragMove($event)"
+                                    x-on:mouseup.window="dragEnd()"
+                                    x-on:mouseleave="dragEnd()"
+                                    x-on:dragstart.prevent
+                                    x-on:click.capture="if (moved) { $event.preventDefault(); $event.stopPropagation(); moved = false; }"
+                                    :class="{ 'is-dragging': dragging }"
+                                >
+                                    <template x-for="variant in product.variants" :key="variant.name">
+                                        <button
+                                            type="button"
+                                            @click="selectVariant(variant.name)"
+                                            class="pd-variant-card pd-variant-card--compact"
+                                            :class="{ 'is-selected': selectedVariant === variant.name }">
+                                            <span x-show="variant.hasDiscount" class="pd-variant-discount-badge" x-text="'-' + variant.discountPercent + '%'"></span>
+                                            {{-- Cuánto de ESTA presentación puntual ya tiene el cliente en el
+                                                 carrito -- viene resuelto server-side en Product::quickViewPayload()
+                                                 (lee session('cart') directo, no duplica esa fuente de verdad).
+                                                 Ocupa el mismo rincón que antes tenía el check de "seleccionado"
+                                                 (ahora es el radio de abajo, dentro del bloque de precio) --
+                                                 absolute, no empuja el alto de la tarjeta. Solo se muestra si ya
+                                                 agregó algo. --}}
+                                            <span x-show="variant.qtyInCart > 0" class="pd-variant-qty-badge" x-text="variant.qtyInCart"></span>
+                                            {{-- Fila [nombre+precio | radio] -- el radio vive como HERMANO del
+                                                 bloque de texto (no adentro de ".pd-variant-price-wrap") para que
+                                                 el "align-items: center" de ".pd-variant-card-content" lo centre
+                                                 verticalmente contra TODO el bloque (nombre + precio), no solo
+                                                 contra la línea de precio -- si viviera dentro de price-wrap,
+                                                 quedaba centrado más abajo que el recuadro completo. El "gap" de
+                                                 ".pd-variant-card-content" (no "ms-auto" en el radio) le reserva
+                                                 aire fijo del precio aunque el precio con descuento (tachado +
+                                                 final, más ancho) casi llene la tarjeta. El click sigue
+                                                 burbujeando al botón (selectVariant ya maneja la selección), el
+                                                 radio es solo la representación visual. --}}
+                                            <span class="pd-variant-card-content">
+                                                <span class="pd-variant-text-col d-flex flex-column align-items-start">
+                                                    <span class="pd-variant-name" x-text="variant.name"></span>
+                                                    <span class="pd-variant-price-wrap">
+                                                        <span x-show="variant.hasDiscount" class="pd-variant-price-old" x-text="money(variant.original)"></span>
+                                                        <span class="pd-variant-price" x-text="money(variant.effective)"></span>
+                                                    </span>
+                                                </span>
+                                                <input type="radio" class="form-check-input pd-variant-radio"
+                                                    :name="'pd-variant-' + product.id" :checked="selectedVariant === variant.name"
+                                                    :aria-label="variant.name" tabindex="-1">
+                                            </span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <div class="mt-2 pd-price-block" style="min-height:40px;">
+                                {{-- Línea superior (etiqueta "Desde" / precio tachado) -- se mantiene
+                                     siempre en el DOM y reserva su alto con visibility:hidden cuando
+                                     no aplica, para que el bloque de precio no cambie de altura al
+                                     cambiar de presentación (evita CLS). --}}
+                                <span class="pd-price-top-line"
+                                    :class="{
+                                        'pd-from-label': !selectedVariant,
+                                        'pd-old-price': !!selectedVariant,
+                                        'pd-price-top-line--hidden': selectedVariant && !(selectedInfo && selectedInfo.hasDiscount),
+                                    }"
+                                    x-text="!selectedVariant ? '{{ __('producto.price_from') }}' : (selectedInfo && selectedInfo.hasDiscount ? money(selectedInfo.original) : ' ')"
+                                ></span>
+
+                                <div class="d-flex align-items-center flex-wrap gap-3 mb-1">
+                                    <span class="pd-price" x-text="!selectedVariant ? money(product.catalogPrice) : money(selectedInfo.effective)"></span>
+
+                                    {{-- No usa <x-discount-badge>: mismo motivo que los badges
+                                         Principales de arriba (Alpine puro, sin $percentage
+                                         server-side). Mismas clases que <x-discount-badge size="l">
+                                         emite (pd-discount-badge pd-discount-badge-l). --}}
+                                    <span x-show="selectedVariant && selectedInfo && selectedInfo.hasDiscount" class="pd-discount-badge pd-discount-badge-l" x-text="selectedInfo ? ('-' + selectedInfo.discountPercent + '%') : ''"></span>
+                                </div>
+
+                                {{-- Badges Secundarios — mismo estilo que en la tarjeta de listado,
+                                     independientes de los badges Principales (superpuestos sobre la
+                                     imagen, fuera de este bloque). No usa <x-badge>, mismo motivo
+                                     que los Principales de arriba. --}}
+                                <template x-if="product.secundarioBadges.length > 0">
+                                    <div class="variant-picker-badge-row mt-2">
+                                        <template x-for="badge in product.secundarioBadges" :key="badge.name">
+                                            <span class="pd-badge pd-badge-l" :class="badge.cssClass" x-text="badge.name"></span>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        {{-- Selector de cantidad -- idéntico al del detalle de producto
+                             completo (".herrera-qty.qty-detail"), ver product-detail.blade.php.
+                             mt-4 (no mt-2) a propósito: el carrusel de arriba tiene alto FIJO
+                             (2 filas, sin importar cuántas presentaciones tenga el producto),
+                             lo que dejó margen de sobra para separar el selector de cantidad de
+                             las presentaciones y de los botones de abajo sin arriesgar el
+                             scroll vertical que el modal no puede tener. --}}
+                        <div class="herrera-qty qty-detail flex-shrink-0 mt-4">
+                            <button type="button" class="qty-btn" @click="if (quantity > 1) quantity--" :disabled="quantity <= 1">
+                                <span class="material-symbols-outlined fs-5">remove</span>
+                            </button>
+                            <input type="number" x-model="quantity" class="qty-input" min="1" step="1" readonly>
+                            <button type="button" class="qty-btn" @click="quantity++">
+                                <span class="material-symbols-outlined fs-5">add</span>
+                            </button>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-3">
+                            <button type="button" @click="addToCart()" :disabled="!selectedVariant || adding"
+                                class="btn pd-btn-add-to-cart flex-grow-1 m-0">{{ __('producto.add_to_cart') }}</button>
+                            <button type="button" @click="buyNow()" :disabled="!selectedVariant || adding"
+                                class="btn pd-btn-outline flex-grow-1 m-0">{{ __('producto.buy_now') }}</button>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
-        @endif
+        </template>
     </div>
 </div>

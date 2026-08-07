@@ -89,13 +89,20 @@
                     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
                         <div>
                             <h5 class="fw-semibold text-brown mb-0" style="color: #2b170f;">
-                                @if($categoria)
+                                @if($buscar !== '')
+                                    {{ __('tienda.search_results_heading', ['query' => $buscar]) }}
+                                @elseif($categoria)
                                     {{ $categories->firstWhere('id', $categoria)->name ?? __('tienda.category_fallback') }}
                                 @else
                                     {{ __('tienda.heading_all_products') }}
                                 @endif
                             </h5>
                             <span class="text-muted small">{{ __('tienda.results_count', ['count' => count($products ?? [])]) }}</span>
+                            @if($buscar !== '')
+                                <button type="button" wire:click="limpiarBusqueda" wire:loading.attr="disabled" class="btn btn-link btn-sm p-0 ms-2 align-baseline">
+                                    {{ __('tienda.search_clear_filter') }}
+                                </button>
+                            @endif
                         </div>
 
                         <x-herrera-select

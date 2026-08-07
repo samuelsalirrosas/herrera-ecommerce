@@ -37,7 +37,7 @@ class CartFreeShippingAlertTest extends TestCase
         if ($conEnvioGratis) {
             $badge = Badge::updateOrCreate(
                 ['name' => 'Envío gratis', 'group' => 'secundario'],
-                ['color_variant' => 'default', 'sort_order' => 0]
+                ['color_variant' => 'info', 'sort_order' => 0]
             );
             $product->secundarioBadges()->sync([$badge->id => ['group' => 'secundario']]);
         }

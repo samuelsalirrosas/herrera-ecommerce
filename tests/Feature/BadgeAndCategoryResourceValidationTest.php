@@ -36,7 +36,7 @@ class BadgeAndCategoryResourceValidationTest extends TestCase
             ->fillForm([
                 'name' => ['es' => 'Envío gratis'],
                 'group' => 'secundario',
-                'color_variant' => 'default',
+                'color_variant' => 'info',
                 'sort_order' => 0,
             ])
             ->call('create')
@@ -71,6 +71,43 @@ class BadgeAndCategoryResourceValidationTest extends TestCase
         app()->setLocale('en');
         $this->assertSame('Agotado', $badge->fresh()->name);
         app()->setLocale('es');
+    }
+
+    // Solo 3 combinaciones grupo+color son válidas (ver Badge::booted()):
+    // Principal admite Default/Special, Secundario queda fijo en Info. Estos
+    // tests cubren el respaldo a nivel de modelo (por si un flujo se salta el
+    // formulario, ej. seeders/tinker/imports) y la restricción reactiva en
+    // el formulario de Filament.
+
+    public function test_model_rejects_principal_badge_with_info_color(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Badge::create(['name' => 'Inválido', 'group' => 'principal', 'color_variant' => 'info', 'sort_order' => 0]);
+    }
+
+    public function test_model_rejects_secundario_badge_with_default_or_special_color(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Badge::create(['name' => 'Inválido', 'group' => 'secundario', 'color_variant' => 'special', 'sort_order' => 0]);
+    }
+
+    public function test_filament_form_only_offers_info_for_secundario_group(): void
+    {
+        $this->actingAs($this->admin());
+
+        Livewire::test(CreateBadge::class)
+            ->fillForm([
+                'name' => ['es' => 'Retiro en tienda'],
+                'group' => 'secundario',
+                'sort_order' => 0,
+            ])
+            ->assertFormSet(['color_variant' => 'info'])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('badges', ['group' => 'secundario', 'color_variant' => 'info']);
     }
 
     public function test_rejects_duplicate_category_slug(): void

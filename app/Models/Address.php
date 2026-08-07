@@ -23,6 +23,7 @@ class Address extends Model
         'calle',
         'numero',
         'interior',
+        'referencia',
         'celular',
         'es_favorita',
     ];
@@ -50,6 +51,26 @@ class Address extends Model
         });
     }
 
+    /**
+     * Actualiza esta dirección con los datos del form de edición. Misma regla
+     * que crearParaUsuario() para "es_favorita": una sola dirección favorita
+     * por usuario, así que marcar esta como favorita desmarca cualquier otra
+     * (never a sí misma, ya que el update de abajo la sobreescribe de todas
+     * formas con el valor nuevo).
+     */
+    public function actualizarParaUsuario(array $datos): self
+    {
+        return DB::transaction(function () use ($datos) {
+            if (! empty($datos['es_favorita'])) {
+                self::where('user_id', $this->user_id)->where('id', '!=', $this->id)->update(['es_favorita' => false]);
+            }
+
+            $this->update($datos);
+
+            return $this;
+        });
+    }
+
     public function textoResumen(): string
     {
         $linea = "{$this->calle} {$this->numero}";
@@ -58,6 +79,12 @@ class Address extends Model
             $linea .= ", {$this->interior}";
         }
 
-        return "{$linea}, {$this->distrito_nombre}";
+        $linea .= ", {$this->distrito_nombre}";
+
+        if ($this->referencia) {
+            $linea .= " — Ref: {$this->referencia}";
+        }
+
+        return $linea;
     }
 }

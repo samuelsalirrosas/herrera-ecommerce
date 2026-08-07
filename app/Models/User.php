@@ -57,6 +57,8 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         'birth_date',
         'onboarding_completed_at',
         'wants_promotions',
+        'doc_type',
+        'doc_number',
     ];
 
     /**

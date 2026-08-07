@@ -37,6 +37,14 @@
     x-on:keydown.escape.window="open = false"
     x-on:open-onboarding-modal.window="resync()"
     x-on:switch-onboarding-view.window="resync()"
+    {{-- Espeja isValid hacia "celularValid" del x-data ANCESTRO (el <form> de
+         registro, ver auth-modal.blade.php) para que el botón "Crear cuenta"
+         pueda saber si el celular es válido sin reimplementar la validación de
+         libphonenumber ahí. El guard "typeof celularValid !== 'undefined'" es a
+         propósito: este mismo componente también se usa en onboarding, cuyo
+         <form> NO declara esa variable -- sin el guard, la asignación crearía
+         una global "window.celularValid" silenciosa en ese caso. --}}
+    x-effect="if (typeof celularValid !== 'undefined') celularValid = (isValid === true)"
 >
     <div class="auth-modal-phone-group">
         <div class="position-relative auth-modal-country-picker">
@@ -91,12 +99,12 @@
             </div>
         </div>
 
-        {{-- Mismo patrón floating label que <x-floating-input> (Bootstrap ".form-floating"
-             nativo, ver ese componente para el porqué), pero acá "number" YA es el estado
+        {{-- Mismo patrón floating label que el componente floating-input (ver ese
+             componente para el porqué), pero acá "number" YA es el estado
              de Alpine que rastrea el valor (usado también por el getter "isValid"), así que
              el botón de limpiar no necesita un "hasValue" aparte -- reusa "number"
              directamente. Limpia SOLO el número, nunca el país/bandera seleccionados. --}}
-        <div class="form-floating auth-modal-floating auth-modal-phone-number-wrap">
+        <div class="auth-modal-floating auth-modal-phone-number-wrap" :class="{ 'has-value': number.length > 0, 'is-invalid': showError }">
             <input
                 type="tel"
                 x-model="number"
@@ -105,6 +113,7 @@
                 wire:model.blur="{{ $numberModel }}"
                 id="{{ $numberModel }}"
                 class="form-control"
+                @blur="touched = true"
             >
             <label for="{{ $numberModel }}">{{ __('auth.field_phone') }} <span class="text-danger">*</span></label>
             <button
@@ -120,12 +129,16 @@
                     $refs.numberInput.focus();
                 "
             >&times;</button>
+            <div class="auth-modal-error-slot">
+                <template x-if="showRequiredError">
+                    <span class="auth-modal-error"><span class="auth-modal-error-dot"></span>{{ __('auth.validation.phone_required') }}</span>
+                </template>
+                <template x-if="showInvalidError">
+                    <span class="auth-modal-error"><span class="auth-modal-error-dot"></span>{{ __('auth.validation.phone_invalid') }}</span>
+                </template>
+            </div>
         </div>
     </div>
-
-    <p class="text-danger small mb-0 mt-1" x-cloak x-show="isValid === false">
-        Verifica el número, no es válido para el país seleccionado.
-    </p>
 </div>
 @error($countryModel) <span class="text-danger small">{{ $message }}</span> @enderror
 @error($numberModel) <span class="text-danger small">{{ $message }}</span> @enderror

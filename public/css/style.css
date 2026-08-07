@@ -87,6 +87,7 @@
      selector custom y el divisor del detalle de producto — formalizado
      acá como único origen. Cards de contenido usan borde, no sombra. --- */
   --color-border-subtle: #e5ded4;
+  --color-border-box: var(--color-primary);
 
   /* --- Border-radius --- */
   --radius-sm: 8px;
@@ -129,7 +130,7 @@
   --spacing-2xl: 48px;
 
   /* --- Tipografía: escala de tamaños --- */
-  --text-xxs: 0.625rem; 
+  --text-xxs: 0.625rem;
   /* 10px - badges */
   --text-xs: 0.75rem;
   /* 12px — labels chicos, precio anterior tachado */
@@ -323,7 +324,7 @@ a.more {
    descuadrados verticalmente entre sí aunque los 3 midieran los mismos 42px
    de alto. Convertir cada <li> en su propio contenedor flex centrado saca a
    su contenido de ese flujo por completo. */
-.custom-navbar .custom-navbar-cta > li {
+.custom-navbar .custom-navbar-cta>li {
   display: flex;
   align-items: center;
   margin-left: 0px;
@@ -335,7 +336,7 @@ a.more {
    (por ser el first-child de ESE <ul>), agregándole un margin-right no
    deseado y descuadrando el panel. Mismo problema que ya se corrigió en
    el li:last-child de más abajo. */
-.custom-navbar .custom-navbar-cta > li:first-child {
+.custom-navbar .custom-navbar-cta>li:first-child {
   margin-right: 20px;
 }
 
@@ -1557,7 +1558,7 @@ textarea {
    Buscador del Navbar (Herrera)
    ========================================= */
 .navbar-search-form {
-  width: 260px;
+  width: 520px;
 }
 
 .search-icon {
@@ -1670,6 +1671,7 @@ textarea {
 }
 
 @media (min-width: 768px) {
+
   /* Selector de idioma: sin círculo oscuro, bandera + código, bajo
      contraste (menos protagonismo que carrito/login). */
   .custom-navbar .custom-navbar-cta .locale-toggle {
@@ -1870,7 +1872,7 @@ textarea {
      "EN" dentro del menú desplegado del selector de idioma (por ser
      el last-child de ESE <ul>), empujándolo con un margin-left no
      deseado y descuadrando el panel. */
-  .custom-navbar .custom-navbar-cta > li:last-child {
+  .custom-navbar .custom-navbar-cta>li:last-child {
     margin-left: 24px;
   }
 }
@@ -1980,6 +1982,288 @@ textarea {
 
 .mobile-topbar-row2 .topbar-icon-btn {
   flex: 0 0 40px;
+}
+
+/* =========================================================
+   BUSCADOR: panel desplegable (zero-state + active-state)
+   Ver x-data="searchBar()" en public/js/search-bar.js y el <form>
+   en layouts/app.blade.php (versión desktop y mobile).
+   ========================================================= */
+.search-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border-radius: var(--radius-md);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18);
+  z-index: 1060;
+  /* 100% del form contenedor (.navbar-search-form / .mobile-search-form) --
+     en desktop el form mide 520px (ver .navbar-search-form), así que el
+     panel queda exactamente esos 520px, alineado a los bordes del input. */
+  width: 100%;
+  overflow: hidden;
+}
+
+.search-dropdown-inner {
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.search-dropdown-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #8a8a8a;
+  margin-bottom: 12px;
+  padding: 0 4px;
+}
+
+/* --- Zero-state, bloque superior: "Seguir comprando" (carrito + vistos
+   recientemente combinados, ver continueShoppingItems() en search-bar.js),
+   scroll horizontal --- */
+.search-recent-slider {
+  position: relative;
+}
+
+.search-recent-scroll {
+  display: flex;
+  gap: 12px;
+  /* hidden a propósito: se navega solo con los botones de avanzar/retroceder
+     (ver .search-recent-nav) -- overflow:hidden sigue permitiendo el scroll
+     programático (scrollBy() desde Alpine), solo bloquea el drag/swipe/rueda
+     manual del usuario. */
+  overflow-x: hidden;
+  padding: 2px 4px 8px;
+}
+
+/* Flechas de avanzar/retroceder, flotando sobre .search-recent-scroll (no
+   dentro del flujo del slider) -- centradas verticalmente respecto al
+   contenedor relativo .search-recent-slider. */
+.search-recent-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: none;
+  background: #ffffff;
+  color: #2b170f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  transition: background-color 0.15s ease;
+}
+
+.search-recent-nav:hover {
+  background-color: var(--color-bg-cream);
+}
+
+.search-recent-nav-prev {
+  left: -4px;
+}
+
+.search-recent-nav-next {
+  right: -4px;
+}
+
+.search-recent-card {
+  /* display:flex column: .search-recent-card-img y .search-recent-card-name
+     son <span>, inline por defecto -- sin esto, width/height de la imagen
+     se ignoran (un inline no respeta esas propiedades) y el apilado
+     imagen-arriba/nombre-abajo queda librado al ajuste de línea accidental
+     en vez de ser un layout real. */
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  width: 120px;
+  box-sizing: border-box;
+  scroll-snap-align: start;
+  cursor: pointer;
+  text-align: left;
+  background: none;
+  /* border:none (el original) fija width:0/style:none junto con el color --
+     con eso, el border-color del :hover no tiene nada que colorear, por más
+     que se le asigne un valor. Acá queda un borde real pero transparente en
+     reposo, para que SÍ haya algo que cambie de color al hacer hover.
+     box-sizing:border-box arriba evita que este 1px sume al width:120px. */
+  border: 1px solid transparent;
+  padding: 6px;
+  border-radius: 8px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.search-recent-card:hover,
+.search-recent-card:focus-visible {
+  background-color: var(--color-bg-cream);
+  border-color: var(--color-text-muted);
+}
+
+.search-recent-card-img {
+  display: block;
+  width: 108px;
+  height: 80px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--color-bg-cream);
+  margin-bottom: 6px;
+}
+
+.search-recent-card-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.search-recent-card-name {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: #2b170f;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-empty-state {
+  text-align: center;
+  padding: 24px 8px;
+  color: #000;
+  font-size: 0.85rem;
+}
+
+/* --- Active-state: lista de sugerencias, solo texto (igual que las
+   sugerencias de búsqueda de Amazon -- ver SearchController, la respuesta
+   ya viene sin imagen/precio a propósito). --- */
+.search-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 8px;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+  width: 100%;
+  border: none;
+  background: none;
+  text-align: left;
+}
+
+/* Verde claro (tinte de --color-primary), no el cream de antes -- casi
+   invisible sobre el fondo blanco del panel. :active/:focus (no solo
+   :focus-visible) + outline:none para que ningún foco nativo del navegador
+   se cuele con otro color en el click con mouse. */
+.search-suggestion:hover,
+.search-suggestion:focus,
+.search-suggestion:active {
+  background-color: rgba(var(--color-primary-rgb), 0.08);
+  outline: none;
+}
+
+.search-suggestion-icon {
+  flex-shrink: 0;
+  color: #adb5bd;
+}
+
+.search-suggestion-name {
+  font-size: var(--text-base);
+  color: #2b170f;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+
+/* Meilisearch envuelve la porción que matcheó la búsqueda en <mark> (ver
+   SearchController::search()) -- se le quita el resaltado amarillo default
+   del navegador y se deja solo el peso, para que se vea como negrita normal
+   en vez de "marcador de texto". */
+.search-suggestion-name mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  padding: 0;
+}
+
+/* Fila "cargando" -- se ve mientras la búsqueda debounced todavía no
+   resolvió (ver isLoading en searchBar()), para que el panel no parpadee
+   vacío entre que el usuario deja de tipear y llega la respuesta. */
+.search-loading-row {
+  display: flex;
+  align-items: center;
+  padding: 9px 8px;
+}
+
+.search-loading-row .skeleton {
+  border-radius: var(--radius-sm);
+}
+
+/* --- Zero-state, bloque inferior: historial de términos buscados --- */
+.search-history-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.search-history-list--divider {
+  border-top: 1px solid rgba(43, 23, 15, 0.08);
+  margin-top: 12px;
+  padding-top: 4px;
+}
+
+.search-history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 8px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: none;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.search-history-item:hover,
+.search-history-item:focus,
+.search-history-item:active {
+  background-color: rgba(var(--color-primary-rgb), 0.08);
+  outline: none;
+}
+
+.search-history-item-text {
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: #000;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-history-item-remove {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #adb5bd;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.search-history-item-remove:hover {
+  background-color: rgba(43, 23, 15, 0.08);
+  color: #2b170f;
 }
 
 /* --- Overlay + panel deslizante (hermanos de <nav>, ver comentario en el
@@ -2585,11 +2869,25 @@ html.skeleton-loading .custom-navbar {
 }
 
 /* Badge informativo chico — mismo componente visual en la tarjeta de listado
-   y en el detalle de producto. El color por tipo viene de Product::badgeColorMap() */
+   y en el detalle de producto (ver <x-badge>, resources/views/components/badge.blade.php).
+   El color por tipo viene de Badge::cssClass() (BD/Filament, ver CLAUDE.md sobre
+   las 3 combinaciones grupo+color válidas).
+   8px (--radius-sm) en las 4 esquinas -- badges principales y secundarios del
+   catálogo (Badge::cssClass()) van cuadrados, no pill. El único badge pill es
+   el de descuento (<x-discount-badge>, .pd-discount-badge / .pd-variant-discount-badge),
+   que fuerza --radius-full aparte (ver más abajo).
+   height:20.6px fija (no min-height, no padding vertical) + inline-flex centrado en
+   vez de "padding vertical + line-height" -- con height:auto, un badge con border
+   (badge-default/-soft, badge-info/-soft, 1px) queda 2px más alto que uno sin border
+   (badge-special/-soft, border:none), porque ese 1px arriba+abajo se suma al alto en
+   vez de quedar contenido en él. Con height fija todos miden exactamente lo mismo sin
+   importar si tienen border o no. */
 .pd-badge {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: var(--radius-lg);
+  display: inline-flex;
+  align-items: center;
+  height: 20.6px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
   font-size: var(--text-xxs);
   font-weight: 500;
   letter-spacing: 0.2px;
@@ -2601,14 +2899,30 @@ html.skeleton-loading .custom-navbar {
      que "no entra" porque el badge se hace más angosto/alto en vez de más ancho. */
 }
 
+/* Tamaño "m" (mediano) = el tamaño base de .pd-badge de toda la vida (tarjeta de
+   /tienda, /carrito). <x-badge size="m"> (el default) igual agrega la clase
+   "pd-badge-m" al markup por simetría con -l/-s, pero a propósito NO se declara acá
+   ninguna regla ".pd-badge-m" -- duplicaría .pd-badge sin cambiar nada; un selector
+   sin reglas es ruido (y lint lo marca como error). Si "m" alguna vez necesita
+   diferenciarse de la base, ese es el lugar para agregarlo.
+
+   Tamaño "s" (chico): más compacto que el base, pensado para espacios reducidos
+   (ej. drawer del carrito, cards angostas) -- todavía sin uso real en el sitio al
+   introducir <x-badge>, queda listo para cuando haga falta. */
+.pd-badge-s {
+  height: 16px;
+  padding: 0 6px;
+  font-size: var(--text-xxs);
+}
+
 /* Las 3 variantes de color del catálogo Badge (color_variant), fijadas UNA sola vez
    acá -- ya no se elige color por producto. "-soft" es la versión pastel que usan
    los badges Secundarios (debajo del precio); la versión normal es para Principales
    (sobre la imagen). Badge::cssClass() decide cuál de las dos según el grupo. */
 .badge-default {
-  background: #D4AF37;
-  color: #FFFFFF;
-  border: 1px solid #B88E1F;
+  background: #FFFFFF;
+  color: #CBA258;
+  border: 1px solid #CBA258;
 }
 
 .badge-default-soft {
@@ -2618,7 +2932,7 @@ html.skeleton-loading .custom-navbar {
 }
 
 .badge-special {
-  background: linear-gradient(135deg, #2E6343 0%, #142B1E 100%);
+  background: linear-gradient(135deg, #0A5A57 0%, #bb7d0f 100%);
   color: #FFFFFF;
   border: none;
 }
@@ -2753,21 +3067,26 @@ html.skeleton-loading .custom-navbar {
 .product-card-add-pill-enter-active {
   transition: opacity 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
+
 .product-card-add-pill-enter-from {
   opacity: 0;
   transform: scale(0.95);
 }
+
 .product-card-add-pill-enter-to {
   opacity: 1;
   transform: scale(1);
 }
+
 .product-card-add-pill-leave-active {
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
+
 .product-card-add-pill-leave-from {
   opacity: 1;
   transform: scale(1);
 }
+
 .product-card-add-pill-leave-to {
   opacity: 0;
   transform: scale(0.95);
@@ -2893,6 +3212,18 @@ html.skeleton-loading .custom-navbar {
 .cart-qty-pill-btn:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* "+" deshabilitado por stock parcial (ver $disableIncrease en
+   cart-qty-pill.blade.php -- CartComponent::$stockIssues status 'partial'):
+   a diferencia del disabled transitorio de arriba (mientras hay un request en
+   vuelo, wire:loading), acá el tope es real y permanente hasta que cambie el
+   stock -- cursor "not-allowed" en vez del "default" genérico, para que se
+   note que no es solo "espera un toque", es "no se puede". Misma
+   especificidad que la regla de arriba (una clase + :disabled); gana por
+   venir después en el archivo. */
+.cart-qty-pill-btn--maxed:disabled {
+  cursor: not-allowed;
 }
 
 .cart-qty-pill-value {
@@ -3022,6 +3353,7 @@ html.skeleton-loading .custom-navbar {
 }
 
 .product-card-name {
+  font-size: var(--text-sm) !important;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -3029,7 +3361,8 @@ html.skeleton-loading .custom-navbar {
   overflow: hidden;
   font-weight: 400;
   line-height: 1.3;
-  margin: 0; /* es un <h6>: sin esto hereda margin-bottom de Bootstrap y desalinea el gap del bloque */
+  margin: 0;
+  /* es un <h6>: sin esto hereda margin-bottom de Bootstrap y desalinea el gap del bloque */
 }
 
 /* Tooltip custom para nombres truncados — reemplaza title="" nativo.
@@ -3089,6 +3422,7 @@ html.skeleton-loading .custom-navbar {
   color: var(--color-text-muted);
   text-decoration: line-through;
   line-height: 1.3;
+  white-space: nowrap;
 }
 
 .product-card-row-fromlabel {
@@ -3113,21 +3447,13 @@ html.skeleton-loading .custom-navbar {
    line-height:28px de body y volvería impredecible la altura fija de arriba. */
 .product-price {
   line-height: 1.2;
+  font-size: 18px !important;
 }
 
 /* Fila de badges informativos (posición 6): espacio reservado incluso vacía, para
    que la altura de la card no dependa de si el producto tiene badges o no. */
 .product-card-row-infobadges {
   min-height: 24px;
-}
-
-/* Badge de % de descuento — mismo tinte de Golden Bronze que usan varios badges
-   del catálogo Badge (color_variant "default"), reutilizado a propósito para no sumar
-   un color nuevo. Reutiliza el tamaño/padding/radio de .pd-badge. */
-.discount-badge {
-  background: linear-gradient(135deg, #E63946 0%, #C52833 100%);;
-  color: #FFFFFF;
-  white-space: nowrap;
 }
 
 /* Estado de confirmación tras "Agregar" — un solo elemento, nunca un stepper
@@ -3931,28 +4257,43 @@ html.story-viewer-locked body {
   overflow: hidden;
 }
 
-.tns-product-slider:not(.tns-slider) > .slider-item,
-.lista-productos-estatica:not(.tns-slider) > .slider-item {
+.tns-product-slider:not(.tns-slider)>.slider-item,
+.lista-productos-estatica:not(.tns-slider)>.slider-item {
   flex: 0 0 auto;
   width: 100%;
   box-sizing: border-box;
 }
 
 @media (min-width: 576px) {
-  .tns-product-slider:not(.tns-slider) > .slider-item,
-  .lista-productos-estatica:not(.tns-slider) > .slider-item { width: 50%; }
+
+  .tns-product-slider:not(.tns-slider)>.slider-item,
+  .lista-productos-estatica:not(.tns-slider)>.slider-item {
+    width: 50%;
+  }
 }
+
 @media (min-width: 768px) {
-  .tns-product-slider:not(.tns-slider) > .slider-item,
-  .lista-productos-estatica:not(.tns-slider) > .slider-item { width: 33.3333%; }
+
+  .tns-product-slider:not(.tns-slider)>.slider-item,
+  .lista-productos-estatica:not(.tns-slider)>.slider-item {
+    width: 33.3333%;
+  }
 }
+
 @media (min-width: 992px) {
-  .tns-product-slider:not(.tns-slider) > .slider-item,
-  .lista-productos-estatica:not(.tns-slider) > .slider-item { width: 25%; }
+
+  .tns-product-slider:not(.tns-slider)>.slider-item,
+  .lista-productos-estatica:not(.tns-slider)>.slider-item {
+    width: 25%;
+  }
 }
+
 @media (min-width: 1200px) {
-  .tns-product-slider:not(.tns-slider) > .slider-item,
-  .lista-productos-estatica:not(.tns-slider) > .slider-item { width: 20%; }
+
+  .tns-product-slider:not(.tns-slider)>.slider-item,
+  .lista-productos-estatica:not(.tns-slider)>.slider-item {
+    width: 20%;
+  }
 }
 
 .option-card {
@@ -4239,7 +4580,7 @@ html.story-viewer-locked body {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--color-text-main);
-  margin-bottom: 20px;
+  margin-bottom: 10px;
 }
 
 .pd-variant-title-hint {
@@ -4306,12 +4647,21 @@ html.story-viewer-locked body {
    2.5 -- con la tarjeta compacta mucho más baja ahora, 2.5 columnas dejaban
    cada tarjeta desproporcionadamente ancha para su contenido real). El
    detalle de producto completo (columna mucho más ancha, sin límite de alto)
-   sigue con el auto-fit base, sin este modificador. */
+   sigue con el auto-fit base, sin este modificador.
+
+   grid-auto-columns usa minmax(<fórmula>, max-content) -- NO la fórmula sola
+   -- para que ese ancho sea un PISO, no un techo: una tarjeta cuyo contenido
+   (precio tachado + precio con descuento, ambos en una sola línea, nunca se
+   parten) no entra en ese ancho mínimo ensancha SU columna hasta lo que
+   necesite (max-content), en vez de desbordar el borde o partir el precio en
+   2 líneas. La mayoría de las tarjetas (precio corto) se quedan exactamente
+   en el ancho mínimo de siempre -- la pista visual "3.5 columnas" solo se ve
+   afectada en el tramo puntual donde haya una tarjeta más ancha. */
 .pd-variant-grid--carousel {
   grid-auto-flow: column;
   grid-template-rows: repeat(2, auto);
   grid-template-columns: none;
-  grid-auto-columns: calc((100% - (2 * 0.625rem)) / 3.5);
+  grid-auto-columns: minmax(calc((100% - (2 * 0.625rem)) / 3.5), max-content);
   column-gap: 0.625rem;
   /* Más aire que el column-gap de arriba a propósito: el badge de descuento
      (".pd-variant-discount-badge", top:-7px) de la fila de abajo queda muy
@@ -4369,7 +4719,7 @@ html.story-viewer-locked body {
      padding-top le da margen para respirar SIN estirar el resto de la
      tarjeta (bottom/horizontal siguen chicos); se aplica a las 6 tarjetas
      por igual (tengan o no descuento) para que la fila quede pareja. */
-  padding: 0.85rem 0.65rem 0.35rem;
+  padding: 0.85rem 0.65rem 0.85rem;
   gap: 0.1rem;
 }
 
@@ -4391,6 +4741,30 @@ html.story-viewer-locked body {
 
 .pd-variant-card--compact .pd-variant-price-old {
   font-size: 10px;
+}
+
+/* Fila [nombre+precio | radio] de la tarjeta compacta (modal de vista rápida)
+   -- "align-items: center" acá (no dentro de ".pd-variant-price-wrap") es lo
+   que centra el radio (".pd-variant-radio") verticalmente contra TODO el
+   bloque de texto (nombre + precio), no solo contra la línea de precio. "gap"
+   (no "ms-auto" en el radio) le reserva un mínimo de aire del precio aunque
+   el precio con descuento (tachado + final, más ancho) casi llene la
+   tarjeta -- ver comentario en variant-picker.blade.php. */
+.pd-variant-card-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+/* flex:1 (crece para empujar el radio al borde derecho) + min-width:0
+   (permite que el nombre/precio se achiquen o pasen a otra línea en vez de
+   desbordar) -- sin min-width:0, un flex item conserva su ancho de contenido
+   como piso y nunca cede el "gap" mínimo de arriba al radio. */
+.pd-variant-text-col {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .pd-variant-card.is-selected {
@@ -4462,28 +4836,67 @@ html.story-viewer-locked body {
   z-index: 2;
 }
 
-.pd-variant-check {
+/* Cuánto de ESTA presentación puntual ya hay en el carrito -- usado tanto por
+   la tarjeta del modal de vista rápida (variant-picker.blade.php, vía
+   Product::quickViewPayload()/"qtyInCart") como por el detalle de producto
+   completo (product-buybox-core.blade.php, vía ProductDetail::$cartQuantities).
+   Mismo rincón/tamaño que ocupaba antes el check de "seleccionado"
+   (reemplazado por el radio de ".pd-variant-radio", ver más abajo) --
+   absolute, no empuja el alto de la tarjeta ni compite con
+   ".pd-variant-discount-badge" (esquina opuesta). Mismo verde que tenía ese
+   check para leerse como el mismo indicador de antes, solo reubicado. */
+.pd-variant-qty-badge {
   position: absolute;
-  top: -6px;
-  right: -6px;
-  width: 18px;
-  height: 18px;
+  top: -8px;
+  right: -8px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   border: 2px solid #ffffff;
   background: var(--color-primary);
   color: var(--color-text-on-accent);
+  font-size: 0.75rem;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.6rem;
   z-index: 3;
 }
 
-/* Badges (principales/secundarios) a tamaño "grande" -- el buy box los usa
-   más grandes que la tarjeta compacta de /tienda (".pd-badge" base es
-   compartida con esa card, ver arriba en este archivo), por eso se escala
-   acá vía una clase aparte en vez de tocar la regla global. */
-.pd-badge-lg {
+/* Radio de "presentación seleccionada" -- reemplaza al check que tenía antes
+   la tarjeta compacta, tanto en el modal de vista rápida
+   (variant-picker.blade.php) como en el detalle de producto completo
+   (product-buybox-core.blade.php) -- ambos comparten ".pd-variant-card--compact".
+   Vive en flujo normal (no absolute) como hermano del bloque nombre+precio
+   dentro de ".pd-variant-card-content" -- es el "align-items: center" de ESE
+   contenedor (no de ".pd-variant-price-wrap") el que lo centra verticalmente
+   contra todo el recuadro de texto, no solo contra la línea de precio.
+   Bootstrap ya lo pinta como círculo vía ".form-check-input"; acá solo se
+   pisa el color de :checked/:focus (por defecto sale azul nativo) para que
+   combine con el verde de marca, mismo criterio que ".form-check-input:checked"
+   en checkout.blade.php. */
+.pd-variant-radio {
+  margin: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.pd-variant-radio:checked {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.pd-variant-radio:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 0.2rem rgba(var(--color-primary-rgb), 0.25);
+}
+
+
+/* Tamaño "l" (grande, ex ".pd-badge-lg") -- el buy box del detalle de producto y el
+   modal de vista rápida lo usan más grande que la tarjeta compacta de /tienda
+   (".pd-badge" base es compartida con esa card, ver arriba en este archivo), por eso
+   se escala acá vía una clase aparte en vez de tocar la regla global. */
+.pd-badge-l {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
@@ -4492,8 +4905,44 @@ html.story-viewer-locked body {
   font-weight: 500;
 }
 
-.pd-badge-lg.discount-badge {
-  border-radius: var(--radius-lg) !important;
+.pd-badge-l.discount-badge {
+  border-radius: var(--radius-full) !important;
+}
+
+/* Badge de descuento ("-X%"): color fijo (rojo), siempre pill -- reorganizado desde
+   ".pd-badge" + ".discount-badge" / ".pd-badge-lg.discount-badge" (mismos valores
+   exactos de antes, solo separados en su propia clase) para <x-discount-badge>, que
+   ya no depende de ".pd-badge" (su color no viene de Badge::cssClass() como el resto
+   del catálogo, así que no debe mezclarse con esa familia de clases). */
+.pd-discount-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-full);
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  line-height: 1.5;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #E63946 0%, #C52833 100%);
+  color: #FFFFFF;
+}
+
+.pd-discount-badge-m {
+  height: 20.6px;
+  padding: 0 8px;
+  font-size: var(--text-xxs);
+}
+
+.pd-discount-badge-l {
+  min-height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.pd-discount-badge-s {
+  height: 16px;
+  padding: 0 6px;
+  font-size: var(--text-xxs);
 }
 
 .pd-price {
@@ -4905,45 +5354,47 @@ html.story-viewer-locked body {
    ========================================= */
 
 .legal-content {
-    line-height: 1.8;
-    color: #4a4a4a; /* Gris oscuro para no cansar la vista */
-    font-size: 1rem;
+  line-height: 1.8;
+  color: #4a4a4a;
+  /* Gris oscuro para no cansar la vista */
+  font-size: 1rem;
 }
 
 .legal-content h3 {
-    border-bottom: 2px solid var(--color-bg-cream);
-    padding-bottom: 0.5rem;
-    margin-top: 2rem;
+  border-bottom: 2px solid var(--color-bg-cream);
+  padding-bottom: 0.5rem;
+  margin-top: 2rem;
 }
 
 .legal-content ul {
-    padding-left: 1.5rem;
-    margin-bottom: 1.5rem;
+  padding-left: 1.5rem;
+  margin-bottom: 1.5rem;
 }
 
 .legal-content li {
-    margin-bottom: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 
 /* Menú de navegación lateral */
 .legal-nav .nav-link {
-    color: #6c757d;
-    font-weight: 500;
-    padding: 10px 15px;
-    border-radius: 8px;
-    transition: all 0.2s ease;
-    margin-bottom: 5px;
+  color: #6c757d;
+  font-weight: 500;
+  padding: 10px 15px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+  margin-bottom: 5px;
 }
 
 .legal-nav .nav-link:hover {
-    background-color: #fff;
-    color: var(--color-text-main);
+  background-color: #fff;
+  color: var(--color-text-main);
 }
 
 .legal-nav .nav-link.active {
-    background-color: var(--color-bg-dark); /* Fondo oscuro Herrera */
-    color: #fff;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+  background-color: var(--color-bg-dark);
+  /* Fondo oscuro Herrera */
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
 }
 
 /* Badge de estado de pedido (x-order-status-badge) -- mismos 5 estados que el
@@ -4955,37 +5406,398 @@ html.story-viewer-locked body {
    la paleta de marca (gris neutro) porque es el único estado negativo/cerrado --
    forzarlo dentro de Teal o Bronze lo haría leerse como "en curso" o "positivo". */
 .order-status-badge {
-    display: inline-flex;
-    align-items: center;
-    height: 24px;
-    padding: 0 0.9rem;
-    border-radius: var(--radius-full);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 0.9rem;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .order-status-badge.is-pending {
-    background-color: rgba(var(--color-primary-hover-rgb), 0.15);
-    color: var(--color-primary-hover);
+  background-color: rgba(var(--color-primary-hover-rgb), 0.15);
+  color: var(--color-primary-hover);
 }
 
 .order-status-badge.is-processing {
-    background-color: rgba(var(--color-primary-hover-rgb), 0.30);
-    color: var(--color-primary-hover-dark);
+  background-color: rgba(var(--color-primary-hover-rgb), 0.30);
+  color: var(--color-primary-hover-dark);
 }
 
 .order-status-badge.is-shipped {
-    background-color: rgba(var(--color-primary-rgb), 0.15);
-    color: var(--color-primary);
+  background-color: rgba(var(--color-primary-rgb), 0.15);
+  color: var(--color-primary);
 }
 
 .order-status-badge.is-completed {
-    background-color: var(--color-primary);
-    color: var(--color-text-on-accent);
+  background-color: var(--color-primary);
+  color: var(--color-text-on-accent);
 }
 
 .order-status-badge.is-cancelled {
-    background-color: #E5E7EB;
-    color: #6B7280;
+  background-color: #E5E7EB;
+  color: #6B7280;
+}
+
+/* Alerta de stock (validación de carrito/checkout, ver CartComponent::$stockIssues
+   y Checkout::$stockIssues/revalidarStock()): ícono circular rojo + mensaje corto +
+   acción explícita, reutilizada en la fila de producto de /carrito
+   (cart-component.blade.php) y en el resumen del Step 3 (checkout.blade.php) --
+   vive acá (no en el <style> inline de cart-component.blade.php, aunque el resto de
+   ".cart-*" sí vive ahí) porque checkout.blade.php también la necesita cuando
+   Checkout es la raíz de la página (ruta /checkout, sin CartComponent padre que
+   traiga ese <style> al DOM). Mismo tono #dc3545/#fff0f0 que .address-option-icon-btn--danger:hover
+   y .coupon-applied-remove:hover -- no se suma un rojo nuevo a la paleta. */
+.cart-stock-alert {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  background-color: #fff0f0;
+  border-radius: 8px;
+}
+
+.cart-stock-alert-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: #dc3545;
+  color: #fff;
+  font-size: 0.6rem;
+}
+
+.cart-stock-alert-text {
+  flex: 1 1 auto;
+  min-width: 140px;
+  color: #a3202c;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+/* Pill outline (no relleno) para no competir visualmente con acciones primarias
+   de la pantalla (ej. "Finalizar pedido") -- se invierte a relleno sólido en
+   hover, mismo criterio que .btn-coupon-apply. */
+.cart-stock-alert-action {
+  flex-shrink: 0;
+  border: 1.5px solid #dc3545;
+  background-color: transparent;
+  color: #dc3545;
+  border-radius: var(--radius-full);
+  padding: 4px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cart-stock-alert-action:hover {
+  background-color: #dc3545;
+  color: #fff;
+}
+
+/* Alerta Estática del Step 3 (checkout.blade.php, botón "Aceptar nuevo
+   total") -- .cart-stock-alert (mensaje) y .cart-stock-alert-action (botón,
+   ahora hermano suyo, ya no anidado adentro como en el resumen itemizado que
+   reemplazó) apilados en columna, con el mismo gap que ya usaba el resumen
+   viejo entre filas. align-items: flex-start para que el botón (ancho de
+   contenido, ver .cart-stock-alert-action) no se estire al 100% del summary. */
+.cart-stock-alert-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.cart-stock-alert-summary>.cart-stock-alert {
+  margin-top: 0;
+}
+
+/* Variante "advertencia" de .cart-stock-alert -- SOLO para el caso 'partial'
+   en /carrito (ver cart-component.blade.php y CartComponent::$stockIssues):
+   loadCart() ya autoajustó la cantidad al máximo real disponible, así que acá
+   ya no hace falta el rojo "hay un problema que resolver" -- es un aviso
+   suave ("esto es lo máximo que hay"), no una alerta bloqueante. .cart-stock-alert
+   base (roja) se mantiene intacta para 'out' acá y para el resumen del Step 3
+   (checkout.blade.php), que no forma parte de este cambio. Mismo layout que
+   la base, solo cambia la paleta -- amarillo suave, nunca el rojo genérico. */
+.cart-stock-alert--warning {
+  background-color: #fff8e6;
+}
+
+.cart-stock-alert--warning .cart-stock-alert-icon {
+  background-color: #f0ad4e;
+}
+
+.cart-stock-alert--warning .cart-stock-alert-text {
+  color: #7a5b00;
+}
+
+/* Fila de producto sin stock ('out', chequeo suave de /carrito -- ver
+   CartComponent::$stockIssues) -- toda la fila se ve apagada: nombre y precio
+   a media opacidad (no son enlaces, así que "deshabilitar" acá es puramente
+   visual -- pointer-events:none igual por si alguna vez pasan a serlo) y la
+   foto en escala de grises sin importar su color real. El selector de
+   cantidad ni siquiera se pinta para este caso (ver blade) -- no tiene
+   sentido pedir unidades de algo que no existe. El tacho de eliminar
+   (.btn-remove) NO vive bajo este selector -- sigue con opacidad/color
+   normales a propósito, el cliente igual puede sacarlo del carrito. */
+.cart-item-out-of-stock .cart-img-wrap img {
+  filter: grayscale(1);
+}
+
+/* Badge "-X%" (<x-discount-badge>, ver .pd-discount-badge): mismo tratamiento
+   que la foto -- grayscale(1) en vez de un color fijo a mano, así se apaga
+   sea cual sea su color real (hoy rojo, pero no queda hardcodeado a "gris
+   contra rojo" si el degradé cambia). Scoped acá (no en .pd-discount-badge
+   directo) porque ese componente es compartido con /tienda, el detalle de
+   producto y el resumen del Step 3 -- ninguno de esos contextos debe verse
+   afectado, solo la fila sin stock de /carrito. */
+.cart-item-out-of-stock .pd-discount-badge {
+  filter: grayscale(1);
+}
+
+.cart-item-out-of-stock .cart-drawer-item-name,
+.cart-item-out-of-stock .cart-item-price {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Fusiona la columna de info con el espacio que el selector de cantidad
+   dejó libre al no renderizarse (ver cart-component.blade.php -- filas
+   'out' ya no pasan por <x-cart-qty-pill>, ni siquiera oculto). La regla
+   base .cart-item-actions { flex: 0 0 260px; } (bloque style inline de
+   cart-component.blade.php, mismo breakpoint) le da un ancho FIJO a esta
+   columna sin importar su contenido -- acá se anula ESE ancho fijo para que
+   se ajuste sola a su único hijo real (.cart-item-price-actions, ~200px)
+   en vez de seguir reservando 260px con un hueco vacío adentro. Gana por
+   especificidad (dos clases vs. una), sin importar que esté en un archivo
+   que carga antes que ese <style> inline. .cart-item-info (flex: 1 1 0, ver
+   ese mismo bloque) absorbe automáticamente todo lo que esta columna deja
+   de ocupar -- no hace falta tocar su regla, es la naturaleza de flex-grow. */
+@media (min-width: 768px) {
+  .cart-item-out-of-stock .cart-item-actions {
+    flex: 0 0 auto;
+  }
+}
+
+/* Subtítulo que separa los ítems sin stock del resto de la lista (ver
+   $firstOutOfStockCartId en CartComponent::loadCart()) -- texto discreto,
+   nunca compite con "Carrito de compras" de arriba. border-top: divisor
+   estructural neutro (no un acento de estado), por eso puede ir de un solo
+   lado sin romper la convención de accent-border del proyecto. */
+.cart-unavailable-divider {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #f0f0f0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* El último producto DISPONIBLE (el que queda justo antes de este subtítulo,
+   cuando hay ítems sin stock debajo) ya no es técnicamente el último hijo de
+   .cart-card -- .cart-item:last-child (bloque style inline de
+   cart-component.blade.php) no lo alcanza, así que sigue mostrando su propio
+   border-bottom pegado justo arriba del border-top de este divisor: dos
+   líneas de 1px casi idénticas, una encima de la otra. :has() selecciona
+   hacia adelante (no existe combinador "hermano anterior" en CSS puro) para
+   apagar esa línea sobrante sin tocar la regla compartida .cart-item:last-child
+   ni el caso normal (items sin ningún ítem agotado debajo, que sí necesitan
+   su separador entre filas). */
+.cart-item:has(+ .cart-unavailable-divider) {
+  border-bottom: none;
+}
+
+/* "Notificarme": reemplaza al viejo botón "Eliminar" que vivía
+   dentro de la alerta roja (ver cart-component.blade.php) -- acción POSITIVA
+   a propósito, así que usa el verde de marca, nunca el rojo de la alerta que
+   la origina. Link discreto (sin relleno/borde), mismo criterio que
+   .btn-continue-shopping -- no debe competir visualmente con acciones
+   primarias de la pantalla. Sin margin-top propio: vive como flex-item
+   dentro de .cart-stock-alert-row (ver abajo), en la misma línea que la
+   alerta -- ese wrapper es el único que lleva el offset contra lo que esté
+   arriba (título/"Envío gratis"). */
+.cart-notify-stock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--color-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.cart-notify-stock-btn:hover {
+  text-decoration: underline;
+}
+
+.cart-notify-stock-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-primary);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+/* Fila que agrupa la alerta de stock (.cart-stock-alert, clase compartida con
+   el resumen del Step 3 en checkout.blade.php -- NO se toca esa clase base,
+   ahí sigue sola y a ancho completo) + "Notificarme" en /carrito. Efecto
+   doble de volverla flex-item de este wrapper en vez de vivir suelta dentro
+   de un div de bloque: dentro de un flex container los hijos se miden por su
+   contenido por default (no se estiran al 100% como sí hace un div normal),
+   así que .cart-stock-alert queda del ancho de su propio texto -- y, al ser
+   hermano flex de .cart-notify-stock en la MISMA fila, ambos quedan en la
+   misma línea. flex-wrap: wrap por si el texto + botón no entran en el ancho
+   de la columna en mobile -- baja el botón a una segunda línea en vez de
+   desbordar. margin-top acá (no en .cart-stock-alert, que ya trae el suyo
+   propio para el caso compartido del Step 3) separa el conjunto de lo que
+   esté arriba; .cart-stock-alert dentro de este wrapper anula su margin-top
+   propio para no sumar doble espacio. */
+.cart-stock-alert-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.cart-stock-alert-row .cart-stock-alert {
+  margin-top: 0;
+}
+
+/* .cart-stock-alert-text trae min-width: 140px como piso legible para el
+   resumen del Step 3 (varias filas apiladas junto a un botón "Eliminar"/
+   "Ajustar", ver checkout.blade.php) -- acá, dentro de la fila de /carrito,
+   ese piso fijo es justo lo que NO se quiere: los mensajes de acá ("Agotado
+   temporalmente", "Máximo disponible: 2") son cortos y la caja debe ajustarse
+   a ese texto real, no a un mínimo pensado para otro contexto. */
+.cart-stock-alert-row .cart-stock-alert-text {
+  min-width: 0;
+}
+
+/* Único dueño del padding-left que alinea el título, "Envío gratis", la
+   alerta de stock y "Avisarme" contra el mismo borde izquierdo (ver
+   cart-component.blade.php -- antes cada hermano de <x-product-info-block>
+   tenía que copiar este mismo "1rem" a mano en su propia regla; la alerta y
+   "Avisarme" nunca lo tuvieron y nacían corridos hacia la izquierda respecto
+   al título). .cart-item-info .product-card-body (inline en
+   cart-component.blade.php) ya NO trae su propio padding-left -- lo haría
+   dos veces. */
+.cart-item-info-inner {
+  padding-left: 1rem;
+}
+
+/* Contenedor único para precio + tacho de eliminar dentro de .cart-item-actions
+   (ver cart-component.blade.php). min-width fijo que ya contempla el ancho del
+   badge rojo de descuento (<x-discount-badge>, ~50px) + el precio (~90px en el
+   peor caso, ej. "S/ 1,234.00") + su gap-1 (4px) + el gap-4 (24px) hacia el
+   tacho + el tacho mismo (35px) -- así, sea que el badge esté presente o no en
+   esta fila puntual, el bloque siempre ocupa el mismo ancho. flex-shrink: 0
+   evita que se comprima si el contenido real se acerca al límite. Esto es lo
+   que evita que el badge empuje al selector de cantidad (hermano flex a la
+   izquierda dentro de .cart-item-actions, anclado por su propio
+   justify-content-between) hacia la izquierda. justify-content-between PROPIO
+   (no el heredado de .cart-item-actions) mantiene el tacho siempre pegado al
+   borde derecho de ESTE bloque, no del row completo. */
+.cart-item-price-actions {
+  min-width: 200px;
+  flex-shrink: 0;
+}
+
+.cart-item-price-block {
+  min-width: 80px;
+}
+
+/* Etiqueta del Temporizador del hard lock de inventario -- activo desde
+   Carro/Step 1 (ver CartComponent::activarReservaInicial()) y renovado en
+   Entrega->Pago (Checkout::activarReservaTemporal()), stockReservationSecondsRemaining()
+   en cada uno -- pegada al lado derecho del título "Resumen de compra" en
+   los 3 steps (cart-component.blade.php y checkout.blade.php), nunca dentro
+   del acordeón "Productos (N)" como para competir con él. Ámbar (mismo tono
+   que .cart-stock-alert--warning, no un rojo de alerta): comunica presión de
+   tiempo sin sonar a "algo salió mal" -- todavía no pasó nada, es solo el
+   aviso de cuánto le queda al hold. */
+.checkout-reservation-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.checkout-reservation-timer-label {
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.checkout-reservation-timer-value {
+  color: #b8790a;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Columna de QR/verificación/subida del Step 3 cuando $stockIssues no está
+   vacío (ver Checkout::irAPago()/revalidarStock() y checkout.blade.php) --
+   el stock cambió desde que se armó el carrito, así que se apaga TODA la
+   columna para que el cliente no complete/suba una transferencia que ya no
+   corresponde al pedido real. grayscale(1) sobre TODO el bloque (no solo la
+   imagen del QR) para que también los textos/botones de colores (verde de
+   "Titular", ícono de subida, etc.) pierdan su color -- más simple y a
+   prueba de futuros elementos que agreguen color acá, que ir pintando cada
+   uno de gris a mano. pointer-events:none bloquea clics/drag del dropzone;
+   los inputs/botones puntuales (OTP, subir, quitar captura) además llevan su
+   propio @disabled(...) en el blade -- doble capa a propósito, mismo
+   criterio que ya usa el proyecto en otros lados (ver
+   cart-qty-pill.blade.php): CSS bloquea la interacción visual, disabled
+   nativo bloquea también foco por teclado / lectores de pantalla / cualquier
+   wire:click que igual llegara. */
+.checkout-payment-col-locked {
+  opacity: 0.5;
+  filter: grayscale(1);
+  pointer-events: none;
+}
+
+/* Fade-out del producto agotado en el acordeón "Productos (N)" al hacer clic
+   en "Aceptar nuevo total" (ver checkoutAnimarAjusteStock() en
+   checkout.blade.php) -- se difumina suavemente ANTES de que la respuesta del
+   servidor lo quite de verdad de la lista (Checkout::aceptarNuevoTotal()), así
+   la desaparición nunca se siente como un salto/parpadeo. translateX sutil
+   (no vertical) para que no compita con el x-collapse del acordeón, que sí
+   anima alto. */
+.checkout-product-row {
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.checkout-product-row-fading {
+  opacity: 0;
+  transform: translateX(8px);
+}
+
+/* Nombre del producto y precio final (ya con descuento aplicado) de cada fila
+   del acordeón "Productos (X)" en el Resumen de compra -- mismo bloque para
+   Step 2 (Entrega) y Step 3 (Pago), ambos comparten este markup en
+   checkout.blade.php. Negro explícito en vez de heredar el gris del body
+   (ver "color: #6a6a6a" del body en este mismo archivo), para que destaquen
+   sobre el resto de la fila -- mismo tono que el resto de títulos "negros"
+   del checkout (ej. "Resumen de compra"). El precio TACHADO
+   (.product-card-old-price, el de antes del descuento) se queda con su gris
+   muted a propósito -- es el que ya no aplica, no debe competir visualmente
+   con el precio final. */
+.checkout-product-name,
+.checkout-product-price .fw-semibold {
+  color: #2b170f;
 }

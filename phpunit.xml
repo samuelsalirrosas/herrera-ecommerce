@@ -28,6 +28,14 @@
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
+        <!-- .env real tiene SCOUT_DRIVER=meilisearch (búsqueda del catálogo, ver
+             Product::toSearchableArray()) apuntando a un Meilisearch local. Sin
+             este override, cualquier test que cree un Product (la mayoría de la
+             suite de Checkout) intenta indexarlo ahí y falla con "Failed to
+             connect to 127.0.0.1:7700" si ese servicio no está corriendo.
+             "collection" es el driver de Scout pensado para esto: búsqueda en
+             memoria contra la BD de test, sin ningún servicio externo. -->
+        <env name="SCOUT_DRIVER" value="collection"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

@@ -18,6 +18,11 @@ return [
     'breadcrumb_catalog_fallback' => 'Catálogo',
     'variant_section_title' => 'Presentación',
     'variant_select_hint' => 'Selecciona presentación',
+    // ":qty" se reemplaza en JS (variant-picker.blade.php), no vía el segundo
+    // argumento de __() -- el texto viaja UNA vez renderizado a Alpine y se
+    // reusa por cada presentación del carrusel, cada una con su propia
+    // cantidad ya en el carrito.
+    'already_in_cart' => 'Ya tienes :qty',
     'price_from' => 'Desde',
     'add_to_cart' => 'Agregar al carrito',
     'buy_now' => 'Comprar ahora',

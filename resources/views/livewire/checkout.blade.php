@@ -80,7 +80,7 @@
 
         /* Bloque de QR (Yape/Plin): caja cuadrada fija para que el layout de 2
            columnas no salte según el tamaño real de cada imagen, y contenedor
-           position:relative para anclar el botón de lupa encima del QR. */
+           position:relative para anclar el botón de ampliar encima del QR. */
         .qr-wrap {
             position: relative;
             width: 140px;
@@ -88,47 +88,36 @@
             flex-shrink: 0;
         }
 
+        /* Borde gris simple + esquinas redondeadas -- reemplaza el "rounded shadow-sm"
+           de Bootstrap que traía antes (radio distinto + sombra). Mismo tono de borde
+           sutil que el resto del checkout (var(--color-border-subtle)). */
         .qr-img {
             width: 100%;
             height: 100%;
             object-fit: contain;
             background-color: #fff;
-            border-radius: 10px;
+            border: 1px solid var(--color-border-subtle);
+            border-radius: 12px;
+            box-shadow: none;
             cursor: zoom-in;
         }
 
-        /* Ícono de trazo delgado (ver x-icon-expand) sobre fondo blanco sólido --
-           necesario para que se lea sobre el QR debajo, a diferencia de
-           .cart-drawer-remove-btn (transparente) que no tiene ese problema. Gris
-           de fondo al hover en vez del tinte de marca. */
+        /* Botón de ampliar el QR, superpuesto sobre la esquina inferior derecha de
+           la imagen (qr-wrap es position:relative), con el mismo margen a ambos
+           lados (right = bottom). El estilo visual (fondo blanco, borde sutil, ícono
+           con tinte de marca) lo aporta .payment-action-btn, que va combinada con
+           esta clase en el HTML -- acá solo se define el posicionamiento absoluto. */
         .qr-zoom-btn {
             position: absolute;
-            bottom: 6px;
-            right: 6px;
-            width: 28px;
-            height: 28px;
-            flex-shrink: 0;
-            border: none;
-            background-color: #fff;
-            border-radius: 50%;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.9rem;
-            color: var(--color-primary);
-            cursor: pointer;
-            transition: background-color .15s ease;
+            right: 12px;
+            bottom: 12px;
         }
 
-        .qr-zoom-btn:hover {
-            background-color: #e9ecef;
-        }
-
-        /* Fila de acciones (copiar/compartir/ampliar) bajo el titular/teléfono de
-           Yape/Plin: outline sutil + tinte de marca en hover, mismo criterio que el
-           resto de botones circulares secundarios del checkout. A diferencia de
-           .qr-zoom-btn, acá no hace falta fondo blanco "de rescate" porque no viven
-           encima de una imagen. */
+        /* Botón circular base (fondo blanco + borde sutil): lo usan tanto la fila de
+           copiar/compartir bajo el titular/teléfono como el botón de ampliar
+           superpuesto sobre el QR (combinado con .qr-zoom-btn, que solo aporta el
+           position:absolute). El fondo blanco sólido es lo que permite que el ícono
+           se lea encima de la imagen del QR. */
         .payment-action-btn {
             width: 32px;
             height: 32px;
@@ -146,7 +135,7 @@
         }
 
         .payment-action-btn:hover {
-            background-color: rgba(var(--color-primary-rgb), 0.08);
+            background-color: var(--color-bg-white);
             border-color: var(--color-primary);
         }
 
@@ -457,6 +446,78 @@
             color: #333;
         }
 
+        /* Tarjeta "cupón aplicado": reemplaza al input+botón "Aplicar" (ver el
+           condicional de appliedCouponCode más abajo) una vez que el cupón es
+           válido. Fondo verde suave -- mismo rgba(40,167,69,.1) que ".bg-success-light"
+           (public/css/style.css), ya usado en el badge "Envío gratis" de
+           product-detail.blade.php, para no inventar un tono nuevo. */
+        .coupon-applied-card {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            padding: .75rem 1rem;
+            border-radius: 10px;
+            background-color: rgba(40, 167, 69, .1);
+        }
+
+        .coupon-applied-icon {
+            flex-shrink: 0;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background-color: #28a745;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: .8rem;
+        }
+
+        .coupon-applied-info {
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+            min-width: 0;
+        }
+
+        .coupon-applied-code {
+            font-weight: 600;
+            color: #2b170f;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .coupon-applied-discount {
+            color: var(--color-text-muted);
+            font-size: .82rem;
+            margin-top: -8px;
+        }
+
+        /* Mismo tamaño/tono que .btn-remove de /carrito (cart-component.blade.php)
+           -- mismo ícono (x-icon-trash) y mismo criterio de color: nunca rojo por
+           defecto, invita al clic; el rojo se reserva para el hover. */
+        .coupon-applied-remove {
+            flex-shrink: 0;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            border-radius: 8px;
+            background-color: transparent;
+            color: var(--color-text-muted);
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background-color .15s ease, color .15s ease;
+        }
+
+        .coupon-applied-remove:hover {
+            background-color: rgba(220, 53, 69, .1);
+            color: #dc3545;
+        }
+
         /* Animación para la pantalla de éxito */
         .fade-in-up {
             animation: fadeInUp 0.6s ease-out forwards;
@@ -486,28 +547,65 @@
             background-color: var(--color-primary);
         }
 
-        /* Botones concisos */
+        /* Botones concisos -- "Guardar cambios"/"Guardar nueva dirección" del form de
+           dirección. Mismo alto (48px) y radio (pill) que .btn-step-advance (botón
+           "Continuar" del panel "Resumen de compra"), para que ambos midan exactamente
+           igual -- solo cambia el color/tamaño horizontal, no la altura ni la forma.
+           display:inline-flex + centrado porque, a diferencia de .btn-step-advance
+           (que es w-100 y ya centra su contenido vía clases de utilidad en el HTML),
+           este botón no lleva esas clases en el markup. */
         .btn-primary-gold {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             background-color: var(--color-primary);
             color: var(--color-text-on-accent);
             border: none;
-            border-radius: 8px;
-            padding: 12px 24px;
+            border-radius: var(--radius-full);
+            height: 48px;
+            padding: 0 24px;
             font-weight: 600;
             transition: all 0.2s;
         }
 
+        /* Mismo hover que .btn-step-advance (botón "Continuar" del Resumen de compra):
+           oscurece el fondo sólido, el texto se mantiene en el color "on-accent". */
         .btn-primary-gold:hover {
-            background-color: var(--color-primary-hover);
-            color: var(--color-primary);
+            background-color: var(--color-primary-dark);
+            color: var(--color-text-on-accent);
+        }
+
+        /* "Cancelar" del formulario de dirección: mismo alto/radio/padding que
+           .btn-primary-gold (van uno al lado del otro, deben pesar igual en
+           layout) pero en outline neutro -- nunca debe competir visualmente
+           con "Guardar", que es la acción primaria del par. */
+        .btn-cancel-outline {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background-color: transparent;
+            color: var(--color-text-muted);
+            border: 1px solid var(--color-border-subtle, #e5ded4);
+            border-radius: var(--radius-full);
+            height: 48px;
+            padding: 0 24px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .btn-cancel-outline:hover {
+            border-color: var(--color-primary-hover);
+            color: #2b170f;
         }
 
         /* Botones de la pantalla de éxito ("Seguir Comprando" / "Enviar Comprobante"):
-           mismo pill (altura 48px, radio completo) y mismos estilos primario/secundario
-           que "Ir al carrito" (.cart-drawer-checkout-btn) y "Seguir comprando"
-           (.cart-drawer-btn-text) del drawer -- no se reutiliza .btn-primary-gold acá
-           porque esa clase también la usa el botón "Guardar dirección" (8px de radio,
-           no pill) y no debe cambiar de forma. */
+           mismo pill (altura 48px, radio completo) que .btn-primary-gold/.btn-cancel-outline
+           de arriba y que "Ir al carrito" (.cart-drawer-checkout-btn) / "Seguir comprando"
+           (.cart-drawer-btn-text) del drawer -- pero con más padding horizontal (32px vs
+           24px, botones sueltos centrados en la pantalla de éxito, no en pareja dentro de
+           un form) y sin :hover que invierta el color de fondo/texto (acá el color de
+           fondo/borde ya cambia solo, no hace falta ese efecto). Se mantiene como clase
+           aparte por ese padding/hover distintos, no por la forma (ya es la misma). */
         .btn-success-primary {
             background-color: var(--color-primary);
             color: var(--color-text-on-accent);
@@ -608,6 +706,7 @@
                 transform: scale(1);
                 opacity: 0.5;
             }
+
             100% {
                 transform: scale(1.6);
                 opacity: 0;
@@ -718,14 +817,18 @@
             min-width: 0;
         }
 
-        /* Columna de precio (misma fila): ancho fijo -- suficiente para el caso más
-           ancho (tachado + precio con descuento) -- para que NUNCA sea ella la que
-           varíe el espacio disponible para el nombre de una fila a otra. Sin tachado,
-           el precio simplemente queda alineado a la derecha dentro de ese mismo ancho. */
+        /* Columna de precio (misma fila): ancho fijo -- para que NUNCA sea ella la que
+           varíe el espacio disponible para el nombre de una fila a otra. El precio con
+           descuento y el tachado van apilados (columna), tachado debajo, ambos
+           alineados a la derecha -- no lado a lado como antes. Sin tachado, el precio
+           simplemente queda alineado a la derecha dentro de ese mismo ancho. */
         .checkout-product-price {
+            display: flex;
             flex: 0 0 auto;
             min-width: 140px;
-            justify-content: flex-end;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 2px;
         }
 
         .summary-item-img {
@@ -733,6 +836,12 @@
             height: 60px;
             object-fit: cover;
             border-radius: 8px;
+            /* Fondo Snow detrás de la imagen -- productos con PNG de fondo
+               transparente se veían "flotando" directo sobre el blanco de la
+               página. Si la imagen YA trae un fondo sólido opaco, lo cubre por
+               completo y este color simplemente no se nota (no hay doble
+               fondo posible). */
+            background-color: var(--color-bg-cream);
         }
 
         /* Sub-bloques dentro del recuadro combinado "Tus productos" + "Opciones
@@ -749,15 +858,16 @@
            en el label), y borde neutro sutil en hover. El borde transparente por
            defecto reserva el mismo espacio para que no salte el layout. */
         .delivery-option {
-            border: 2px solid transparent;
-            border-radius: 8px;
+            border: 2px solid var(--color-border-subtle);
+            border-radius: var(--radius-lg);
             padding: 15px;
             cursor: pointer;
             transition: border-color 0.2s ease;
         }
 
         .delivery-option:hover {
-            border-color: var(--color-primary-hover);
+            border-color: var(--color-border-box);
+            background-color: rgba(var(--color-primary-rgb), 0.035);
         }
 
         /* Tarjetas individuales de la grilla "Elegir otro punto de retiro":
@@ -776,6 +886,85 @@
         .delivery-option.pickup-point-card:hover {
             border-color: var(--color-primary);
             background-color: rgba(var(--color-primary-rgb), 0.16);
+        }
+
+        /* Tarjetas de "Elegir otra dirección" (Entrega): mismo tratamiento que
+           .delivery-option (borde transparente por defecto, borde completo en
+           color de marca + tinte suave cuando está seleccionada -- ver :style
+           inline con $wire.selectedAddressId en el label) -- paleta del proyecto
+           (Stormy Teal), no un color nuevo. position:relative -- ancla el notch
+           absolute de .address-favorita-badge (ver abajo). */
+        .address-option {
+            position: relative;
+            border: 2px solid var(--color-border-subtle);
+            border-radius: 16px;
+            padding: 15px;
+            cursor: pointer;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .address-option:hover {
+            border-color: var(--color-primary);
+            background-color: rgba(var(--color-primary-rgb), 0.035);
+        }
+
+        /* Grid de 2 tarjetas por fila (antes: lista apilada en 1 columna). Colapsa
+           a 1 columna en mobile, mismo breakpoint que Bootstrap usa para "sm". */
+        .address-options-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1rem;
+        }
+
+        @media (max-width: 575.98px) {
+            .address-options-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Badge "Dirección favorita": mismo tratamiento tonal que .badge-default-soft
+           del catálogo de productos (Golden Bronze suave) -- lo distingue del acento
+           Stormy Teal que ya usa el borde de selección, sin sumar un color nuevo a
+           la paleta. 8px de radio, igual que .pd-badge (ver style.css). Notch sobre
+           el borde superior: mismo patrón que ".pd-variant-discount-badge"
+           (position:absolute + top negativo = la mitad de su alto, para quedar
+           centrado sobre la línea del borde en vez de "flotando" dentro de la
+           tarjeta). */
+        .address-favorita-badge {
+            position: absolute;
+            top: -10px;
+            left: 12px;
+            display: inline-flex;
+            align-items: center;
+            height: 20.6px;
+            padding: 0 8px;
+            border-radius: 8px;
+            background-color: rgba(var(--color-primary-rgb), 1);
+            color: var(--color-bg-white);
+            border: 1px solid rgba(var(--color-primary-hover-rgb), 0.35);
+            font-size: 0.7rem;
+            font-weight: 500;
+            white-space: nowrap;
+            z-index: 2;
+        }
+
+        /* Divider entre la fila de nombre+íconos y el resumen (calle, distrito, etc.)
+           de cada tarjeta de dirección -- mismo criterio que .pd-divider
+           (product-detail.blade.php) / .mis-pedidos-divider: <hr> propio, sin el
+           margin/color por defecto que trae del navegador. */
+        .address-option-divider {
+            border: none;
+            border-top: 1px solid var(--color-border-subtle, #e5ded4);
+            margin: 10px 0 8px;
+        }
+
+        /* Resumen de la dirección dentro de la tarjeta: antes era <small>, que trae
+           un font-size más chico por defecto del navegador -- ahora <span> con
+           tamaño/peso explícitos acá, mismo --text-sm (14px, texto secundario) que
+           ya usa el resto del sitio, en vez de heredar el de <small>. */
+        .address-option-summary {
+            font-size: var(--text-sm);
+            font-weight: 400;
         }
 
         /* El contenedor de la pantalla de éxito tiene un max-width:800px propio (más
@@ -887,8 +1076,17 @@
         }
     </style>
 
+    {{-- wire:key en los dos hermanos de este @if/@else: son árboles de DOM muy
+         distintos (winstate vs. formulario de entrega/pago completo) bajo el
+         mismo tag <div> y el mismo padre -- sin una key explícita, morphdom
+         intenta parchear uno sobre el otro nodo por nodo en vez de reemplazar
+         el subárbol entero, y revienta a mitad de camino (mismo síntoma ya
+         documentado en este archivo: la respuesta de /livewire/update trae el
+         HTML correcto pero el DOM del navegador no llega a actualizarse).
+         Mismo patrón que "checkout-col7-entrega"/"checkout-col7-pago" y
+         "resumen-entrega"/"resumen-pago" más abajo en este mismo archivo. --}}
     @if($isSuccess)
-    <div class="container pb-5 fade-in-up" style="max-width: 800px;">
+    <div class="container pb-5 fade-in-up" style="max-width: 800px;" wire:key="checkout-winstate">
 
         <div class="text-center mb-5">
             <h1 class="fw-bold text-brown mb-2 fs-3">¡Pedido Recibido!</h1>
@@ -919,19 +1117,19 @@
              col-lg-5 mx-auto checkout-summary-match-width, ver comentario más abajo
              sobre esa clase). --}}
         @php
-            $trackerStep = match($orderStatus) {
-                'pending' => 1,
-                'processing' => 2,
-                'shipped' => 3,
-                'completed' => 4,
-                default => 0, // 'cancelled' u otro valor no contemplado
-            };
-            $trackerSteps = [
-                1 => ['label' => 'En revisión', 'icon' => 'fa-clipboard-check'],
-                2 => ['label' => 'En preparación', 'icon' => 'fa-box-open'],
-                3 => ['label' => 'En camino', 'icon' => 'fa-truck'],
-                4 => ['label' => 'Entregado', 'icon' => 'fa-check-circle'],
-            ];
+        $trackerStep = match($orderStatus) {
+        'pending' => 1,
+        'processing' => 2,
+        'shipped' => 3,
+        'completed' => 4,
+        default => 0, // 'cancelled' u otro valor no contemplado
+        };
+        $trackerSteps = [
+        1 => ['label' => 'En revisión', 'icon' => 'fa-clipboard-check'],
+        2 => ['label' => 'En preparación', 'icon' => 'fa-box-open'],
+        3 => ['label' => 'En camino', 'icon' => 'fa-truck'],
+        4 => ['label' => 'Entregado', 'icon' => 'fa-check-circle'],
+        ];
         @endphp
         <div class="row g-5 mt-3 mb-4">
             <div class="col-lg-5 mx-auto checkout-summary-match-width">
@@ -945,325 +1143,437 @@
                             <span class="order-tracker-label">{{ $meta['label'] }}</span>
                         </div>
                         @if($n < 4)
-                        <div class="order-tracker-line {{ $trackerStep > $n ? 'is-done' : '' }}"></div>
-                        @endif
-                        @endforeach
+                            <div class="order-tracker-line {{ $trackerStep > $n ? 'is-done' : '' }}">
                     </div>
+                    @endif
+                    @endforeach
                 </div>
             </div>
         </div>
+    </div>
 
-        <div class="row g-5 mb-4">
-            <div class="col-lg-5 mx-auto checkout-summary-match-width">
-                <p class="d-flex align-items-center gap-2 mb-3">
-                    <i class="fas fa-truck text-gold" aria-hidden="true"></i>
-                    <span class="text-muted">{{ $savedDireccionLabel }}: <strong class="text-brown">{{ $savedDireccionValor }}</strong></span>
-                </p>
-                <p class="d-flex align-items-center gap-2 mb-3">
-                    <i class="fas fa-receipt text-gold" aria-hidden="true"></i>
-                    <span class="text-muted">Pagaste en total: <strong class="text-brown">S/ {{ number_format($savedTotal, 2) }}</strong></span>
-                </p>
-                <p class="text-muted mb-0">
-                    Sigue su estado y fecha de entrega estimada en la sección
-                    <a href="{{ route('orders.index') }}" class="fw-semibold">Mis Pedidos</a>.
-                </p>
-            </div>
+    <div class="row g-5 mb-4">
+        <div class="col-lg-5 mx-auto checkout-summary-match-width">
+            <p class="d-flex align-items-center gap-2 mb-3">
+                <i class="fas fa-truck text-gold" aria-hidden="true"></i>
+                <span class="text-muted">{{ $savedDireccionLabel }}: <strong class="text-brown">{{ $savedDireccionValor }}</strong></span>
+            </p>
+            <p class="d-flex align-items-center gap-2 mb-3">
+                <i class="fas fa-receipt text-gold" aria-hidden="true"></i>
+                <span class="text-muted">Pagaste en total: <strong class="text-brown">S/ {{ number_format($savedTotal, 2) }}</strong></span>
+            </p>
+            <p class="text-muted mb-0">
+                Sigue su estado y fecha de entrega estimada en la sección
+                <a href="{{ route('orders.index') }}" class="fw-semibold">Mis Pedidos</a>.
+            </p>
         </div>
+    </div>
 
-        {{-- Recuadro de resumen de compra: se envuelve en la misma grilla col-lg-5 que
+    {{-- Recuadro de resumen de compra: se envuelve en la misma grilla col-lg-5 que
              usan Entrega/Pago (row.g-5 > col-lg-5) para que el ancho resultante sea
              idéntico en los 4 steps del checkout -- aquí sin columna hermana, centrado
              con mx-auto, ya que esta pantalla es de una sola columna. Mismo título
              "Resumen de compra" fuera del recuadro que en Entrega/Pago. --}}
-        <div class="row g-5 mb-4">
-            <div class="col-lg-5 mx-auto checkout-summary-match-width">
-                <h5 class="fw-semibold mb-0" style="color: #2b170f;">Tus productos</h5>
-            </div>
+    <div class="row g-5 mb-4">
+        <div class="col-lg-5 mx-auto checkout-summary-match-width">
+            <h5 class="fw-semibold mb-0" style="color: #2b170f;">Tus productos</h5>
         </div>
+    </div>
 
-        <div class="row g-5">
-            <div class="col-lg-5 mx-auto checkout-summary-match-width">
-                <div class="p-4">
-                    @foreach($savedCartItems as $item)
-                    <div class="d-flex align-items-center justify-content-between mb-3 pb-3 border-bottom">
-                        <div class="d-flex align-items-center gap-3">
-                            <img src="{{ asset($item['image']) }}" alt="{{ $item['name'] }}" class="summary-item-img border">
-                            <div>
-                                <span class="cart-drawer-item-name">{{ $item['name'] }}</span>
-                                <small class="text-muted d-block" style="font-size: var(--text-sm);">
-                                    @if($item['variant'])
-                                    {{ $item['variant'] }} &middot; Cant: {{ $item['qty'] }} Und.
-                                    @else
-                                    Cant: {{ $item['qty'] }} Und.
-                                    @endif
-                                </small>
-                            </div>
+    <div class="row g-5">
+        <div class="col-lg-5 mx-auto checkout-summary-match-width">
+            <div class="p-4">
+                @foreach($savedCartItems as $item)
+                <div class="d-flex align-items-center justify-content-between mb-3 pb-3 border-bottom">
+                    <div class="d-flex align-items-center gap-3">
+                        <img src="{{ asset($item['image']) }}" alt="{{ $item['name'] }}" class="summary-item-img border">
+                        <div>
+                            <span class="cart-drawer-item-name">{{ $item['name'] }}</span>
+                            <small class="text-muted d-block" style="font-size: var(--text-sm);">
+                                @if($item['variant'])
+                                Presentación: {{ $item['variant'] }} &middot; Cant: {{ $item['qty'] }} Und.
+                                @else
+                                Cant: {{ $item['qty'] }} Und.
+                                @endif
+                            </small>
                         </div>
-                        <span class="fw-semibold text-brown text-nowrap">S/ {{ number_format($item['price'] * $item['qty'], 2) }}</span>
                     </div>
-                    @endforeach
+                    <span class="fw-semibold text-brown text-nowrap">S/ {{ number_format($item['price'] * $item['qty'], 2) }}</span>
+                </div>
+                @endforeach
 
-                    <div class="d-flex justify-content-between mb-2 mt-4">
-                        <span class="text-muted">Subtotal</span>
-                        <span class="text-brown text-nowrap">S/ {{ number_format($savedTotal, 2) }}</span>
-                    </div>
-                    <div class="d-flex justify-content-between {{ $savedPromocionEnvio > 0 ? 'mb-2' : 'mb-3 pb-3 border-bottom' }}">
-                        <span class="text-muted">Envío</span>
-                        <span class="text-brown text-nowrap">S/ {{ number_format($savedCostoEnvio, 2) }}</span>
-                    </div>
-                    @if($savedPromocionEnvio > 0)
-                    <div class="d-flex justify-content-between mb-3 pb-3 border-bottom">
-                        <span class="text-success">Promoción de envío GRATUITO</span>
-                        <span class="fw-semibold text-success text-nowrap">-S/ {{ number_format($savedPromocionEnvio, 2) }}</span>
-                    </div>
-                    @endif
-                    @if($savedCouponDiscount > 0)
-                    <div class="d-flex justify-content-between mb-3 pb-3 border-bottom">
-                        <span class="text-success">Cupón "{{ $savedCouponCode }}"</span>
-                        <span class="fw-semibold text-success text-nowrap">-S/ {{ number_format($savedCouponDiscount, 2) }}</span>
-                    </div>
-                    @endif
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="fw-semibold text-brown">Total</span>
-                        <span class="fw-bold text-gold text-nowrap">S/ {{ number_format($savedTotal, 2) }}</span>
-                    </div>
+                <div class="d-flex justify-content-between mb-2 mt-4">
+                    <span class="text-muted">Subtotal</span>
+                    <span class="text-brown text-nowrap">S/ {{ number_format($savedSubtotal, 2) }}</span>
+                </div>
+                <div class="d-flex justify-content-between {{ $savedPromocionEnvio > 0 ? 'mb-2' : 'mb-3 pb-3 border-bottom' }}">
+                    <span class="text-muted">Envío</span>
+                    <span class="text-brown text-nowrap">S/ {{ number_format($savedCostoEnvio, 2) }}</span>
+                </div>
+                @if($savedPromocionEnvio > 0)
+                <div class="d-flex justify-content-between mb-3 pb-3 border-bottom">
+                    <span class="text-success">Promoción de envío GRATUITO</span>
+                    <span class="fw-semibold text-success text-nowrap">-S/ {{ number_format($savedPromocionEnvio, 2) }}</span>
+                </div>
+                @endif
+                @if($savedCouponDiscount > 0)
+                <div class="d-flex justify-content-between mb-3 pb-3 border-bottom">
+                    <span class="text-success">Cupón "{{ $savedCouponCode }}"</span>
+                    <span class="fw-semibold text-success text-nowrap">-S/ {{ number_format($savedCouponDiscount, 2) }}</span>
+                </div>
+                @endif
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold text-brown">Total</span>
+                    <span class="fw-bold text-gold text-nowrap">S/ {{ number_format($savedTotal, 2) }}</span>
                 </div>
             </div>
         </div>
-
     </div>
 
-    @else
-    <div class="container py-3">
-        <div class="row g-5">
-            <div class="col-lg-7">
-                @if($stage === 'pago')
-                <h3 class="fw-bold mb-4" style="color: #2b170f;">Método de Pago</h3>
-                @else
-                <h3 class="fw-bold mb-4" style="color: #2b170f;">Información de entrega</h3>
-                @endif
+</div>
 
-                @if($stage === 'entrega')
-                <div wire:key="checkout-col7-entrega">
-                    <div class="checkout-card p-4">
-                        @if(!$addressConfirmed)
-                        <h5 class="fw-semibold mb-4 d-flex align-items-center" style="color: #2b170f;">
-                            Agregar nueva dirección
-                        </h5>
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <select wire:model.live="formDepartamentoId" class="form-select custom-input">
-                                    <option value="">Departamento</option>
+@else
+<div class="container py-3" wire:key="checkout-flujo">
+    <div class="row g-5">
+        <div class="col-lg-7">
+            @if($stage === 'pago')
+            <h3 class="fw-bold mb-4" style="color: #2b170f;">Método de Pago</h3>
+            @else
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+                <h3 class="fw-bold mb-0" style="color: #2b170f;">Información de entrega</h3>
+                @if($addressConfirmed && $hasSavedAddresses)
+                <button type="button" wire:click="toggleAddressSwitcher" class="btn-change-selection">
+                    <span class="btn-change-selection-text">Elegir otra dirección</span>
+                    <i class="fas fa-chevron-down btn-change-selection-icon {{ $showAddressSwitcher ? 'is-open' : '' }}"></i>
+                </button>
+                @endif
+            </div>
+            @endif
+
+            @if($stage === 'entrega')
+            <div wire:key="checkout-col7-entrega">
+                <div class="checkout-card p-4">
+                    @if(!$addressConfirmed)
+                    <h5 class="fw-semibold mb-4 d-flex align-items-center" style="color: #2b170f;">
+                        {{ $editingAddressId ? 'Editar dirección' : 'Agregar nueva dirección' }}
+                    </h5>
+                    {{-- Mismas clases que el formulario de "Crear cuenta" del modal de auth
+                             (auth-modal-floating / componente floating-input, ver
+                             auth-modal.blade.php) -- ese bloque de estilos se carga globalmente vía
+                             el componente Livewire auth-modal, montado en layouts/app.blade.php, así
+                             que reutilizarlo acá no duplica CSS. Los 3 selects (Departamento/
+                             Provincia/Distrito) siguen el mismo patrón que el select "Tipo Doc." del
+                             registro: wrapper auth-modal-floating con :class="has-value/is-invalid"
+                             entangleado a Livewire, porque un select nativo nunca matchea
+                             ":placeholder-shown" (ver comentario en auth-modal.blade.php). Los campos
+                             de texto reutilizan directamente el componente floating-input, ya usado
+                             por el registro. --}}
+                    <div class="row g-3" x-data="{
+                                formDepartamentoId: @entangle('formDepartamentoId').live,
+                                formProvinciaId: @entangle('formProvinciaId').live,
+                                formDistritoId: @entangle('formDistritoId').live,
+                                touchedDepartamento: false,
+                                touchedProvincia: false,
+                                touchedDistrito: false,
+                            }">
+                        <div class="col-md-6">
+                            <div class="auth-modal-floating" :class="{ 'has-value': formDepartamentoId !== null && formDepartamentoId !== '', 'is-invalid': touchedDepartamento && (formDepartamentoId === null || formDepartamentoId === '') }">
+                                <select wire:model.live="formDepartamentoId" id="formDepartamentoId" class="form-select" required
+                                    @blur="touchedDepartamento = true" @change="touchedDepartamento = true">
+                                    <option value="" aria-label="Departamento"></option>
                                     @foreach(\App\Support\Ubigeo::departamentos() as $dep)
                                     <option value="{{ $dep['id'] }}">{{ $dep['nombre'] }}</option>
                                     @endforeach
                                 </select>
-                                @error('formDepartamentoId') <span class="text-danger small">{{ $message }}</span> @enderror
+                                <label for="formDepartamentoId">Departamento <span class="text-danger">*</span></label>
+                                <div class="auth-modal-error-slot">
+                                    @error('formDepartamentoId') <span class="auth-modal-error"><span class="auth-modal-error-dot"></span>{{ $message }}</span> @enderror
+                                </div>
                             </div>
-                            <div class="col-md-6">
-                                <select wire:model.live="formProvinciaId" class="form-select custom-input" @if(empty($provinciasDisponibles)) disabled @endif>
-                                    <option value="">Provincia</option>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="auth-modal-floating" :class="{ 'has-value': formProvinciaId !== null && formProvinciaId !== '', 'is-invalid': touchedProvincia && (formProvinciaId === null || formProvinciaId === '') }">
+                                <select wire:model.live="formProvinciaId" id="formProvinciaId" class="form-select" required @if(empty($provinciasDisponibles)) disabled @endif
+                                    @blur="touchedProvincia = true" @change="touchedProvincia = true">
+                                    <option value="" aria-label="Provincia"></option>
                                     @foreach($provinciasDisponibles as $prov)
                                     <option value="{{ $prov['id'] }}">{{ $prov['nombre'] }}</option>
                                     @endforeach
                                 </select>
-                                @error('formProvinciaId') <span class="text-danger small">{{ $message }}</span> @enderror
+                                <label for="formProvinciaId">Provincia <span class="text-danger">*</span></label>
+                                <div class="auth-modal-error-slot">
+                                    @error('formProvinciaId') <span class="auth-modal-error"><span class="auth-modal-error-dot"></span>{{ $message }}</span> @enderror
+                                </div>
                             </div>
-                            <div class="col-md-6">
-                                <select wire:model.live="formDistritoId" class="form-select custom-input" @if(empty($distritosDisponibles)) disabled @endif>
-                                    <option value="">Distrito</option>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="auth-modal-floating" :class="{ 'has-value': formDistritoId !== null && formDistritoId !== '', 'is-invalid': touchedDistrito && (formDistritoId === null || formDistritoId === '') }">
+                                <select wire:model.live="formDistritoId" id="formDistritoId" class="form-select" required @if(empty($distritosDisponibles)) disabled @endif
+                                    @blur="touchedDistrito = true" @change="touchedDistrito = true">
+                                    <option value="" aria-label="Distrito"></option>
                                     @foreach($distritosDisponibles as $dist)
                                     <option value="{{ $dist['id'] }}">{{ $dist['nombre'] }}</option>
                                     @endforeach
                                 </select>
-                                @error('formDistritoId') <span class="text-danger small">{{ $message }}</span> @enderror
-                            </div>
-                            <div class="col-md-6">
-                                <input type="tel" wire:model="formCelular" class="form-control custom-input" placeholder="Celular" maxlength="9">
-                                @error('formCelular') <span class="text-danger small">{{ $message }}</span> @enderror
-                            </div>
-                            <div class="col-md-8">
-                                <input type="text" wire:model="formCalle" class="form-control custom-input" placeholder="Calle">
-                                @error('formCalle') <span class="text-danger small">{{ $message }}</span> @enderror
-                            </div>
-                            <div class="col-md-4">
-                                <input type="text" wire:model="formNumero" class="form-control custom-input" placeholder="Número">
-                                @error('formNumero') <span class="text-danger small">{{ $message }}</span> @enderror
-                            </div>
-                            <div class="col-md-6">
-                                <input type="text" wire:model="formInterior" class="form-control custom-input" placeholder="Dpto / Casa / Oficina (opcional)">
-                            </div>
-                            <div class="col-md-6">
-                                <input type="text" wire:model="formLabel" class="form-control custom-input" placeholder='Nombre para esta dirección (ej. "Casa")'>
-                                @error('formLabel') <span class="text-danger small">{{ $message }}</span> @enderror
-                            </div>
-                            @auth
-                            <div class="col-12">
-                                <div class="legal-option-container">
-                                    <input type="checkbox" id="formFavorita" class="custom-legal-checkbox" wire:model="formFavorita">
-                                    <label for="formFavorita" class="legal-label-text m-0">Guardar como dirección favorita</label>
+                                <label for="formDistritoId">Distrito <span class="text-danger">*</span></label>
+                                <div class="auth-modal-error-slot">
+                                    @error('formDistritoId') <span class="auth-modal-error"><span class="auth-modal-error-dot"></span>{{ $message }}</span> @enderror
                                 </div>
                             </div>
-                            @endauth
-                            <div class="col-12">
-                                <button type="button" wire:click="guardarNuevaDireccion" class="btn-primary-gold">
-                                    <span wire:loading.remove wire:target="guardarNuevaDireccion">Guardar nueva dirección</span>
-                                    <span wire:loading wire:target="guardarNuevaDireccion"><i class="fas fa-spinner fa-spin"></i> Guardando</span>
-                                </button>
-                                @error('addressConfirmed') <span class="text-danger small d-block mt-2">{{ $message }}</span> @enderror
+                        </div>
+                        <div class="col-md-6">
+                            <x-floating-input model="formCelular" :value="$formCelular" label="Celular" type="tel" required maxlengthExpr="9" />
+                        </div>
+                        <div class="col-md-8">
+                            <x-floating-input model="formCalle" :value="$formCalle" label="Calle" required />
+                        </div>
+                        <div class="col-md-4">
+                            <x-floating-input model="formNumero" :value="$formNumero" label="Número" required />
+                        </div>
+                        <div class="col-md-6">
+                            <x-floating-input model="formInterior" :value="$formInterior" label="Dpto / Casa / Oficina (opcional)" />
+                        </div>
+                        <div class="col-md-6">
+                            <x-floating-input model="formLabel" :value="$formLabel" label='Nombre para esta dirección (ej. "Casa")' :required="\Illuminate\Support\Facades\Auth::check()" />
+                        </div>
+                        <div class="col-12">
+                            <x-floating-input model="formReferencia" :value="$formReferencia" label="Referencia (opcional, ej. frente al parque, casa celeste)" />
+                        </div>
+                        @auth
+                        <div class="col-12">
+                            <div class="legal-option-container">
+                                <input type="checkbox" id="formFavorita" class="custom-legal-checkbox" wire:model="formFavorita">
+                                <label for="formFavorita" class="legal-label-text m-0">Guardar como dirección favorita</label>
                             </div>
                         </div>
-                        @else
-                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                            <p class="text-muted mb-0">{{ $this->direccionActivaResumen() }}</p>
+                        @endauth
+                        <div class="col-12 d-flex flex-wrap justify-content-end gap-2">
+                            {{-- Solo tiene sentido si hay una vista de Entrega confirmada a la
+                                     que volver -- si es la primera dirección del usuario (sin
+                                     direcciones guardadas todavía) no hay nada que cancelar. --}}
                             @if($hasSavedAddresses)
-                            <button type="button" wire:click="toggleAddressSwitcher" class="btn-change-selection">
-                                <span class="btn-change-selection-text">Elegir otra dirección</span>
-                                <i class="fas fa-chevron-down btn-change-selection-icon {{ $showAddressSwitcher ? 'is-open' : '' }}"></i>
+                            <button type="button" wire:click="cancelarFormularioDireccion" class="btn-cancel-outline">
+                                Cancelar
                             </button>
                             @endif
+                            <button type="button" wire:click="guardarNuevaDireccion" class="btn-primary-gold">
+                                <span wire:loading.remove wire:target="guardarNuevaDireccion">{{ $editingAddressId ? 'Guardar cambios' : 'Guardar nueva dirección' }}</span>
+                                <span wire:loading wire:target="guardarNuevaDireccion"><i class="fas fa-spinner fa-spin"></i> Guardando</span>
+                            </button>
                         </div>
-
-                        @if($showAddressSwitcher)
-                        <div class="mt-3">
-                            <select wire:model.live="selectedAddressId" class="form-select custom-input">
-                                @foreach($userAddresses as $addr)
-                                <option value="{{ $addr->id }}">{{ $addr->label }} — {{ $addr->textoResumen() }}</option>
-                                @endforeach
-                                <option value="__new__">+ Agregar nueva dirección</option>
-                            </select>
+                        <div class="col-12">
+                            @error('addressConfirmed') <span class="text-danger small d-block mt-2">{{ $message }}</span> @enderror
                         </div>
-                        @endif
-                        @endif
                     </div>
+                    @else
+                    {{-- Botón "Elegir otra dirección" ahora vive junto al título "Información
+                             de entrega" (arriba) -- este párrafo ya no comparte fila con él. Se
+                             oculta mientras el switcher está abierto: repetía la misma dirección
+                             justo encima de "Elige dónde quieres recibir tu compra" (bug reportado),
+                             y el listado de abajo ya deja claro cuál es la seleccionada. --}}
+                    @unless($showAddressSwitcher)
+                    <p class="text-muted mb-2">{{ $this->direccionActivaResumen() }}</p>
+                    @endunless
 
-                    @if($addressConfirmed)
-                    <div class="checkout-card p-4">
-                        <div class="checkout-subblock">
-                            <h6 class="fw-semibold mb-4" style="color: #2b170f;">Opciones de entrega</h6>
-                            <div class="d-flex flex-column gap-3">
-                                @php $puntoSugerido = \App\Models\PickupPoint::find($selectedPickupPointKey); @endphp
-                                @if($puntoSugerido)
-                                <label class="delivery-option d-flex justify-content-between align-items-start m-0"
-                                    :style="$wire.deliveryOption == 'retiro' ? 'border-color: var(--color-primary-hover);' : ''">
-                                    <div class="d-flex align-items-start gap-3">
-                                        <input type="radio" wire:model.live="deliveryOption" value="retiro" class="form-check-input mt-1 flex-shrink-0">
-                                        <div>
-                                            <span class="d-block fw-semibold text-dark">{{ $puntoSugerido->name }}</span>
-                                            <small class="text-muted d-block">{{ $puntoSugerido->address }}</small>
-                                            <small class="text-muted d-block">{{ $puntoSugerido->schedule_text }}</small>
-                                            <small class="text-muted d-block mb-1">Disponible desde el {{ \Carbon\Carbon::parse($pickupDate)->locale('es')->translatedFormat('d \d\e F') }}</small>
-                                            <button type="button" wire:click="$toggle('showPickupPointPicker')" class="btn-change-selection">
-                                                <span class="btn-change-selection-text">Elegir otro punto de retiro</span>
-                                                <i class="fas fa-chevron-down btn-change-selection-icon {{ $showPickupPointPicker ? 'is-open' : '' }}"></i>
-                                            </button>
-                                            @if($showPickupPointPicker)
-                                            <div class="row g-2 mt-1" onclick="event.stopPropagation()">
-                                                @foreach(\App\Models\PickupPoint::where('active', true)->get() as $point)
-                                                <div class="col-md-6">
-                                                    <label class="delivery-option pickup-point-card d-block m-0 h-100"
-                                                        :style="$wire.selectedPickupPointKey == {{ $point->id }} ? 'border-color: var(--color-primary); background-color: #fffdf9;' : ''">
-                                                        <input type="radio" wire:model.live="selectedPickupPointKey" value="{{ $point->id }}" class="form-check-input mt-0 me-2 flex-shrink-0">
-                                                        <span class="d-block fw-semibold text-dark">{{ $point->name }}</span>
-                                                        <small class="text-muted d-block">{{ $point->address }}</small>
-                                                        <small class="text-muted d-block">{{ $point->schedule_text }}</small>
-                                                    </label>
-                                                </div>
-                                                @endforeach
-                                            </div>
-                                            @endif
-                                        </div>
-                                    </div>
-                                    <span class="fw-semibold text-nowrap text-success">Gratis</span>
-                                </label>
+                    @if($showAddressSwitcher)
+                    {{-- Sin mt-3 acá a propósito: este bloque es lo primero que se pinta
+                         dentro de .checkout-card p-4 cuando el switcher está abierto (el
+                         resumen de arriba se oculta, ver @unless de arriba), así que debe
+                         arrancar pegado al borde superior del card -- misma altura que
+                         "Productos (N)" en la tarjeta "Resumen de compra" de al lado (bug
+                         reportado: con mt-3 quedaba más abajo). --}}
+                    <div>
+                        {{-- Misma clase que el span "Productos (N)" del Resumen de compra
+                             (checkout.blade.php, tarjeta derecha) -- no solo se ve parecido,
+                             es la clase idéntica (fw-semibold text-dark text-nowrap). --}}
+                        <p class="fw-semibold text-dark text-nowrap mb-3">Elige dónde quieres recibir tu compra</p>
+
+                        <button type="button" wire:click="$set('selectedAddressId', '__new__')" class="btn-change-selection mb-3">
+                            <i class="fas fa-plus btn-change-selection-icon"></i>
+                            <span class="btn-change-selection-text">Agregar nueva dirección</span>
+                        </button>
+
+                        {{-- sortByDesc('es_favorita'): la favorita siempre primero (antes
+                                 aparecía al final, en el orden en que vino de BD) -- solo cambia
+                                 el orden de PINTADO acá, $userAddresses en el componente queda
+                                 intacto para no tocar selección/edición/borrado. --}}
+                        <div class="address-options-grid">
+                            @foreach($userAddresses->sortByDesc('es_favorita') as $addr)
+                            {{-- style estático (además del :style de Alpine, mismo hueco que el
+                                 timeline/opciones de entrega): sin esto, el borde de "seleccionada"
+                                 no aparece hasta que Alpine hidrata este panel recién expandido. --}}
+                            <label class="address-option d-block m-0"
+                                @if($selectedAddressId==$addr->id) style="border-color: var(--color-primary);" @endif
+                                :style="$wire.selectedAddressId == {{ $addr->id }} ? 'border-color: var(--color-primary);' : ''">
+                                @if($addr->es_favorita)
+                                <span class="address-favorita-badge">Dirección favorita</span>
                                 @endif
-
-                                @if($shippingZone)
-                                <label class="delivery-option d-flex justify-content-between align-items-start m-0"
-                                    :style="$wire.deliveryOption == 'domicilio' ? 'border-color: var(--color-primary-hover);' : ''">
-                                    <div class="d-flex align-items-start gap-3">
-                                        <input type="radio" wire:model.live="deliveryOption" value="domicilio" class="form-check-input mt-1 flex-shrink-0">
-                                        <div>
-                                            <span class="d-block fw-semibold text-dark">Despacho Programado</span>
-                                            <small class="text-muted d-block">{{ $shippingZone->eta_text }}</small>
-                                            <small class="text-muted d-block mb-1">Entrega estimada el {{ \Carbon\Carbon::parse($deliveryDate)->locale('es')->translatedFormat('d \d\e F') }}, {{ $this->horarioLabel($deliveryTimeSlot) }}</small>
-                                            <button type="button" wire:click="$toggle('showDeliveryDatePicker')" class="btn-change-selection">
-                                                <span class="btn-change-selection-text">Cambiar fecha u horario</span>
-                                                <i class="fas fa-chevron-down btn-change-selection-icon {{ $showDeliveryDatePicker ? 'is-open' : '' }}"></i>
-                                            </button>
-                                            @if($showDeliveryDatePicker)
-                                            <div class="d-flex flex-wrap gap-2 mt-2" onclick="event.stopPropagation()">
-                                                <select wire:model.live="deliveryDate" class="form-select custom-input w-auto">
-                                                    @foreach($this->proximasFechasHabiles() as $fecha)
-                                                    <option value="{{ $fecha }}">{{ \Carbon\Carbon::parse($fecha)->locale('es')->translatedFormat('d \d\e F') }}</option>
-                                                    @endforeach
-                                                </select>
-                                                <select wire:model.live="deliveryTimeSlot" class="form-select custom-input w-auto">
-                                                    @foreach($this->horariosDisponibles() as $horario)
-                                                    <option value="{{ $horario['value'] }}">{{ $horario['label'] }}</option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-                                            @endif
-                                        </div>
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <input type="radio" wire:model.live="selectedAddressId" value="{{ $addr->id }}" class="form-check-input mt-0 flex-shrink-0">
+                                        <span class="fw-semibold text-dark">{{ $addr->label }}</span>
                                     </div>
-                                    <span class="fw-semibold text-nowrap" style="color: var(--color-primary);">S/ {{ number_format($this->costoEnvioDomicilio(), 2) }}</span>
-                                </label>
-                                @else
-                                <div class="alert alert-warning mb-0" role="alert">
-                                    No hay cobertura de despacho a domicilio para esta dirección. Puedes elegir un punto de retiro.
+                                    <div class="d-flex align-items-center gap-1 flex-shrink-0" onclick="event.stopPropagation()">
+                                        <button type="button" wire:click="editarDireccion({{ $addr->id }})" class="btn-remove" aria-label="Editar dirección" title="Editar dirección">
+                                            <x-icon-pencil />
+                                        </button>
+                                        <button type="button" wire:click="eliminarDireccion({{ $addr->id }})" wire:confirm="¿Eliminar esta dirección?" class="btn-remove" aria-label="Eliminar dirección" title="Eliminar dirección">
+                                            <x-icon-trash />
+                                        </button>
+                                    </div>
                                 </div>
-                                @endif
-                            </div>
+                                <hr class="address-option-divider">
+                                <span class="address-option-summary text-muted d-block">{{ $addr->textoResumen() }}</span>
+                            </label>
+                            @endforeach
                         </div>
                     </div>
                     @endif
+                    @endif
+                </div>
+
+                @if($addressConfirmed)
+                <div class="checkout-card p-4">
+                    <div class="checkout-subblock">
+                        <h6 class="fw-semibold mb-4" style="color: #2b170f;">Opciones de entrega</h6>
+                        <div class="d-flex flex-column gap-3">
+                            @php $puntoSugerido = \App\Models\PickupPoint::find($selectedPickupPointKey); @endphp
+                            @if($puntoSugerido)
+                            {{-- style estático (además del :style de Alpine, que sigue igual): sin
+                                 esto, el borde que marca la opción elegida no aparece hasta que
+                                 Alpine hidrata -- mismo hueco que el círculo del timeline (ver
+                                 cart-component.blade.php). Alpine, en su primera pasada, recalcula
+                                 este mismo valor y lo reafirma -- no hay conflicto, solo se adelanta
+                                 el primer paint. --}}
+                            <label class="delivery-option d-flex justify-content-between align-items-start m-0"
+                                @if($deliveryOption==='retiro' ) style="border-color: var(--color-primary);" @endif
+                                :style="$wire.deliveryOption == 'retiro' ? 'border-color: var(--color-primary);' : ''">
+                                <div class="d-flex align-items-start gap-3">
+                                    <input type="radio" wire:model.live="deliveryOption" value="retiro" class="form-check-input mt-1 flex-shrink-0">
+                                    <div>
+                                        <span class="d-block fw-semibold text-dark">{{ $puntoSugerido->name }}</span>
+                                        <small class="text-muted d-block">{{ $puntoSugerido->address }}</small>
+                                        <small class="text-muted d-block">{{ $puntoSugerido->schedule_text }}</small>
+                                        <small class="text-muted d-block mb-1">Disponible desde el {{ \Carbon\Carbon::parse($pickupDate)->locale('es')->translatedFormat('d \d\e F') }}</small>
+                                        <button type="button" wire:click="$toggle('showPickupPointPicker')" class="btn-change-selection">
+                                            <span class="btn-change-selection-text">Elegir otro punto de retiro</span>
+                                            <i class="fas fa-chevron-down btn-change-selection-icon {{ $showPickupPointPicker ? 'is-open' : '' }}"></i>
+                                        </button>
+                                        @if($showPickupPointPicker)
+                                        <div class="row g-2 mt-1" onclick="event.stopPropagation()">
+                                            @foreach(\App\Models\PickupPoint::where('active', true)->get() as $point)
+                                            <div class="col-md-6">
+                                                <label class="delivery-option pickup-point-card d-block m-0 h-100"
+                                                    @if($selectedPickupPointKey==$point->id) style="border-color: var(--color-primary); background-color: #fffdf9;" @endif
+                                                    :style="$wire.selectedPickupPointKey == {{ $point->id }} ? 'border-color: var(--color-primary); background-color: #fffdf9;' : ''">
+                                                    <input type="radio" wire:model.live="selectedPickupPointKey" value="{{ $point->id }}" class="form-check-input mt-0 me-2 flex-shrink-0">
+                                                    <span class="d-block fw-semibold text-dark">{{ $point->name }}</span>
+                                                    <small class="text-muted d-block">{{ $point->address }}</small>
+                                                    <small class="text-muted d-block">{{ $point->schedule_text }}</small>
+                                                </label>
+                                            </div>
+                                            @endforeach
+                                        </div>
+                                        @endif
+                                    </div>
+                                </div>
+                                <span class="fw-semibold text-nowrap text-success">Gratis</span>
+                            </label>
+                            @endif
+
+                            @if($shippingZone)
+                            <label class="delivery-option d-flex justify-content-between align-items-start m-0"
+                                @if($deliveryOption==='domicilio' ) style="border-color: var(--color-primary);" @endif
+                                :style="$wire.deliveryOption == 'domicilio' ? 'border-color: var(--color-primary);' : ''">
+                                <div class="d-flex align-items-start gap-3">
+                                    <input type="radio" wire:model.live="deliveryOption" value="domicilio" class="form-check-input mt-1 flex-shrink-0">
+                                    <div>
+                                        <span class="d-block fw-semibold text-dark">Despacho Programado</span>
+                                        <small class="text-muted d-block">{{ $shippingZone->eta_text }}</small>
+                                        <small class="text-muted d-block mb-1">Entrega estimada el {{ \Carbon\Carbon::parse($deliveryDate)->locale('es')->translatedFormat('d \d\e F') }}, {{ $this->horarioLabel($deliveryTimeSlot) }}</small>
+                                        <button type="button" wire:click="$toggle('showDeliveryDatePicker')" class="btn-change-selection">
+                                            <span class="btn-change-selection-text">Cambiar fecha u horario</span>
+                                            <i class="fas fa-chevron-down btn-change-selection-icon {{ $showDeliveryDatePicker ? 'is-open' : '' }}"></i>
+                                        </button>
+                                        @if($showDeliveryDatePicker)
+                                        <div class="d-flex flex-wrap gap-2 mt-2" onclick="event.stopPropagation()">
+                                            <select wire:model.live="deliveryDate" class="form-select custom-input w-auto">
+                                                @foreach($this->proximasFechasHabiles() as $fecha)
+                                                <option value="{{ $fecha }}">{{ \Carbon\Carbon::parse($fecha)->locale('es')->translatedFormat('d \d\e F') }}</option>
+                                                @endforeach
+                                            </select>
+                                            <select wire:model.live="deliveryTimeSlot" class="form-select custom-input w-auto">
+                                                @foreach($this->horariosDisponibles() as $horario)
+                                                <option value="{{ $horario['value'] }}">{{ $horario['label'] }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        @endif
+                                    </div>
+                                </div>
+                                <span class="fw-semibold text-nowrap" style="color: var(--color-primary);">S/ {{ number_format($this->costoEnvioDomicilio(), 2) }}</span>
+                            </label>
+                            @else
+                            <div class="alert alert-warning mb-0" role="alert">
+                                No hay cobertura de despacho a domicilio para esta dirección. Puedes elegir un punto de retiro.
+                            </div>
+                            @endif
+                        </div>
+                    </div>
                 </div>
                 @endif
+            </div>
+            @endif
 
-                @if($stage === 'pago')
-                <div wire:key="checkout-col7-pago">
-                    <div class="checkout-card p-4">
-                        <div class="row g-4">
-                            <div class="col-md-4">
-                                <div class="d-flex flex-column gap-3">
-                                    <label for="payYape" class="payment-option d-flex align-items-center justify-content-between gap-3 m-0"
-                                        x-on:click="$store.checkoutUI.pendingMetodoPago = 'yape'">
-                                        <span class="d-flex align-items-center gap-3">
-                                            <img src="{{ asset('images/yape-logo.png') }}" alt="Logo Yape" height="30">
-                                            <span class="fw-semibold">Yape</span>
-                                        </span>
-                                        <input type="radio" wire:model.live="metodoPago" id="payYape" value="yape" class="form-check-input flex-shrink-0 payment-input m-0">
-                                    </label>
-                                    <label for="payPlin" class="payment-option d-flex align-items-center justify-content-between gap-3 m-0"
-                                        x-on:click="$store.checkoutUI.pendingMetodoPago = 'plin'">
-                                        <span class="d-flex align-items-center gap-3">
-                                            <img src="{{ asset('images/plin-logo.png') }}" alt="Logo Plin" height="30">
-                                            <span class="fw-semibold">Plin</span>
-                                        </span>
-                                        <input type="radio" wire:model.live="metodoPago" id="payPlin" value="plin" class="form-check-input flex-shrink-0 payment-input m-0">
-                                    </label>
-                                    <label for="bcpBank" class="payment-option d-flex align-items-center justify-content-between gap-3 m-0"
-                                        x-on:click="$store.checkoutUI.pendingMetodoPago = 'bcp'">
-                                        <span class="d-flex align-items-center gap-3">
-                                            <img src="{{ asset('images/bcp-logo.png') }}" alt="Logo BCP" height="30">
-                                            <span class="fw-semibold">BCP</span>
-                                        </span>
-                                        <input type="radio" wire:model.live="metodoPago" id="bcpBank" value="bcp" class="form-check-input flex-shrink-0 payment-input m-0">
-                                    </label>
-                                    <label for="bbvaBank" class="payment-option d-flex align-items-center justify-content-between gap-3 m-0"
-                                        x-on:click="$store.checkoutUI.pendingMetodoPago = 'bbva'">
-                                        <span class="d-flex align-items-center gap-3">
-                                            <img src="{{ asset('images/bbva-logo.png') }}" alt="Logo BBVA" height="30">
-                                            <span class="fw-semibold">BBVA</span>
-                                        </span>
-                                        <input type="radio" wire:model.live="metodoPago" id="bbvaBank" value="bbva" class="form-check-input flex-shrink-0 payment-input m-0">
-                                    </label>
+            @if($stage === 'pago')
+            <div wire:key="checkout-col7-pago">
+                <div class="checkout-card p-4">
+                    <div class="row g-4">
+                        {{-- checkout-payment-col-locked (mismo criterio que la columna de al lado,
+                                 ver el comentario completo ahí abajo): con $stockIssues sin resolver no
+                                 tiene sentido dejar elegir un método de pago distinto -- "Finalizar
+                                 pedido" va a seguir bloqueado igual, y cambiar de método acá disparelo
+                                 con un roundtrip real al servidor (metodoPagoActivo() sí ejecuta según
+                                 lo elegido). Doble capa: la clase apaga clic/Alpine (pointer-events:none
+                                 corta también el x-on:click de la label), y @disabled(...) en el radio
+                                 de abajo bloquea además foco por teclado / lectores de pantalla. --}}
+                        <div class="col-md-4 {{ ! empty($stockIssues) ? 'checkout-payment-col-locked' : '' }}">
+                            <div class="d-flex flex-column gap-3">
+                                {{-- Métodos de pago gestionados desde Filament (Ventas > Métodos de
+                                         pago) -- ver App\Models\PaymentMethod. Antes eran 4 <label> fijos
+                                         (Yape/Plin/BCP/BBVA) hardcodeados acá mismo. --}}
+                                @forelse($this->metodosPago() as $metodo)
+                                <label for="pay-{{ $metodo->code }}" class="payment-option d-flex align-items-center justify-content-between gap-3 m-0"
+                                    x-on:click="$store.checkoutUI.pendingMetodoPago = '{{ $metodo->code }}'">
+                                    <span class="d-flex align-items-center gap-3">
+                                        @if($metodo->logo)
+                                        <img src="{{ $metodo->logoUrl() }}" alt="Logo {{ $metodo->name }}" height="30">
+                                        @endif
+                                        <span class="fw-semibold">{{ $metodo->name }}</span>
+                                    </span>
+                                    <input type="radio" wire:model.live="metodoPago" id="pay-{{ $metodo->code }}" value="{{ $metodo->code }}" class="form-check-input flex-shrink-0 payment-input m-0" @disabled(! empty($stockIssues))>
+                                </label>
+                                @empty
+                                <div class="alert alert-warning mb-0" role="alert">
+                                    No hay métodos de pago disponibles por el momento.
                                 </div>
+                                @endforelse
                             </div>
+                        </div>
 
-                            <div class="col-md-8">
-                                {{-- Skeleton: se muestra solo mientras la petición que cambia el método
+                        {{-- checkout-payment-col-locked (ver $stockIssues/revalidarStock(), ahora
+                                 llamada también desde irAPago() al entrar a este Step, no solo al hacer
+                                 clic en "Finalizar pedido"): si el stock cambió entre que se cargó el
+                                 carrito y que se llegó acá, esta columna entera (QR, inputs de
+                                 verificación, botón de subida) se apaga -- opacidad + escala de grises +
+                                 pointer-events:none (ver style.css), para que el cliente no complete ni
+                                 suba una transferencia que corresponde a un pedido que ya no se puede
+                                 armar tal cual. El botón "Finalizar pedido" del resumen (aparte, más
+                                 abajo) ya se deshabilita solo con @disabled(! empty($stockIssues)) --
+                                 esto es el mismo criterio, aplicado acá para que quede claro ANTES de
+                                 llegar al botón, no recién al intentar hacer clic en él. --}}
+                        <div class="col-md-8 {{ ! empty($stockIssues) ? 'checkout-payment-col-locked' : '' }}">
+                            {{-- Skeleton: se muestra solo mientras la petición que cambia el método
                                  de pago está en curso (wire:target scoped a metodoPago, no a
                                  cualquier acción del componente -- ver criterio en tienda.blade.php
                                  para el caso sin target). Misma forma aprox. para los 4 métodos:
@@ -1298,150 +1608,125 @@
                                  morph. Arreglado sacando el x-data de acá: lightboxOpen/qrUrl ahora viven
                                  en el store global Alpine.store('qrLightbox', ...) (ver layouts/app.blade.php),
                                  que existe desde el boot de la página y nunca se remonta. --}}
-                                <div wire:loading.block wire:target="metodoPago" style="display: none;">
-                                    {{-- Yape/Plin: QR cuadrado + 3 líneas de datos del titular. --}}
-                                    <div class="rounded-3 p-3" x-show="['yape', 'plin'].includes($store.checkoutUI.pendingMetodoPago)">
-                                        <div class="d-flex gap-3 align-items-center">
-                                            <div class="skeleton" style="width: 140px; height: 140px; flex-shrink: 0; border-radius: 8px;"></div>
-                                            <div class="flex-grow-1">
-                                                <div class="skeleton mb-2" style="height: 14px; width: 65%;"></div>
-                                                <div class="skeleton mb-2" style="height: 14px; width: 50%;"></div>
-                                                <div class="skeleton" style="height: 12px; width: 85%;"></div>
-                                            </div>
+                            <div wire:loading.block wire:target="metodoPago" style="display: none;">
+                                {{-- Métodos con QR (Yape/Plin, etc.): QR cuadrado + 3 líneas de datos del titular. --}}
+                                <div class="rounded-3 p-3" x-show="((@js($this->configPagoParaJs()))[$store.checkoutUI.pendingMetodoPago] || {}).hasQr">
+                                    <div class="d-flex gap-3 align-items-center">
+                                        {{-- Mismas clases .qr-wrap/.qr-zoom-btn que el bloque real de abajo, para
+                                                 que el tamaño del QR y la posición del botón de ampliar (esquina
+                                                 inferior derecha) calcen exacto y no haya salto al cargar. --}}
+                                        <div class="qr-wrap">
+                                            <div class="skeleton" style="width: 100%; height: 100%; border-radius: 12px;"></div>
+                                            <div class="skeleton qr-zoom-btn" style="width: 32px; height: 32px; border-radius: 50%;"></div>
                                         </div>
-                                    </div>
-
-                                    {{-- BCP/BBVA: sin QR -- título + 3 líneas de datos bancarios apiladas,
-                                         mismo padding (py-3) que el bloque real de más abajo. --}}
-                                    <div class="py-3" x-show="['bcp', 'bbva'].includes($store.checkoutUI.pendingMetodoPago)">
-                                        <div class="skeleton mb-3" style="height: 14px; width: 55%;"></div>
-                                        <div class="skeleton mb-2" style="height: 14px; width: 70%;"></div>
-                                        <div class="skeleton mb-2" style="height: 14px; width: 60%;"></div>
-                                        <div class="skeleton" style="height: 14px; width: 65%;"></div>
+                                        <div class="flex-grow-1">
+                                            <div class="skeleton mb-2" style="height: 10px; width: 35%;"></div>
+                                            <div class="skeleton mb-2" style="height: 14px; width: 55%;"></div>
+                                            <div class="skeleton" style="height: 12px; width: 85%;"></div>
+                                        </div>
                                     </div>
                                 </div>
 
-                                <div wire:loading.remove wire:target="metodoPago">
-                                    @if($metodoPago === 'yape')
-                                    <div class="rounded-3 p-3">
-                                        <div class="d-flex gap-3 align-items-center">
-                                            <div class="qr-wrap">
-                                                <img src="{{ asset('images/qr-yape.png') }}" alt="QR Yape" class="qr-img rounded shadow-sm"
-                                                    @click="$store.qrLightbox.open = true; $store.qrLightbox.url = '{{ asset('images/qr-yape.png') }}'">
-                                            </div>
-                                            <div class="flex-grow-1 text-center">
-                                                <p class="mb-1 small fw-semibold text-dark" style="font-size: 14px;">Noe Aldo Herrera</p>
-                                                <p class="mb-2 small fw-semibold text-dark" style="font-size: 14px;">987 654 321</p>
-                                                <div class="d-flex justify-content-center gap-2 mb-2" x-data="{ copied: false }">
-                                                    <button type="button" class="payment-action-btn" aria-label="Copiar número de teléfono"
-                                                        @click="navigator.clipboard.writeText('987654321'); copied = true; setTimeout(() => copied = false, 1500)">
-                                                        <i class="fas fa-check" x-show="copied" x-cloak></i>
-                                                        <x-icon-copy x-show="!copied" />
-                                                    </button>
-                                                    <button type="button" class="payment-action-btn" aria-label="Compartir datos de Yape"
-                                                        @click="if (navigator.share) { navigator.share({ text: 'Puedes pagarme por Yape al 987 654 321' }) }">
-                                                        <x-icon-share />
-                                                    </button>
-                                                    <button type="button" class="payment-action-btn" aria-label="Ampliar código QR"
-                                                        @click="$store.qrLightbox.open = true; $store.qrLightbox.url = '{{ asset('images/qr-yape.png') }}'">
-                                                        <x-icon-expand />
-                                                    </button>
-                                                </div>
-                                                <p class="text-muted small mb-0" style="font-size: 12px;">Escanea el código QR desde tu app Yape</p>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    @elseif($metodoPago === 'plin')
-                                    <div class="rounded-3 p-3">
-                                        <div class="d-flex gap-3 align-items-center">
-                                            <div class="qr-wrap">
-                                                <img src="{{ asset('images/qr-plin.png') }}" alt="QR Plin" class="qr-img rounded shadow-sm"
-                                                    @click="$store.qrLightbox.open = true; $store.qrLightbox.url = '{{ asset('images/qr-plin.png') }}'">
-                                            </div>
-                                            <div class="flex-grow-1 text-center">
-                                                <p class="mb-1 small fw-semibold text-dark" style="font-size: 14px;">Noe Aldo Herrera</p>
-                                                <p class="mb-2 small fw-semibold text-dark" style="font-size: 14px;">987 654 321</p>
-                                                <div class="d-flex justify-content-center gap-2 mb-2" x-data="{ copied: false }">
-                                                    <button type="button" class="payment-action-btn" aria-label="Copiar número de teléfono"
-                                                        @click="navigator.clipboard.writeText('987654321'); copied = true; setTimeout(() => copied = false, 1500)">
-                                                        <i class="fas fa-check" x-show="copied" x-cloak></i>
-                                                        <x-icon-copy x-show="!copied" />
-                                                    </button>
-                                                    <button type="button" class="payment-action-btn" aria-label="Compartir datos de Plin"
-                                                        @click="if (navigator.share) { navigator.share({ text: 'Puedes pagarme por Plin al 987 654 321' }) }">
-                                                        <x-icon-share />
-                                                    </button>
-                                                    <button type="button" class="payment-action-btn" aria-label="Ampliar código QR"
-                                                        @click="$store.qrLightbox.open = true; $store.qrLightbox.url = '{{ asset('images/qr-plin.png') }}'">
-                                                        <x-icon-expand />
-                                                    </button>
-                                                </div>
-                                                <p class="text-muted small mb-0" style="font-size: 12px;">Escanea el código QR desde tu app Plin</p>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    @elseif($metodoPago === 'bcp')
-                                    <div class="py-3">
-                                        <p class="fw-medium text-dark mb-3" style="font-size: 14px;">Transfiere a nuestra cuenta BCP:</p>
-                                        <ul class="list-unstyled mb-0 text-muted" style="font-size: 14px;">
-                                            <li class="mb-2"><strong>Titular:</strong> Herrera Coffee & Cacao SAC</li>
-                                            <li class="mb-2"><strong>Cuenta Soles:</strong> 0011-0123-4567891234</li>
-                                            <li><strong>CCI:</strong> 011-123-000456789123-45</li>
-                                        </ul>
-                                    </div>
-                                    @elseif($metodoPago === 'bbva')
-                                    <div class="py-3">
-                                        <p class="fw-medium text-dark mb-3" style="font-size: 14px;">Transfiere a nuestra cuenta BBVA:</p>
-                                        <ul class="list-unstyled mb-0 text-muted" style="font-size: 14px;">
-                                            <li class="mb-2"><strong>Titular:</strong> Herrera Coffee & Cacao SAC</li>
-                                            <li class="mb-2"><strong>Cuenta Soles:</strong> 0011-0123-1234891234</li>
-                                            <li><strong>CCI:</strong> 011-123-000456789123-45</li>
-                                        </ul>
-                                    </div>
-                                    @endif
+                                {{-- Métodos sin QR (BCP/BBVA, etc.): título + 3 líneas de datos bancarios
+                                         apiladas, mismo padding (py-3) que el bloque real de más abajo. --}}
+                                <div class="py-3" x-show="! ((@js($this->configPagoParaJs()))[$store.checkoutUI.pendingMetodoPago] || {}).hasQr">
+                                    <div class="skeleton mb-3" style="height: 14px; width: 55%;"></div>
+                                    <div class="skeleton mb-2" style="height: 14px; width: 70%;"></div>
+                                    <div class="skeleton mb-2" style="height: 14px; width: 60%;"></div>
+                                    <div class="skeleton" style="height: 14px; width: 65%;"></div>
                                 </div>
+                            </div>
 
-                                {{-- Verificación del pago: código de dígitos (Yape/BCP/BBVA) y/o captura
-                                     de pantalla (Yape/Plin) -- se guardan junto con el pedido y viajan
-                                     como texto dentro del mensaje de WhatsApp del Step 4 (ver
-                                     Checkout::procesarPedido). --}}
-                                <div class="mt-2 pt-4" style="border-top: 1px solid var(--color-border-subtle);">
-                                    <h6 class="fw-semibold mb-3" style="color: #2b170f;">Confirma tu operación</h6>
+                            {{-- Bloque de datos del método activo -- gestionado desde Filament (Ventas
+                                     > Métodos de pago, ver App\Models\PaymentMethod). Antes eran 4 ramas
+                                     @if/@elseif fijas (Yape/Plin/BCP/BBVA) hardcodeadas acá mismo.
+                                     show_phone en false (Yape por defecto, seguridad del titular) oculta el
+                                     celular y los botones de copiar/compartir -- solo quedan el QR y el
+                                     nombre del titular. --}}
+                            @php $metodoActivo = $this->metodoPagoActivo(); @endphp
+                            <div wire:loading.remove wire:target="metodoPago">
+                                @if($metodoActivo?->has_qr)
+                                <div class="rounded-3 p-3">
+                                    <div class="d-flex gap-3 align-items-center">
+                                        <div class="qr-wrap">
+                                            <img src="{{ $metodoActivo->qrImageUrl() }}" alt="QR {{ $metodoActivo->name }}" class="qr-img"
+                                                @click="$store.qrLightbox.open = true; $store.qrLightbox.url = '{{ $metodoActivo->qrImageUrl() }}'">
+                                            {{-- Superpuesto en la esquina inferior derecha del QR (mismo margen a
+                                                     ambos lados vía .qr-zoom-btn); ya no vive en la fila de acciones
+                                                     de abajo, esa fila ahora es solo copiar/compartir teléfono. --}}
+                                            <button type="button" class="payment-action-btn qr-zoom-btn" aria-label="Ampliar código QR"
+                                                @click="$store.qrLightbox.open = true; $store.qrLightbox.url = '{{ $metodoActivo->qrImageUrl() }}'">
+                                                <x-icon-expand />
+                                            </button>
+                                        </div>
+                                        <div class="flex-grow-1 text-center">
+                                            @if($metodoActivo->titular)
+                                            <p class="text-muted small mb-0" style="font-size: 12px;">Titular:</p>
+                                            <p class="mb-1 small fw-semibold text-dark" style="font-size: 14px;">{{ $metodoActivo->titular }}</p>
+                                            @endif
+                                            @if($metodoActivo->show_phone && $metodoActivo->phone)
+                                            <p class="mb-2 small fw-semibold text-dark" style="font-size: 14px;">{{ $metodoActivo->phone }}</p>
+                                            <div class="d-flex justify-content-center gap-2 mb-2" x-data="{ copied: false }">
+                                                <button type="button" class="payment-action-btn" aria-label="Copiar número de teléfono"
+                                                    @click="navigator.clipboard.writeText('{{ preg_replace('/\D/', '', $metodoActivo->phone) }}'); copied = true; setTimeout(() => copied = false, 1500)">
+                                                    <i class="fas fa-check" x-show="copied" x-cloak></i>
+                                                    <x-icon-copy x-show="!copied" />
+                                                </button>
+                                                <button type="button" class="payment-action-btn" aria-label="Compartir datos de {{ $metodoActivo->name }}"
+                                                    @click="if (navigator.share) { navigator.share({ text: @js($metodoActivo->shareTextEfectivo()) }) }">
+                                                    <x-icon-share />
+                                                </button>
+                                            </div>
+                                            @endif
+                                            <p class="text-muted small mb-0" style="font-size: 12px;">Escanea el código QR desde tu app {{ $metodoActivo->name }}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                @elseif($metodoActivo)
+                                <div class="py-3">
+                                    <p class="fw-medium text-dark mb-3" style="font-size: 14px;">Transfiere a nuestra cuenta {{ $metodoActivo->bank_name ?: $metodoActivo->name }}:</p>
+                                    <ul class="list-unstyled mb-0 text-muted" style="font-size: 14px;">
+                                        @if($metodoActivo->titular)
+                                        <li class="mb-2"><strong>Titular:</strong> {{ $metodoActivo->titular }}</li>
+                                        @endif
+                                        @if($metodoActivo->account_number)
+                                        <li class="mb-2"><strong>Cuenta Soles:</strong> {{ $metodoActivo->account_number }}</li>
+                                        @endif
+                                        @if($metodoActivo->cci)
+                                        <li><strong>CCI:</strong> {{ $metodoActivo->cci }}</li>
+                                        @endif
+                                    </ul>
+                                </div>
+                                @endif
+                            </div>
 
-                                    @if($metodoPago === 'yape')
-                                    <p class="text-muted small mb-2" style="font-size: 14px;">Para validar tu transferencia y poder enviar tu pedido envíanos el código de seguridad.</p>
-                                    <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
-                                        <p class="fw-medium text-dark mb-0 me-1">Código de Seguridad:</p>
-                                        @for ($i = 0; $i < 3; $i++)
-                                            <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1"
-                                            wire:model="yapeCode.{{ $i }}"
+                            {{-- Verificación del pago: código de dígitos y/o captura de pantalla,
+                                     según lo que pida el método activo (requires_proof/
+                                     verification_code_length en PaymentMethod) -- se guardan junto con
+                                     el pedido y viajan como texto dentro del mensaje de WhatsApp del
+                                     Step 4 (ver Checkout::procesarPedido). Antes esto era un @if/@elseif
+                                     fijo por 'yape'/'bcp'/'bbva' hardcodeado acá mismo. --}}
+                            <div class="mt-2 pt-4" style="border-top: 1px solid var(--color-border-subtle);">
+                                <h6 class="fw-semibold mb-3" style="color: #2b170f;">Confirma tu operación</h6>
+
+                                @if($metodoActivo?->verification_code_length)
+                                <p class="text-muted small mb-2" style="font-size: 14px;">{{ $metodoActivo->verification_instructions ?: 'Para validar tu transferencia y poder enviar tu pedido envíanos el código de verificación.' }}</p>
+                                <p class="fw-medium text-dark mb-2">{{ $metodoActivo->verification_code_label ?: 'Código de verificación' }}:</p>
+                                <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                                    @for ($i = 0; $i < $metodoActivo->verification_code_length; $i++)
+                                        <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1"
+                                            wire:model="verificationCode.{{ $i }}"
                                             class="form-control custom-input otp-digit text-center fw-semibold"
                                             style="width: 36px; height: 36px; font-size: 0.9rem;"
+                                            @disabled(! empty($stockIssues))
                                             x-on:input="$el.value = $el.value.replace(/[^0-9]/g, '').slice(0, 1); if ($el.value.length === 1 && $el.nextElementSibling && $el.nextElementSibling.classList.contains('otp-digit')) { $el.nextElementSibling.focus(); }"
                                             x-on:keydown="if ($event.key === 'Backspace' && $el.value === '' && $el.previousElementSibling && $el.previousElementSibling.classList.contains('otp-digit')) { $el.previousElementSibling.focus(); }">
-                                            @endfor
-                                    </div>
-                                    @error('yapeCode') <span class="text-danger small d-block mb-2">{{ $message }}</span> @enderror
+                                        @endfor
+                                </div>
+                                @error('verificationCode') <span class="text-danger small d-block mb-2">{{ $message }}</span> @enderror
+                                @endif
 
-                                    @elseif(in_array($metodoPago, ['bcp', 'bbva']))
-                                    <p class="text-muted small mb-2" style="font-size: 14px;">Para validar tu transferencia y poder enviar tu pedido envíanos tu número de operación bancaria.</p>
-                                    <p class="fw-medium text-dark mb-2">N° de operación:</p>
-                                    <div class="d-flex flex-wrap gap-2 mb-1">
-                                        @for ($i = 0; $i < 8; $i++)
-                                            <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1"
-                                            wire:model="operationCode.{{ $i }}"
-                                            class="form-control custom-input otp-digit text-center fw-semibold"
-                                            style="width: 36px; height: 36px; font-size: 0.9rem;"
-                                            x-on:input="$el.value = $el.value.replace(/[^0-9]/g, '').slice(0, 1); if ($el.value.length === 1 && $el.nextElementSibling && $el.nextElementSibling.classList.contains('otp-digit')) { $el.nextElementSibling.focus(); }"
-                                            x-on:keydown="if ($event.key === 'Backspace' && $el.value === '' && $el.previousElementSibling && $el.previousElementSibling.classList.contains('otp-digit')) { $el.previousElementSibling.focus(); }">
-                                            @endfor
-                                    </div>
-                                    @error('operationCode') <span class="text-danger small d-block mb-2">{{ $message }}</span> @enderror
-                                    @endif
-
-                                    {{-- Por qué esto NO usa livewire-upload-finish para ocultar la barra
+                                {{-- Por qué esto NO usa livewire-upload-finish para ocultar la barra
                                          (bug reportado dos veces: la barra/alerta de error se quedaban
                                          pegadas encima de la miniatura ya cargada). Root cause confirmado
                                          leyendo vendor/livewire/livewire/dist/livewire.esm.js:
@@ -1471,232 +1756,394 @@
                                          $wire, no un evento burbujeado) -- apaga "uploading"/"uploadFailed"
                                          en el mismo instante en que el server confirma la subida, sin
                                          depender de un nodo que para entonces ya no existe. --}}
-                                    <div class="mt-3" x-data="{ uploading: false, progress: 0, uploadFailed: false }"
-                                        x-effect="if ($wire.paymentProof) { uploading = false; uploadFailed = false }">
-                                        <label class="small text-muted mb-1 d-block">Adjunta captura de la transferencia</label>
+                                <div class="mt-3" x-data="{ uploading: false, progress: 0, uploadFailed: false }"
+                                    x-effect="if ($wire.paymentProof) { uploading = false; uploadFailed = false }">
+                                    <label class="small text-muted mb-1 d-block">Adjunta captura de la transferencia</label>
 
-                                        <div class="payment-dropzone {{ $paymentProof ? 'has-file' : '' }}"
-                                            x-data="{ dragging: false }"
-                                            x-on:dragover.prevent="dragging = true"
-                                            x-on:dragenter.prevent="dragging = true"
-                                            x-on:dragleave.prevent="dragging = false"
-                                            x-on:drop="dragging = false"
-                                            x-on:livewire-upload-start="uploading = true; progress = 0; uploadFailed = false"
-                                            x-on:livewire-upload-cancel="uploading = false; progress = 0"
-                                            x-on:livewire-upload-error="uploading = false; progress = 0; uploadFailed = true"
-                                            x-on:livewire-upload-progress="progress = $event.detail.progress"
-                                            :class="{ 'is-dragging': dragging }">
-                                            @if(!$paymentProof)
-                                            <input type="file" wire:model="paymentProof" accept="image/png, image/jpeg"
-                                                class="payment-dropzone-input" aria-label="Seleccionar o arrastrar captura de pantalla del pago">
-                                            <i class="fas fa-cloud-upload-alt payment-dropzone-icon" aria-hidden="true"></i>
-                                            <span class="payment-dropzone-text">Arrastra tu captura aquí<br>o haz clic para seleccionarla</span>
-                                            @else
-                                            <img src="{{ $paymentProof->temporaryUrl() }}" alt="Vista previa de la captura" class="payment-dropzone-preview">
-                                            <button type="button" wire:click="$set('paymentProof', null)" class="payment-proof-remove-btn" aria-label="Quitar captura de pantalla">
-                                                <i class="fas fa-times"></i>
-                                            </button>
-                                            @endif
-                                        </div>
-
-                                        <div class="payment-progress-bar" x-show="uploading" style="display: none;">
-                                            <div class="payment-progress-bar-fill" :style="`width: ${progress}%`"></div>
-                                        </div>
-                                        @error('paymentProof') <span class="text-danger small d-block mt-1">{{ $message }}</span> @enderror
+                                    <div class="payment-dropzone {{ $paymentProof ? 'has-file' : '' }}"
+                                        x-data="{ dragging: false }"
+                                        x-on:dragover.prevent="dragging = true"
+                                        x-on:dragenter.prevent="dragging = true"
+                                        x-on:dragleave.prevent="dragging = false"
+                                        x-on:drop="dragging = false"
+                                        x-on:livewire-upload-start="uploading = true; progress = 0; uploadFailed = false"
+                                        x-on:livewire-upload-cancel="uploading = false; progress = 0"
+                                        x-on:livewire-upload-error="uploading = false; progress = 0; uploadFailed = true"
+                                        x-on:livewire-upload-progress="progress = $event.detail.progress"
+                                        :class="{ 'is-dragging': dragging }">
+                                        @if(!$paymentProof)
+                                        <input type="file" wire:model="paymentProof" accept="image/png, image/jpeg"
+                                            class="payment-dropzone-input" aria-label="Seleccionar o arrastrar captura de pantalla del pago"
+                                            @disabled(! empty($stockIssues))>
+                                        <i class="fas fa-cloud-upload-alt payment-dropzone-icon" aria-hidden="true"></i>
+                                        <span class="payment-dropzone-text">Arrastra tu captura aquí<br>o haz clic para seleccionarla</span>
+                                        @else
+                                        <img src="{{ $paymentProof->temporaryUrl() }}" alt="Vista previa de la captura" class="payment-dropzone-preview">
+                                        <button type="button" wire:click="$set('paymentProof', null)" class="payment-proof-remove-btn" aria-label="Quitar captura de pantalla" @disabled(! empty($stockIssues))>
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                        @endif
                                     </div>
+
+                                    <div class="payment-progress-bar" x-show="uploading" style="display: none;">
+                                        <div class="payment-progress-bar-fill" :style="`width: ${progress}%`"></div>
+                                    </div>
+                                    @error('paymentProof') <span class="text-danger small d-block mt-1">{{ $message }}</span> @enderror
                                 </div>
                             </div>
-                        </div>
-                    </div>
-
-                    <div x-show="$store.qrLightbox.open" style="display: none;">
-
-                        <div style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: rgba(0,0,0,0.85); backdrop-filter: blur(5px); z-index: 99999;"
-                            class="d-flex justify-content-center align-items-center"
-                            x-transition.opacity.duration.300ms
-                            @click.self="$store.qrLightbox.open = false"
-                            @keydown.escape.window="$store.qrLightbox.open = false">
-
-                            <button type="button"
-                                @click="$store.qrLightbox.open = false"
-                                style="position: absolute; top: 30px; right: 40px; background: transparent; border: none; color: white; opacity: 0.8; font-size: 2.5rem; cursor: pointer; z-index: 100000; padding: 10px;"
-                                onmouseover="this.style.opacity='1'"
-                                onmouseout="this.style.opacity='0.8'">
-                                <x-icon-close />
-                            </button>
-
-                            <img :src="$store.qrLightbox.url" alt="QR Ampliado" class="rounded-4 shadow-lg" style="max-width: 90vw; max-height: 85vh; object-fit: contain;">
-
                         </div>
                     </div>
                 </div>
-                @endif
 
-            </div>
-            <div class="col-lg-5 position-sticky" style="top: 20px;">
-                <h3 class="fw-semibold mb-4" style="color: #2b170f;">Resumen de compra</h3>
-                <div class="checkout-card p-4">
+                <div x-show="$store.qrLightbox.open" style="display: none;">
 
-                    <div class="mb-4" x-data="{ productosOpen: false }">
-                        <button type="button" @click="productosOpen = !productosOpen" class="d-flex align-items-center justify-content-between w-100 border-0 bg-transparent p-0 text-start">
-                            <span class="fw-semibold text-dark text-nowrap">Productos ({{ count($cartItems) }})</span>
-                            <span class="d-flex align-items-center gap-2 ms-2">
-                                @if($this->totalProductosOriginal() > $subtotal)
-                                <span class="text-muted text-nowrap" style="text-decoration: line-through;">S/ {{ number_format($this->totalProductosOriginal(), 2) }}</span>
-                                @endif
-                                <span class="fw-semibold text-dark text-nowrap">S/ {{ number_format($subtotal, 2) }}</span>
-                                <i class="fas fa-chevron-down btn-change-selection-icon text-muted" :class="{ 'is-open': productosOpen }"></i>
-                            </span>
+                    <div style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: rgba(0,0,0,0.85); backdrop-filter: blur(5px); z-index: 99999;"
+                        class="d-flex justify-content-center align-items-center"
+                        x-transition.opacity.duration.300ms
+                        @click.self="$store.qrLightbox.open = false"
+                        @keydown.escape.window="$store.qrLightbox.open = false">
+
+                        <button type="button"
+                            @click="$store.qrLightbox.open = false"
+                            style="position: absolute; top: 30px; right: 40px; background: transparent; border: none; color: white; opacity: 0.8; font-size: 2.5rem; cursor: pointer; z-index: 100000; padding: 10px;"
+                            onmouseover="this.style.opacity='1'"
+                            onmouseout="this.style.opacity='0.8'">
+                            <x-icon-close />
                         </button>
 
-                        <div x-show="productosOpen" x-collapse>
-                            @foreach($cartItems as $item)
-                            <div class="d-flex align-items-center mt-3 pb-3 border-bottom">
-                                <div style="width: 60px; height: 60px; flex-shrink: 0;">
-                                    <img src="{{ asset($item['image']) }}" alt="{{ $item['name'] }}" class="rounded w-100 h-100" style="object-fit: cover;">
-                                </div>
-                                <div class="ms-3 checkout-product-name-col">
-                                    <x-truncate-tooltip :text="$item['name']" class="mb-0 fw-semibold checkout-product-name" />
-                                    <small class="text-muted d-block" style="font-size: var(--text-sm);">
-                                        @if($item['variant'])
-                                        {{ $item['variant'] }} &middot; Cant: {{ $item['qty'] }} Und.
-                                        @else
-                                        Cant: {{ $item['qty'] }} Und.
-                                        @endif
-                                    </small>
-                                </div>
-                                <span class="d-flex align-items-center gap-1 text-nowrap ms-2 checkout-product-price">
-                                    @if($item['original_price'] > $item['price'])
-                                    <span class="product-card-old-price">S/ {{ number_format($item['original_price'] * $item['qty'], 2) }}</span>
-                                    @endif
-                                    <span class="fw-semibold">S/ {{ number_format($item['price'] * $item['qty'], 2) }}</span>
-                                </span>
+                        <img :src="$store.qrLightbox.url" alt="QR Ampliado" class="rounded-4 shadow-lg" style="max-width: 90vw; max-height: 85vh; object-fit: contain;">
+
+                    </div>
+                </div>
+            </div>
+            @endif
+
+        </div>
+        <div class="col-lg-5 position-sticky" style="top: 20px;">
+            {{-- wire:key atado a $stage: Alpine preserva su x-data al hacer morph (mismo
+                     motivo que .checkout-timeline en cart-component.blade.php) -- sin esto,
+                     al pasar de Entrega a Pago (Checkout::irAPago(), que ahí RENUEVA el hold
+                     con el punto de venta real -- ver activarReservaTemporal()) el countdown
+                     de al lado se quedaría pegado en el valor con el que se montó la primera
+                     vez en vez de reflejar los 10 min frescos de la renovación. Con la key
+                     cambiando, Livewire desmonta y remonta este bloque con reservationSeconds
+                     ya recién calculado del lado del servidor (stockReservationSecondsRemaining()).
+
+                     Este x-data vive acá (junto al título, no junto al acordeón "Productos" como
+                     antes) para que "Stock reservado por: mm:ss" quede siempre pegado al lado
+                     derecho de "Resumen de compra" -- mismo lugar en los 3 steps (Entrega/Pago
+                     acá, y ver cart-component.blade.php para Carro). El hold ya existe desde
+                     Carro (ver CartComponent::activarReservaInicial()), así que a diferencia de
+                     antes esto NO está limitado a $stage === 'pago' -- se muestra en cualquier
+                     stage mientras haya una reserva activa de esta sesión (ver el @if de abajo). --}}
+            <div class="d-flex align-items-center justify-content-between mb-4"
+                wire:key="resumen-header-{{ $stage }}" x-data="{
+                    reservationSeconds: {{ $this->stockReservationSecondsRemaining() }},
+                    reservationInterval: null,
+                    // mm:ss, nunca negativo -- al llegar a 0 el interval se limpia solo (ver
+                    // x-init) y el label se queda fijo en 00:00 en vez de seguir a -1, -2...
+                    reservationLabel() {
+                        const total = Math.max(0, this.reservationSeconds);
+                        const minutos = Math.floor(total / 60).toString().padStart(2, '0');
+                        const segundos = (total % 60).toString().padStart(2, '0');
+                        return minutos + ':' + segundos;
+                    }
+                }"
+                x-init="reservationInterval = setInterval(() => {
+                    if (reservationSeconds > 0) {
+                        reservationSeconds--;
+                    } else {
+                        clearInterval(reservationInterval);
+                    }
+                }, 1000);"
+                {{-- Solo por prolijidad: si Livewire llegara a desmontar este nodo sin pasar
+                         por el wire:key (no debería, pero un setInterval huérfano corriendo contra
+                         un componente Alpine ya destruido es el tipo de fuga que vale la pena
+                         cortar barato). --}}
+                x-on:alpine:destroy.window="clearInterval(reservationInterval)">
+                <h3 class="fw-semibold mb-0" style="color: #2b170f;">Resumen de compra</h3>
+
+                {{-- Solo si ya existe un hold activo de esta sesión (ver
+                         CartComponent::activarReservaInicial()/Checkout::activarReservaTemporal())
+                         -- ya no depende de $stage, el hold puede estar activo desde Entrega
+                         (llegó así desde Carro) y no solo desde Pago. Sin punto de venta
+                         resoluble (instalación sin ninguna sede marcada) no hay reserva que
+                         mostrar, por eso el @if en vez de mostrarla siempre. --}}
+                @if($this->stockReservationSecondsRemaining() > 0)
+                <span class="checkout-reservation-timer" title="El inventario queda apartado por este tiempo mientras completas la compra">
+                    <span class="checkout-reservation-timer-label">Stock reservado por:</span>
+                    <span class="checkout-reservation-timer-value" x-text="reservationLabel()">{{ sprintf('%02d:%02d', intdiv($this->stockReservationSecondsRemaining(), 60), $this->stockReservationSecondsRemaining() % 60) }}</span>
+                </span>
+                @endif
+            </div>
+            <div class="checkout-card p-4">
+
+                {{-- wire:key atado a $stage: mismo motivo que el bloque de arriba -- productosOpen
+                         se reinicia a cerrado en el remount de Entrega a Pago, no pasa nada, es su
+                         estado inicial normal de todas formas. --}}
+                <div class="mb-4" wire:key="productos-accordion-{{ $stage }}" x-data="{
+                        {{-- Abierto de entrada cuando hay Alerta Estática (ver $stockIssues más
+                                 abajo) -- así el fade-out/odómetro que dispara "Aceptar nuevo total"
+                                 (ver checkoutAnimarAjusteStock() en el <script> del final) ya son
+                                 visibles sin que el cliente tenga que abrir el acordeón él mismo. --}}
+                        productosOpen: {{ ! empty($stockIssues) ? 'true' : 'false' }},
+                    }">
+                    <button type="button" @click="productosOpen = !productosOpen" class="d-flex align-items-center justify-content-between w-100 border-0 bg-transparent p-0 text-start">
+                        <span class="fw-semibold text-dark text-nowrap">Productos ({{ count($cartItems) }})</span>
+                        <span class="d-flex align-items-center gap-2 ms-2">
+                            <i class="fas fa-chevron-down btn-change-selection-icon text-muted" :class="{ 'is-open': productosOpen }"></i>
+                        </span>
+                    </button>
+
+                    <div x-show="productosOpen" x-collapse>
+                        @foreach($cartItems as $item)
+                        {{-- wire:key estable (antes no tenía) + data-checkout-product-row: sin
+                                 esto, morphdom podía confundir filas al quitar una del medio de la
+                                 lista, y checkoutAnimarAjusteStock() (ver <script> del final) no
+                                 tendría un selector confiable para difuminarla ANTES de llamar a
+                                 aceptarNuevoTotal(). data-checkout-odometer-qty/-subtotal: el mismo
+                                 script los usa para animar la cantidad/precio de un ítem con stock
+                                 parcial (ver Checkout::stockIssuesAdjustmentsParaJs()) desde su valor
+                                 ACTUAL (el que ya está en pantalla) hasta el valor final ya calculado
+                                 en el servidor. --}}
+                        <div class="d-flex align-items-center mt-3 pb-3 border-bottom checkout-product-row"
+                            wire:key="checkout-producto-{{ $item['cart_key'] }}"
+                            data-checkout-product-row="{{ $item['cart_key'] }}">
+                            <div style="width: 60px; height: 60px; flex-shrink: 0;">
+                                <img src="{{ asset($item['image']) }}" alt="{{ $item['name'] }}" class="rounded w-100 h-100" style="object-fit: cover;">
                             </div>
-                            @endforeach
+                            <div class="ms-3 checkout-product-name-col">
+                                <x-truncate-tooltip :text="$item['name']" class="mb-0 fw-semibold checkout-product-name" />
+                                <small class="text-muted d-block" style="font-size: var(--text-sm);">
+                                    @if($item['variant'])
+                                    Presentación: {{ $item['variant'] }} &middot; Cant: <span data-checkout-odometer-qty="{{ $item['cart_key'] }}">{{ $item['qty'] }}</span> Und.
+                                    @else
+                                    Cant: <span data-checkout-odometer-qty="{{ $item['cart_key'] }}">{{ $item['qty'] }}</span> Und.
+                                    @endif
+                                </small>
+                            </div>
+                            <span class="text-nowrap ms-2 checkout-product-price">
+                                <span class="fw-semibold" data-checkout-odometer-subtotal="{{ $item['cart_key'] }}">S/ {{ number_format($item['price'] * $item['qty'], 2) }}</span>
+                                @if($item['original_price'] > $item['price'])
+                                <span class="product-card-old-price">S/ {{ number_format($item['original_price'] * $item['qty'], 2) }}</span>
+                                @endif
+                            </span>
                         </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="order-summary-totals">
+                    {{-- "Subtotal" es la suma SIN descuento (totalProductosOriginal()), no
+                         $subtotal (que ya viene con el descuento por producto aplicado) --
+                         mismo criterio que /carrito (CartComponent::$originalTotal, ver
+                         cart-component.blade.php). El descuento se resta aparte en la línea
+                         de abajo, para que el usuario vea de dónde sale el ahorro. --}}
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Subtotal</span>
+                        <span class="fw-medium text-dark">S/ {{ number_format($this->totalProductosOriginal(), 2) }}</span>
                     </div>
 
-                    <div class="order-summary-totals">
-                        <div class="d-flex justify-content-between mb-2">
-                            <span class="text-muted">Subtotal</span>
-                            <span class="fw-medium text-dark">S/ {{ number_format($subtotal, 2) }}</span>
-                        </div>
+                    {{-- Suma de los descuentos por producto (precio original vs. precio con
+                         descuento de cada ítem -- mismo cálculo que el tachado del acordeón
+                         "Productos (N)" de arriba, ver totalProductosOriginal()). En los dos
+                         steps (Entrega y Pago) -- este bloque de totales es compartido entre
+                         ambos. Distinto del descuento de "Cupón" de más abajo -- ese es
+                         aparte, sobre el subtotal ya con estos descuentos aplicados. --}}
+                    @if($this->totalProductosOriginal() > $subtotal)
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Descuento</span>
+                        <span class="fw-medium text-success">-S/ {{ number_format($this->totalProductosOriginal() - $subtotal, 2) }}</span>
+                    </div>
+                    @endif
 
-                        {{-- Envío/Promoción: se recalculan al cambiar dirección, opción de entrega, o
+                    {{-- Envío/Promoción: se recalculan al cambiar dirección, opción de entrega, o
                              guardar una dirección nueva -- durante ese recálculo se oculta el monto
                              (viejo o nuevo) y se muestra un skeleton, para no parpadear un valor que
                              luego cambia (ver Checkout::promocionEnvioGratis()). --}}
-                        <div wire:loading.remove wire:target="deliveryOption,selectedAddressId,guardarNuevaDireccion">
-                            <div class="d-flex justify-content-between {{ $this->promocionEnvioGratis() > 0 ? 'mb-2' : 'mb-3 pb-3 border-bottom' }}">
-                                <span class="text-muted">Envío</span>
-                                <span class="fw-medium {{ $costoEnvio > 0 ? 'text-dark' : 'text-success' }}">{{ $costoEnvio > 0 ? 'S/ ' . number_format($costoEnvio, 2) : 'Gratis' }}</span>
+                    <div wire:loading.remove wire:target="deliveryOption,selectedAddressId,guardarNuevaDireccion">
+                        <div class="d-flex justify-content-between {{ $this->promocionEnvioGratis() > 0 ? 'mb-2' : 'mb-3 pb-3 border-bottom' }}">
+                            <span class="text-muted">Envío</span>
+                            <span class="fw-medium {{ $costoEnvio > 0 ? 'text-dark' : 'text-success' }}">{{ $costoEnvio > 0 ? 'S/ ' . number_format($costoEnvio, 2) : 'Gratis' }}</span>
+                        </div>
+                        @if($this->promocionEnvioGratis() > 0)
+                        <div class="d-flex justify-content-between mb-3 pb-3 border-bottom">
+                            <span class="text-success">Promoción de envío GRATUITO</span>
+                            <span class="fw-medium text-success">-S/ {{ number_format($this->promocionEnvioGratis(), 2) }}</span>
+                        </div>
+                        @endif
+                    </div>
+
+                    @if($couponDiscount > 0)
+                    <div class="d-flex justify-content-between mb-3 pb-3 border-bottom">
+                        <span class="text-success">Cupón "{{ $appliedCouponCode }}"</span>
+                        <span class="fw-medium text-success">-S/ {{ number_format($couponDiscount, 2) }}</span>
+                    </div>
+                    @endif
+
+                    <div wire:loading.block wire:target="deliveryOption,selectedAddressId,guardarNuevaDireccion" class="mb-3 pb-3 border-bottom">
+                        <div class="d-flex justify-content-between mb-2">
+                            <div class="skeleton" style="height: 14px; width: 60px;"></div>
+                            <div class="skeleton" style="height: 14px; width: 70px;"></div>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <div class="skeleton" style="height: 14px; width: 170px;"></div>
+                            <div class="skeleton" style="height: 14px; width: 80px;"></div>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between mb-4">
+                        <span class="fw-semibold text-dark">Total a Pagar</span>
+                        <span class="fw-bold text-dark">S/ {{ number_format($total, 2) }}</span>
+                    </div>
+
+                    @if($stage === 'pago')
+                    <div wire:key="resumen-pago">
+                        <div class="mb-4 pb-4 border-bottom">
+                            <label class="fw-semibold text-dark mb-2 d-block">Cupón de descuento</label>
+                            @if($appliedCouponCode)
+                            <div class="coupon-applied-card">
+                                <div class="coupon-applied-icon">
+                                    <i class="fas fa-check" aria-hidden="true"></i>
+                                </div>
+                                <div class="coupon-applied-info">
+                                    <span class="coupon-applied-code">{{ $appliedCouponCode }}</span>
+                                    <span class="coupon-applied-discount">Ganaste un descuento de {{ $this->cuponDescuentoTexto() }}</span>
+                                </div>
+                                <button type="button" wire:click="quitarCupon" wire:loading.attr="disabled" wire:target="quitarCupon" class="coupon-applied-remove" aria-label="Quitar cupón">
+                                    <x-icon-trash />
+                                </button>
                             </div>
-                            @if($this->promocionEnvioGratis() > 0)
-                            <div class="d-flex justify-content-between mb-3 pb-3 border-bottom">
-                                <span class="text-success">Promoción de envío GRATUITO</span>
-                                <span class="fw-medium text-success">-S/ {{ number_format($this->promocionEnvioGratis(), 2) }}</span>
+                            @else
+                            <div x-data="{ hasText: {{ $couponCode !== '' ? 'true' : 'false' }} }">
+                                <div class="d-flex gap-2">
+                                    <div class="coupon-input-wrap flex-grow-1">
+                                        <input type="text" wire:model="couponCode" wire:keydown.enter.prevent="aplicarCupon" placeholder="Ingresa el código" maxlength="50"
+                                            oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
+                                            x-on:input="hasText = $event.target.value.length > 0"
+                                            :class="{ 'is-invalid': hasText && @js($errors->has('couponCode')) }"
+                                            class="form-control coupon-input">
+                                        <div class="coupon-input-icons">
+                                            <button type="button" x-show="hasText" x-cloak x-on:click="hasText = false" wire:click="$set('couponCode', '')" class="coupon-input-clear-btn" aria-label="Limpiar cupón">
+                                                <i class="fas fa-times"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <button type="button" wire:click="aplicarCupon" wire:loading.attr="disabled" wire:target="aplicarCupon" class="btn btn-coupon-apply text-nowrap">
+                                        <span wire:loading.remove wire:target="aplicarCupon">Aplicar</span>
+                                        <span wire:loading.flex wire:target="aplicarCupon" class="align-items-center gap-2">
+                                            <span class="btn-coupon-apply-spinner"></span>
+                                        </span>
+                                    </button>
+                                </div>
+                                @error('couponCode') <span class="text-danger small fw-medium d-block mt-2" x-show="hasText" x-cloak>{{ $message }}</span> @enderror
                             </div>
                             @endif
                         </div>
 
-                        @if($couponDiscount > 0)
-                        <div class="d-flex justify-content-between mb-3 pb-3 border-bottom">
-                            <span class="text-success">Cupón "{{ $appliedCouponCode }}"</span>
-                            <span class="fw-medium text-success">-S/ {{ number_format($couponDiscount, 2) }}</span>
+                        <div class="mb-4">
+
+                            @if(! auth()->check() || ! auth()->user()->wants_promotions)
+                            <div class="legal-option-container">
+                                <input type="checkbox" id="promoCheck" class="custom-legal-checkbox" wire:model="acceptPromos">
+                                <label for="promoCheck" class="legal-label-text m-0">
+                                    Autorizo el envío de promociones personalizadas y ofertas especiales, así como que se me informe sobre la marca, productos y eventos de Herrera.
+                                </label>
+                            </div>
+                            @endif
+                        </div>
+
+                        <p class="text-muted small text-center mb-3" style="line-height: 20px;">
+                            Al hacer clic en "Finalizar pedido", confirmas que has leído y aceptas los <a href="{{ route('terminos') }}" target="_blank" class="text-nowrap">Términos y Condiciones</a> de Herrera.
+                        </p>
+
+                        {{-- Alerta Estática de problema de stock (chequeo DURO, ver
+                                 $stockIssues/revalidarStock(), corre al entrar a este Step -- ver
+                                 irAPago() -- y de nuevo si "Finalizar pedido" falla) -- UN solo
+                                 mensaje fijo según el escenario (stockIssuesSummaryMessage(): un
+                                 producto agotado / varios agotados / uno con stock parcial / varios
+                                 con stock parcial / mixto), no un resumen itemizado fila por fila
+                                 como antes. UN solo botón "Aceptar nuevo total" (aceptarNuevoTotal())
+                                 resuelve TODOS los problemas de una vez, sin importar cuántos sean.
+
+                                 checkoutAnimarAjusteStock() (ver <script> al final del archivo) corre
+                                 ANTES de llamar al servidor: difumina los productos agotados y anima
+                                 la cantidad/precio de los parciales en el acordeón "Productos (N)" de
+                                 arriba (@js(...) les pasa las claves/valores ya calculados en el
+                                 servidor -- $stockIssuesOutOfStockKeys()/$stockIssuesAdjustmentsParaJs()
+                                 -- así el cliente ya sabe hacia dónde animar sin esperar la respuesta).
+                                 El total se recalcula recién cuando esa respuesta llega, después de
+                                 que la animación ya terminó (ver el setTimeout en @click de abajo). --}}
+                        @if(! empty($stockIssues))
+                        <div class="cart-stock-alert-summary mb-3">
+                            {{-- Sin .cart-stock-alert-icon (el circulito con el ícono de
+                                     exclamación que sí usa el resumen itemizado de antes / el de
+                                     /carrito): el mensaje YA arranca con el emoji ⚠️, un segundo
+                                     ícono de advertencia al lado sería redundante acá. --}}
+                            <div class="cart-stock-alert">
+                                <span class="cart-stock-alert-text">{{ $this->stockIssuesSummaryMessage() }}</span>
+                            </div>
+                            <button type="button" class="cart-stock-alert-action"
+                                @click="
+                                    window.checkoutAnimarAjusteStock($el, @js($this->stockIssuesOutOfStockKeys()), @js($this->stockIssuesAdjustmentsParaJs()));
+                                    $el.disabled = true;
+                                    $el.textContent = 'Actualizando…';
+                                    setTimeout(() => $wire.aceptarNuevoTotal(), 520);
+                                ">
+                                Aceptar nuevo total
+                            </button>
                         </div>
                         @endif
 
-                        <div wire:loading.block wire:target="deliveryOption,selectedAddressId,guardarNuevaDireccion" class="mb-3 pb-3 border-bottom">
-                            <div class="d-flex justify-content-between mb-2">
-                                <div class="skeleton" style="height: 14px; width: 60px;"></div>
-                                <div class="skeleton" style="height: 14px; width: 70px;"></div>
-                            </div>
-                            <div class="d-flex justify-content-between">
-                                <div class="skeleton" style="height: 14px; width: 170px;"></div>
-                                <div class="skeleton" style="height: 14px; width: 80px;"></div>
-                            </div>
+                        {{-- Habilitado solo cuando la verificación del método de pago activo está
+                             completa (requires_proof/verification_code_length por método, ver
+                             App\Models\PaymentMethod y Checkout::configPagoParaJs()) -- se evalúa con
+                             $wire en el cliente (Alpine) para que reaccione al tipear sin esperar un
+                             roundtrip al servidor. Antes era un if/else fijo por 'yape'/'plin'/'bcp'/'bbva'
+                             hardcodeado acá mismo. @disabled($stockIssues no vacío): respaldo
+                             server-side -- mientras quede al menos un producto con problema de
+                             stock sin resolver (Eliminar/Ajustar), no se puede reintentar. --}}
+                        <button type="button" wire:click="procesarPedido" wire:loading.attr="disabled" wire:target="procesarPedido"
+                            x-bind:disabled="(() => {
+                                const cfg = (@js($this->configPagoParaJs()))[$wire.metodoPago] || null;
+                                if (! cfg) return true;
+                                if (cfg.requiresProof && ! $wire.paymentProof) return true;
+                                if (cfg.codeLength && $wire.verificationCode.filter(d => d !== '').length < cfg.codeLength) return true;
+                                return false;
+                            })()"
+                            @disabled(! empty($stockIssues))
+                            class="btn-step-advance w-100 d-flex justify-content-center align-items-center gap-2 py-3 fw-semibold">
+                            <span wire:loading.remove wire:target="procesarPedido">
+                                Finalizar pedido
+                            </span>
+                            <span wire:loading.flex wire:target="procesarPedido" class="align-items-center gap-2">
+                                <span class="btn-step-advance-spinner"></span> Generando pedido
+                            </span>
+                        </button>
+
+                        {{-- Red de seguridad genérica: procesarPedido() valida/atrapa varios
+                             casos (nombres/apellidos/correo re-validados como respaldo, método
+                             de pago inexistente, stock insuficiente vía InsufficientStockException
+                             -- ver addError('cartItems', ...) en Checkout::procesarPedido()) que
+                             hasta ahora NO tenían ningún @error() en esta vista: el botón volvía
+                             a su estado normal sin ningún indicio visible de qué falló (bug
+                             reportado: "se queda en Generando pedido... o vuelve al estado
+                             anterior, sin avanzar", consola limpia, sin pedido creado). Este
+                             bloque no reemplaza los @error() específicos de arriba (dirección,
+                             código, captura, cupón) -- los sigue mostrando la validación
+                             `validate()` normal de Livewire -- solo cubre los que no tenían
+                             ningún campo visible al que atarse. --}}
+                        @if($errors->any())
+                        <div class="alert alert-danger mt-3 mb-0 small" role="alert">
+                            @foreach($errors->all() as $error)
+                            <div>{{ $error }}</div>
+                            @endforeach
                         </div>
-                        <div class="d-flex justify-content-between mb-4">
-                            <span class="fw-semibold text-dark">Total a Pagar</span>
-                            <span class="fw-bold text-dark">S/ {{ number_format($total, 2) }}</span>
-                        </div>
-
-                        @if($stage === 'pago')
-                        <div wire:key="resumen-pago">
-                            <div class="mb-4 pb-4 border-bottom">
-                                <label class="fw-semibold text-dark mb-2 d-block">Cupón de descuento</label>
-                                @if($appliedCouponCode)
-                                <div class="d-flex align-items-center justify-content-between p-2 border rounded">
-                                    <span class="text-success"><i class="fas fa-tag me-1"></i> "{{ $appliedCouponCode }}" aplicado</span>
-                                    <button type="button" wire:click="quitarCupon" wire:loading.attr="disabled" wire:target="quitarCupon" class="btn btn-link btn-sm text-danger p-0">Quitar</button>
-                                </div>
-                                @else
-                                <div x-data="{ hasText: {{ $couponCode !== '' ? 'true' : 'false' }} }">
-                                    <div class="d-flex gap-2">
-                                        <div class="coupon-input-wrap flex-grow-1">
-                                            <input type="text" wire:model="couponCode" wire:keydown.enter.prevent="aplicarCupon" placeholder="Ingresa el código" maxlength="50"
-                                                oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
-                                                x-on:input="hasText = $event.target.value.length > 0"
-                                                :class="{ 'is-invalid': hasText && @js($errors->has('couponCode')) }"
-                                                class="form-control coupon-input">
-                                            <div class="coupon-input-icons">
-                                                <button type="button" x-show="hasText" x-cloak x-on:click="hasText = false" wire:click="$set('couponCode', '')" class="coupon-input-clear-btn" aria-label="Limpiar cupón">
-                                                    <i class="fas fa-times"></i>
-                                                </button>
-                                            </div>
-                                        </div>
-                                        <button type="button" wire:click="aplicarCupon" wire:loading.attr="disabled" wire:target="aplicarCupon" class="btn btn-coupon-apply text-nowrap">
-                                            <span wire:loading.remove wire:target="aplicarCupon">Aplicar</span>
-                                            <span wire:loading.flex wire:target="aplicarCupon" class="align-items-center gap-2">
-                                                <span class="btn-coupon-apply-spinner"></span>
-                                            </span>
-                                        </button>
-                                    </div>
-                                    @error('couponCode') <span class="text-danger small fw-medium d-block mt-2" x-show="hasText" x-cloak>{{ $message }}</span> @enderror
-                                </div>
-                                @endif
-                            </div>
-
-                            <div class="mb-4">
-
-                                @if(! auth()->check() || ! auth()->user()->wants_promotions)
-                                <div class="legal-option-container">
-                                    <input type="checkbox" id="promoCheck" class="custom-legal-checkbox" wire:model="acceptPromos">
-                                    <label for="promoCheck" class="legal-label-text m-0">
-                                        Autorizo el envío de promociones personalizadas y ofertas especiales, así como que se me informe sobre la marca, productos y eventos de Herrera.
-                                    </label>
-                                </div>
-                                @endif
-                            </div>
-
-                            <p class="text-muted small text-center mb-3" style="line-height: 20px;">
-                                Al hacer clic en "Finalizar pedido", confirmas que has leído y aceptas los <a href="{{ route('terminos') }}" target="_blank" class="text-nowrap">Términos y Condiciones</a> de Herrera.
-                            </p>
-
-                            {{-- Habilitado solo cuando la verificación del método de pago activo está
-                             completa (Yape: 3 dígitos + captura; Plin: captura; BCP/BBVA: 8 dígitos)
-                             -- se evalúa con $wire en el cliente (Alpine) para que reaccione al tipear
-                             sin esperar un roundtrip al servidor. --}}
-                            <button type="button" wire:click="procesarPedido" wire:loading.attr="disabled" wire:target="procesarPedido"
-                                x-bind:disabled="
-                                ($wire.metodoPago === 'yape' && (! $wire.paymentProof || $wire.yapeCode.filter(d => d !== '').length < 3))
-                                || ($wire.metodoPago === 'plin' && ! $wire.paymentProof)
-                                || (['bcp', 'bbva'].includes($wire.metodoPago) && $wire.operationCode.filter(d => d !== '').length < 8)
-                            "
-                                class="btn-step-advance w-100 d-flex justify-content-center align-items-center gap-2 py-3 fw-semibold">
-                                <span wire:loading.remove wire:target="procesarPedido">
-                                    Finalizar pedido
-                                </span>
-                                <span wire:loading.flex wire:target="procesarPedido" class="align-items-center gap-2">
-                                    <span class="btn-step-advance-spinner"></span> Generando pedido
-                                </span>
-                            </button>
-                        </div>
-
-                        <p class="text-center text-muted small mt-3 mb-0">
-                            Al hacer clic, procesaremos tu compra y abriremos WhatsApp para validar tu pago y envío.
-                        </p>
+                        @endif
                     </div>
+
+                    <p class="text-center text-muted small mt-3 mb-0">
+                        Al hacer clic, procesaremos tu compra y abriremos WhatsApp para validar tu pago y envío.
+                    </p>
                     @else
                     <div wire:key="resumen-entrega">
                         <button type="button" wire:click="irAPago" wire:loading.attr="disabled" wire:target="irAPago" class="btn-step-advance w-100 d-flex justify-content-center align-items-center gap-2 py-3 fw-semibold">
@@ -1706,37 +2153,160 @@
                             </span>
                         </button>
                     </div>
+                    @endif
                 </div>
-                @endif
             </div>
         </div>
     </div>
-    @endif
+</div>
+@endif
 
-    <script>
-        // Al pasar de Pago (Step 3) a la pantalla de éxito (Step 4), resetea el scroll --
-        // sin esto, si el usuario llegó a "Finalizar pedido" habiendo scrolleado hacia
-        // abajo en el formulario de pago, la pantalla de éxito se renderiza en el mismo
-        // scroll y el título "¡Pedido Recibido!" queda tapado arriba, fuera de vista.
-        // El doble requestAnimationFrame es necesario porque el timeline padre (en
-        // /carrito, ver cart-component.blade.php) también escucha 'order-placed' y
-        // cambia de step -- si scrolleamos antes de que ese segundo render termine,
-        // el navbar sticky-top vuelve a tapar el título cuando el layout crece después.
-        window.addEventListener('order-placed', () => {
+{{-- @script/@endscript (Livewire 3), NO un <script> plano: este componente puede
+     montarse de dos formas MUY distintas -- (a) /checkout como página completa,
+     donde un <script> normal se ejecuta igual que cualquier otro porque el
+     navegador lo parsea junto con el resto del HTML inicial; (b) anidado dentro
+     de CartComponent (/carrito, ver cart-component.blade.php), donde <livewire:checkout>
+     recién aparece en el DOM cuando CartComponent::irAlCheckout() avanza el
+     timeline a Step 2 -- SIN recarga de página, insertado por el morph de
+     Livewire. Un <script> plano insertado así (igual que innerHTML) NUNCA
+     lo ejecuta el navegador -- es una limitación real del DOM, no de Livewire.
+     Bug real encontrado así: window.checkoutAnimarAjusteStock() (más abajo)
+     quedaba undefined en el flujo (b) -- el ÚNICO que usa un cliente real
+     (nadie entra escribiendo /checkout a mano) -- así que el @click de
+     "Aceptar nuevo total" tiraba un TypeError en su primera línea y NINGUNA
+     de las siguientes corría (ni el fade-out, ni el $wire.aceptarNuevoTotal()
+     que de verdad recalcula el total): a los ojos de cualquiera que probara
+     el flujo real, el botón "no hacía nada". @script sí corre en AMBOS casos
+     -- Livewire lo engancha a su propio ciclo de vida de montaje del
+     componente, no al parseo inicial del navegador. --}}
+@script
+<script>
+    // Al pasar de Pago (Step 3) a la pantalla de éxito (Step 4), resetea el scroll --
+    // sin esto, si el usuario llegó a "Finalizar pedido" habiendo scrolleado hacia
+    // abajo en el formulario de pago, la pantalla de éxito se renderiza en el mismo
+    // scroll y el título "¡Pedido Recibido!" queda tapado arriba, fuera de vista.
+    // El doble requestAnimationFrame es necesario porque el timeline padre (en
+    // /carrito, ver cart-component.blade.php) también escucha 'order-placed' y
+    // cambia de step -- si scrolleamos antes de que ese segundo render termine,
+    // el navbar sticky-top vuelve a tapar el título cuando el layout crece después.
+    window.addEventListener('order-placed', () => {
+        requestAnimationFrame(() => {
             requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    window.scrollTo(0, 0);
-                });
+                window.scrollTo(0, 0);
             });
         });
+    });
 
-        document.addEventListener('intento-abrir-whatsapp', (event) => {
-            const url = event.detail.link;
-            // Intentamos abrir en pestaña nueva.
-            // Si el navegador lo bloquea, el usuario ya estará viendo la pantalla de Éxito con el botón manual.
-            setTimeout(() => {
-                window.open(url, '_blank');
-            }, 100);
+    // Al elegir una dirección del listado ("Elegir otra dirección"), el panel se
+    // colapsa (showAddressSwitcher vuelve a false) y el card de "Información de
+    // entrega" encoge de golpe -- sin esto, si el usuario había scrolleado hasta
+    // el fondo de la grilla de direcciones, el scroll se queda donde estaba y
+    // termina mirando contenido que ya no corresponde (o espacio vacío) en vez
+    // de volver a ver el resumen de la dirección elegida.
+    //
+    // irArriba() setea documentElement.scrollTop Y body.scrollTop (no solo
+    // window.scrollTo) porque distintos navegadores/doctypes leen el scroll de
+    // la página de uno u otro -- fijar los dos es lo que de verdad garantiza
+    // llegar a 0 en todos, en vez de quedarse a mitad de camino.
+    //
+    // El doble requestAnimationFrame espera a que termine el morph de Livewire,
+    // pero recalcularEntregaDesdeDireccion() puede seguir empujando el layout un
+    // instante más (costo de envío, opciones de entrega) -- el setTimeout de
+    // refuerzo vuelve a aplicar el scroll después de ese reflow tardío, que es
+    // justo lo que hacía que el scroll subiera pero no llegara a la posición 0.
+    window.addEventListener('address-selected', () => {
+        const irArriba = () => {
+            document.documentElement.scrollTop = 0;
+            document.body.scrollTop = 0;
+            window.scrollTo(0, 0);
+        };
+
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                irArriba();
+                setTimeout(irArriba, 60);
+            });
         });
-    </script>
+    });
+
+    document.addEventListener('intento-abrir-whatsapp', (event) => {
+        const url = event.detail.link;
+        // Intentamos abrir en pestaña nueva.
+        // Si el navegador lo bloquea, el usuario ya estará viendo la pantalla de Éxito con el botón manual.
+        setTimeout(() => {
+            window.open(url, '_blank');
+        }, 100);
+    });
+
+    // Alertas Estáticas de stock (Step 3, botón "Aceptar nuevo total" -- ver
+    // Checkout::aceptarNuevoTotal()/stockIssuesOutOfStockKeys()/
+    // stockIssuesAdjustmentsParaJs()): función global (no un método dentro de
+    // un x-data puntual) porque el botón vive en un lugar distinto del árbol
+    // al acordeón "Productos (N)" que tiene que animar (son hermanos lejanos
+    // dentro de .checkout-card, no hay un x-data común entre ambos sin
+    // envolver de más) -- document.querySelector con los data-* de cada fila
+    // del bucle de arriba alcanza para encontrarlas sin necesitar ese
+    // ancestro compartido.
+    //
+    // outOfStockKeys/adjustments llegan ya resueltos desde el servidor -- el
+    // atributo "click" del botón de arriba los recalcula en CADA render
+    // (mismo mecanismo de Blade que ya usa el resto del archivo para
+    // embeber datos PHP en un atributo Alpine), así que nunca quedan
+    // desactualizados aunque este bloque de script no se re-ejecute en cada
+    // morph -- esa lectura dinámica vive en el atributo del botón, no acá.
+    //
+    // Difumina ('out') / anima cantidad+precio ('partial') EN PARALELO, y solo
+    // dsps de que la duración más larga terminó llama a $wire.aceptarNuevoTotal()
+    // (ver el setTimeout en el propio @click) -- el recálculo del Total a Pagar
+    // llega recién en esa respuesta, después de que el cliente ya vio la
+    // animación completa, nunca antes ("Recálculo Post-Animación").
+    window.checkoutAnimarAjusteStock = function (buttonEl, outOfStockKeys, adjustments) {
+        outOfStockKeys.forEach((cartKey) => {
+            const fila = document.querySelector(`[data-checkout-product-row="${cartKey}"]`);
+            if (fila) fila.classList.add('checkout-product-row-fading');
+        });
+
+        Object.keys(adjustments).forEach((cartKey) => {
+            const destino = adjustments[cartKey];
+            const qtyEl = document.querySelector(`[data-checkout-odometer-qty="${cartKey}"]`);
+            const subtotalEl = document.querySelector(`[data-checkout-odometer-subtotal="${cartKey}"]`);
+
+            if (qtyEl) {
+                const desde = parseInt(qtyEl.textContent, 10) || 0;
+                animarNumeroCheckout(qtyEl, desde, destino.qty, false);
+            }
+
+            if (subtotalEl) {
+                const desde = parseFloat(subtotalEl.textContent.replace(/[^\d.]/g, '')) || 0;
+                animarNumeroCheckout(subtotalEl, desde, destino.subtotal, true);
+            }
+        });
+    };
+
+    // "Odómetro": interpola el número mostrado entre "desde" y "hasta" cuadro
+    // a cuadro (requestAnimationFrame, no CSS) -- necesario porque lo que
+    // cambia es el TEXTO de un número (cantidad/precio), no una propiedad
+    // animable por CSS como opacity/transform. easeOutCubic (arranca rápido,
+    // desacelera) se siente menos mecánico que una interpolación lineal para
+    // un conteo tan corto.
+    function animarNumeroCheckout(el, desde, hasta, esMoneda) {
+        const duracion = 500;
+        const inicio = performance.now();
+
+        function cuadro(ahora) {
+            const t = Math.min(1, (ahora - inicio) / duracion);
+            const progreso = 1 - Math.pow(1 - t, 3);
+            const valor = desde + (hasta - desde) * progreso;
+
+            el.textContent = esMoneda
+                ? ('S/ ' + valor.toFixed(2))
+                : Math.round(valor).toString();
+
+            if (t < 1) requestAnimationFrame(cuadro);
+        }
+
+        requestAnimationFrame(cuadro);
+    }
+</script>
+@endscript
 </div>

@@ -3,32 +3,60 @@
     'value',
     'label',
     'type' => 'text',
+    'required' => false,
+    // Expresión Alpine cruda (sin comillas propias) para x-bind:maxlength --
+    // ej. "docType === 'DNI' ? 8 : 11". Puede leer cualquier variable del
+    // x-data ancestro (el <form> que envuelve el campo), ya que este
+    // componente vive como scope hijo de ese x-data, no uno aislado.
+    'maxlengthExpr' => null,
+    // JS Alpine crudo que se agrega DESPUÉS del @input nativo (hasValue) --
+    // para comportamiento por-campo (filtrar caracteres, espejar el valor a
+    // una variable del x-data padre, etc.) sin tener que agregar un @prop
+    // nuevo por cada caso de uso. $el/$event.target son el <input> mismo.
+    'extraInput' => null,
+    // Expresión Alpine cruda que evalúa a true cuando el valor actual ES
+    // válido -- puede usar "value" (el valor de ESTE input, espejado más
+    // abajo en cada @input) y/o cualquier variable del x-data ancestro
+    // (docType, password, etc.), igual que maxlengthExpr/extraInput. Si no
+    // se pasa, el default es "obligatorio -> no vacío" / "opcional ->
+    // siempre válido". Esto es SOLO para feedback en vivo en el cliente
+    // (borde rojo + botón "Crear cuenta" deshabilitado) -- la validación
+    // real sigue siendo 100% server-side (rulesFor() en AuthModal), sin
+    // cambios ahí.
+    'validExpr' => null,
+    // Texto ya traducido (__('auth.validation....')) a mostrar cuando el
+    // campo fue tocado (blur) y validExpr da inválido. Si no se pasa, ese
+    // mensaje simplemente no existe y solo se muestra el error real que
+    // devuelva el servidor cuando llegue.
+    'errorMessage' => null,
 ])
+@php
+    $effectiveValidExpr = $validExpr ?? ($required ? "value.trim().length > 0" : 'true');
+@endphp
 {{--
-    Floating label vía ".form-floating" NATIVO de Bootstrap (ya viene en el bundle del
-    proyecto, css/bootstrap.min.css) -- funciona solo con CSS (":placeholder-shown" +
-    selector de hermano), sin JS, siempre que el <input> tenga placeholder=" " y el
-    <label> venga DESPUÉS del input en el DOM. Confirmado en el navegador que type="date"
-    no soporta el atributo placeholder, así que ahí el label queda SIEMPRE arriba/chico en
-    vez de centrado -- es el comportamiento esperado (el propio date picker del navegador
-    ya muestra su placeholder "dd/mm/yyyy"), no un bug.
+    Floating label CUSTOM (no el ".form-floating" nativo de Bootstrap) -- estilo
+    "outlined con notch" (Material): el input mantiene un border completo siempre
+    visible, y el label se posiciona ABSOLUTO sobre esa línea de borde con un fondo
+    igual al del modal para "cortarla" visualmente. El disparador de "arriba/chico"
+    es CSS puro en la mayoría de tipos (":not(:placeholder-shown)" + ":focus-within",
+    ver el bloque de estilos de auth-modal.blade.php) -- "hasValue" + la clase
+    ".has-value" de acá son el respaldo para type="date" (no soporta placeholder,
+    confirmado en el navegador -- por eso el label ahí SIEMPRE queda arriba/chico, comportamiento
+    esperado ya que el propio datepicker muestra su placeholder "dd/mm/yyyy").
 
-    El botón "x" para limpiar SÍ necesita JS -- ":not(:placeholder-shown)" no sirve para
-    decidir cuándo mostrarlo porque nunca aplica en type="date" (ver arriba). "hasValue" es
-    un flag de Alpine que se recalcula en cada @input, no un espejo del valor -- el input
-    real sigue siendo la única fuente de verdad, hasValue solo decide si el botón se ve.
-
-    x-on:switch-onboarding-view / open-onboarding-modal: re-sincroniza hasValue cuando el
-    campo se prellena DESPUÉS del primer render (login existente sin onboarding completo,
-    o "Proceder al pago" desde el carrito) -- sin esto el botón "x" no aparecía en un campo
-    ya prellenado porque nunca disparó su propio evento "input" (mismo tipo de bug que
-    resync() en phone-field.js, ver ese archivo para el caso equivalente del combo de país).
+    "touched" se activa SOLO en @blur (nunca en @input) -- mientras el usuario
+    sigue escribiendo no se le muestra ningún error aunque el valor sea inválido
+    en ese instante; recién al salir del campo se evalúa validExpr para decidir
+    si se pinta en rojo. "value" espeja el input en cada @input (fuente de verdad
+    sigue siendo el <input> real, esto es solo para poder evaluar validExpr en el
+    label/slot de error sin leer el DOM a mano).
 --}}
 <div
-    class="form-floating auth-modal-floating"
-    x-data="{ hasValue: @js($value !== null && $value !== '') }"
-    x-on:switch-onboarding-view.window="$nextTick(() => hasValue = $refs.input.value.length > 0)"
-    x-on:open-onboarding-modal.window="$nextTick(() => hasValue = $refs.input.value.length > 0)"
+    class="auth-modal-floating"
+    x-data="{ hasValue: @js($value !== null && $value !== ''), touched: false, value: @js($value ?? '') }"
+    x-on:switch-onboarding-view.window="$nextTick(() => { hasValue = $refs.input.value.length > 0; value = $refs.input.value; })"
+    x-on:open-onboarding-modal.window="$nextTick(() => { hasValue = $refs.input.value.length > 0; value = $refs.input.value; })"
+    :class="{ 'has-value': hasValue, 'is-invalid': touched && !({{ $effectiveValidExpr }}) }"
 >
     <input
         type="{{ $type }}"
@@ -37,9 +65,12 @@
         id="{{ $model }}"
         class="form-control"
         placeholder=" "
-        @input="hasValue = $event.target.value.length > 0"
+        @if($required) required @endif
+        @if($maxlengthExpr) x-bind:maxlength="{{ $maxlengthExpr }}" @endif
+        @input="value = $event.target.value; hasValue = value.length > 0;{{ $extraInput ? ' ' . $extraInput . ';' : '' }}"
+        @blur="touched = true"
     >
-    <label for="{{ $model }}" title="{{ $label }}">{{ $label }} <span class="text-danger">*</span></label>
+    <label for="{{ $model }}" title="{{ $label }}">{{ $label }} @if($required)<span class="text-danger">*</span>@endif</label>
     <button
         type="button"
         class="btn-clear-field"
@@ -50,10 +81,24 @@
         @click="
             $refs.input.value = '';
             hasValue = false;
+            value = '';
             $refs.input.dispatchEvent(new Event('input', { bubbles: true }));
             $refs.input.dispatchEvent(new Event('blur', { bubbles: true }));
             $refs.input.focus();
         "
     >&times;</button>
+    {{-- Reserva de espacio para la alerta -- SIEMPRE presente (con o sin mensaje
+         dentro) para que los campos de abajo nunca "salten" cuando aparece o
+         desaparece un error. Ver requisito 6 del rediseño y ".auth-modal-error-slot"
+         en auth-modal.blade.php. --}}
+    <div class="auth-modal-error-slot">
+        @if($errorMessage)
+        <template x-if="touched && !({{ $effectiveValidExpr }})">
+            <span class="auth-modal-error"><span class="auth-modal-error-dot"></span>{{ $errorMessage }}</span>
+        </template>
+        @endif
+        @error($model)
+            <span class="auth-modal-error"><span class="auth-modal-error-dot"></span>{{ $message }}</span>
+        @enderror
+    </div>
 </div>
-@error($model) <span class="text-danger small">{{ $message }}</span> @enderror

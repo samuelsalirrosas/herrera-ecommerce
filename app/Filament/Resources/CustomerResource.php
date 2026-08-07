@@ -79,6 +79,21 @@ class CustomerResource extends Resource
                             ->label('Teléfono')
                             ->placeholder('—'),
 
+                        TextEntry::make('doc_type')
+                            ->label('Tipo de Documento')
+                            ->formatStateUsing(fn (?string $state) => match ($state) {
+                                'DNI' => 'DNI',
+                                'RUC' => 'RUC',
+                                'PASAPORTE' => 'Pasaporte',
+                                default => $state,
+                            })
+                            ->placeholder('—'),
+
+                        TextEntry::make('doc_number')
+                            ->label('N° de Documento')
+                            ->copyable()
+                            ->placeholder('—'),
+
                         TextEntry::make('birth_date')
                             ->label('Fecha de Nacimiento')
                             ->date()
@@ -139,6 +154,23 @@ class CustomerResource extends Resource
                 TextColumn::make('phone')
                     ->label('Teléfono')
                     ->placeholder('—'),
+
+                TextColumn::make('doc_type')
+                    ->label('Tipo Doc.')
+                    ->formatStateUsing(fn (?string $state) => match ($state) {
+                        'DNI' => 'DNI',
+                        'RUC' => 'RUC',
+                        'PASAPORTE' => 'Pasaporte',
+                        default => $state,
+                    })
+                    ->placeholder('—')
+                    ->toggleable(),
+
+                TextColumn::make('doc_number')
+                    ->label('N° Documento')
+                    ->searchable()
+                    ->placeholder('—')
+                    ->toggleable(),
 
                 TextColumn::make('google_id')
                     ->label('Registro')

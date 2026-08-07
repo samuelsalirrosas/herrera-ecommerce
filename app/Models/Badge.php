@@ -24,6 +24,27 @@ class Badge extends Model
     public $translatable = ['name'];
 
     /**
+     * Respaldo a nivel de modelo: el catálogo de badges solo admite 3
+     * combinaciones grupo+color (ver formulario en BadgeResource, que ya
+     * restringe las opciones del select según el grupo). Este hook cubre los
+     * flujos que no pasan por ese formulario -- seeders, tinker, imports
+     * futuros, o un cambio directo en BD -- mismo patrón que
+     * Product::booted().
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (self $badge) {
+            if ($badge->group === 'principal' && $badge->color_variant === 'info') {
+                throw new \InvalidArgumentException('Un badge Principal no puede usar el color Info (solo Default o Special).');
+            }
+
+            if ($badge->group === 'secundario' && $badge->color_variant !== 'info') {
+                throw new \InvalidArgumentException('Un badge Secundario solo puede usar el color Info.');
+            }
+        });
+    }
+
+    /**
      * Clase CSS del badge. "Principal" usa la versión normal (badge-{variant}),
      * "Secundario" usa la versión pastel (badge-{variant}-soft) -- ver style.css.
      */

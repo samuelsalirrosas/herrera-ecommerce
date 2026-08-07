@@ -2,16 +2,20 @@
 
 namespace App\Models;
 
+use App\Services\Inventory\StockService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Laravel\Scout\Searchable;
 use Spatie\Translatable\HasTranslations;
 
 class Product extends Model
 {
     use HasFactory;
     use HasTranslations;
+    use Searchable;
 
     protected $guarded = [];
     protected $casts = [
@@ -77,11 +81,83 @@ class Product extends Model
                 }
             }
         });
+
+        // Crea (sin pisar) las filas de stock en 0 para cada variante × punto de
+        // venta activo -- así un producto nuevo, o uno al que se le agrega una
+        // presentación nueva, queda listo para recibir su primera "Entrada" de
+        // stock sin que el admin tenga que crearla a mano. Ver StockService,
+        // firstOrCreate() adentro no pisa saldos existentes.
+        static::saved(function (self $product) {
+            app(StockService::class)->initializeForProduct($product);
+        });
     }
 
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * Nombre del índice en el motor de búsqueda (Scout) -- ver
+     * config/scout.php ("meilisearch.index-settings.products") para las
+     * searchable/filterable/sortable attributes, y SearchController para el
+     * consumo desde el buscador del navbar.
+     */
+    public function searchableAs(): string
+    {
+        return 'products';
+    }
+
+    /**
+     * Solo se indexan productos activos -- evita que aparezcan en el
+     * buscador productos despublicados desde Filament. shouldBeSearchable()
+     * corre en cada save/delete (ver Searchable::searchIndexShouldBeUpdated
+     * en el paquete), así que un producto que pasa a is_active=false se
+     * remueve del índice automáticamente, sin necesidad de un job aparte.
+     */
+    public function shouldBeSearchable(): bool
+    {
+        return (bool) $this->is_active;
+    }
+
+    /**
+     * Documento indexado en Meilisearch. Trae todo lo que necesita la tarjeta
+     * de resultado del buscador (imagen, precio, categoría) para no tener que
+     * volver a golpear la base de datos por cada resultado -- el trade-off es
+     * que un cambio de precio/imagen no se refleja en el buscador hasta el
+     * próximo save() del producto (Scout reindexa automáticamente en cada
+     * save, así que en la práctica es inmediato).
+     *
+     * "name"/"description" indexan el español (idioma fuente, siempre
+     * completo); "name_en"/"description_en" el inglés cuando existe, para que
+     * buscar en cualquiers de los dos idiomas encuentre el producto sin
+     * depender del locale activo en el momento de indexar (ver
+     * config/scout.php, ambos campos están en "searchableAttributes").
+     */
+    public function toSearchableArray(): array
+    {
+        $image = $this->image
+            ?: (is_array($this->images) ? ($this->images[0] ?? null) : null);
+
+        return [
+            'id' => $this->id,
+            'name' => $this->getTranslation('name', 'es'),
+            'name_en' => $this->getTranslation('name', 'en'),
+            'description' => $this->getTranslation('description', 'es'),
+            'description_en' => $this->getTranslation('description', 'en'),
+            'slug' => $this->slug,
+            'price' => $this->catalogPriceInfo()['price'],
+            'price_from' => $this->catalogPriceInfo()['from'],
+            // Suma de stock en todos los puntos de venta (ver Stock/StockService).
+            // Todavía no está en filterableAttributes/sortableAttributes de
+            // config/scout.php -- exponerlo como filtro/orden del buscador público
+            // es un scope aparte, no pedido junto con el módulo de inventario.
+            'stock' => $this->totalStock(),
+            'category' => $this->category?->getTranslation('name', 'es'),
+            'category_id' => $this->category_id,
+            'image_url' => $image ? asset('storage/' . $image) : asset('images/producto-cafe.png'),
+            'is_active' => (bool) $this->is_active,
+        ];
     }
 
     /**
@@ -115,6 +191,42 @@ class Product extends Model
     public function hasVariants(): bool
     {
         return !empty($this->variants) && count($this->variants) > 0;
+    }
+
+    public function stocks(): HasMany
+    {
+        return $this->hasMany(Stock::class);
+    }
+
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
+    }
+
+    /**
+     * Nombres de variante usados como clave de stock (ver Stock::variant_name).
+     * [''] si el producto no tiene variantes -- una sola fila de stock "a nivel
+     * producto" -- o el "name" de cada variante del JSON si sí tiene. Única
+     * fuente de esta lista: StockService y las UIs de inventario la reutilizan
+     * en vez de recorrer $this->variants cada uno por su cuenta.
+     */
+    public function variantNames(): array
+    {
+        if (!$this->hasVariants()) {
+            return [''];
+        }
+
+        return array_map(fn (array $variant) => $variant['name'], $this->variants);
+    }
+
+    /**
+     * Suma de stock en TODOS los puntos de venta y variantes -- usado para el
+     * badge "Stock" del listado de productos en Filament y para el índice de
+     * búsqueda (ver toSearchableArray()).
+     */
+    public function totalStock(): int
+    {
+        return (int) $this->stocks()->sum('quantity');
     }
 
     /**
@@ -257,4 +369,86 @@ class Product extends Model
         return (int) round((($original - $effective) / $original) * 100);
     }
 
+    /**
+     * Todo lo que necesita el modal de vista rápida (variant-picker.blade.php)
+     * para renderizarse 100% en el cliente (Alpine), sin volver a golpear al
+     * servidor -- ver product-add-circle.blade.php, que ya tiene este modelo
+     * cargado (con badges) al armar la card del grid, y despacha esto como
+     * payload de un evento de window puro (NO Livewire.dispatch, eso seguiría
+     * significando un viaje al servidor). Todo el cálculo de negocio
+     * (variantPriceInfo, catalogPriceInfo, discountPercent, orden/clase CSS de
+     * badges) se resuelve ACÁ, una sola vez, en PHP -- el JS del modal solo
+     * muestra estos campos ya resueltos, no reimplementa esta lógica.
+     */
+    public function quickViewPayload(): array
+    {
+        $images = [];
+        if (!empty($this->image)) {
+            $images[] = asset('storage/' . $this->image);
+        }
+        if (!empty($this->images) && is_array($this->images)) {
+            foreach ($this->images as $galleryImg) {
+                $images[] = asset('storage/' . $galleryImg);
+            }
+        }
+        if (empty($images)) {
+            $images[] = asset('images/producto-cafe.png');
+        }
+
+        $mapBadge = fn (Badge $badge) => ['name' => $badge->name, 'cssClass' => $badge->cssClass()];
+
+        // session('cart') es la MISMA fuente de verdad que ya usa todo el
+        // carrito (ver CLAUDE.md) -- se lee directo acá, no se duplica en
+        // ningún estado paralelo, para que cada tarjeta de presentación del
+        // modal pueda mostrar cuánto de ESA variante puntual ya tiene el
+        // cliente agregado (mismo formato de clave "{id}-{variante sin
+        // espacios}" que arma VariantPicker::cartId()).
+        $cart = session('cart', []);
+
+        $variants = array_map(function (array $variant) use ($cart) {
+            $info = $this->variantPriceInfo($variant);
+            $cartId = $this->id . '-' . str_replace(' ', '', $variant['name']);
+
+            return [
+                'name' => $variant['name'],
+                'effective' => $info['effective'],
+                'original' => $info['original'],
+                'hasDiscount' => $info['has_discount'],
+                'discountPercent' => $info['has_discount']
+                    ? static::discountPercent($info['original'], $info['effective'])
+                    : 0,
+                'qtyInCart' => (int) ($cart[$cartId]['qty'] ?? 0),
+            ];
+        }, $this->variants ?? []);
+
+        $catalog = $this->catalogPriceInfo();
+
+        return [
+            'id' => $this->id,
+            'brand' => $this->brand,
+            'name' => $this->name,
+            // Mismo recorte que product-buybox-core.blade.php (Str::limit 160,
+            // sin HTML) -- se resuelve acá para no reimplementar strip_tags/
+            // limit en JS.
+            'descriptionShort' => $this->description
+                ? \Illuminate\Support\Str::limit(strip_tags($this->description), 160)
+                : null,
+            'images' => $images,
+            'principalBadges' => $this->principalBadges->map($mapBadge)->values()->all(),
+            'secundarioBadges' => static::sortBadgesForDisplay($this->secundarioBadges)->take(2)->map($mapBadge)->values()->all(),
+            'hasVariants' => $this->hasVariants(),
+            'variants' => $variants,
+            'catalogFrom' => $catalog['from'],
+            'catalogPrice' => $catalog['price'],
+        ];
+    }
+
+    /**
+     * Alias fino sobre Badge::sortForDisplay() -- evita importar la clase
+     * Badge en el archivo que llama quickViewPayload() solo para esto.
+     */
+    protected static function sortBadgesForDisplay($badges)
+    {
+        return Badge::sortForDisplay($badges);
+    }
 }

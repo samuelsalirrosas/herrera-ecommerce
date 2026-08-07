@@ -85,28 +85,275 @@
             transform: translateY(0);
         }
 
-        /* Floating label: ".form-floating" es de Bootstrap (bundle del proyecto), no se
-           reimplementa acá. Esto solo agrega el botón "x" de limpiar, le hace espacio al
-           input para que el texto no quede debajo del botón, y evita que labels largos
-           ("Fecha de nacimiento *") se envuelvan a 2 líneas y se solapen con el valor en
-           columnas angostas (probado en 375px de ancho -- el label de Bootstrap por
-           default no trunca). Ver components/floating-input.blade.php para el resto. */
-        .auth-modal-floating .form-control {
-            padding-right: 2.25rem;
+        /* Floating label estilo "outlined con notch" (Material) -- YA NO es el
+           ".form-floating" nativo de Bootstrap: los 3 wrappers que usan esta clase
+           (floating-input.blade.php, el <select> de Tipo Doc. acá abajo, y el
+           número de celular en phone-field.blade.php) NO llevan la clase
+           ".form-floating" -- a propósito, se quitó justamente porque Bootstrap
+           define ahí selectores más específicos que los de acá (ej.
+           ".form-floating>.form-control:focus~label", 3 clases de specificity)
+           que pisaban esta regla (solo 2) y dejaban el label mal posicionado o sin
+           reaccionar al foco. Con ".form-floating" afuera, el input mantiene un
+           border completo (los 4 lados, ver convención del proyecto) siempre
+           visible, y el label es position:absolute sobre esa línea, con el mismo
+           fondo del modal detrás para "cortarla". El disparador de "arriba/chico"
+           combina 3 cosas (cualquiera alcanza):
+             1. ":focus-within" -- foco, sin importar el tipo de input, AUNQUE esté
+                vacío (ej. al hacer clic en un campo en blanco).
+             2. ":not(:placeholder-shown)" -- ya tiene contenido, funciona sin JS en
+                text/email/tel/password (todos llevan placeholder=" " o un ejemplo).
+             3. ".has-value" -- respaldo con Alpine para type="date" y el <select>,
+                que no soportan ":placeholder-shown" (confirmado en el navegador).
+           ".auth-modal-floating" es el wrapper del componente floating-input Y del
+           select de Tipo Doc. Y del número de celular dentro del componente
+           phone-field -- los 9 campos del formulario de registro comparten
+           exactamente este estilo. */
+        .auth-modal-floating {
+            position: relative;
+        }
+
+        .auth-modal-floating .form-control,
+        .auth-modal-floating .form-select {
+            height: 52px;
+            padding: 0 2.25rem 0 .9rem;
+            border: 1.5px solid #ced4da;
+            /* 10px, no el .25rem default de Bootstrap -- mismo radius real que ya
+               usa ".form-control" en todo el sitio (public/css/style.css), ver
+               comentario más abajo en ".auth-modal-phone-group". */
+            border-radius: 10px;
+            font-size: .95rem;
+            background-color: var(--color-modal-bg);
+            transition: border-color .15s ease;
+        }
+
+        .auth-modal-floating .form-control:focus,
+        .auth-modal-floating .form-select:focus {
+            border-color: var(--color-primary);
+            box-shadow: none;
+            outline: none;
+        }
+
+        /* Ya no usamos ".form-floating" de Bootstrap (ver más abajo el porqué), así
+           que esto reemplaza su regla ".form-floating>.form-control::placeholder"
+           -- sin ella, el placeholder real del número de celular (un número de
+           ejemplo, ej. "987654321", ver phone-field.blade.php) se vería como texto
+           encima/detrás del label centrado cuando el campo está vacío y sin foco. */
+        .auth-modal-floating .form-control::placeholder {
+            color: transparent;
+        }
+
+        /* type="date" NO respeta el atributo placeholder -- el navegador dibuja
+           su propio formato interno ("dd/mm/aaaa" o similar, según el idioma)
+           SIEMPRE que está vacío, sin importar lo de arriba, y eso se solapaba
+           con el label centrado en reposo. Se apaga con color:transparent
+           mientras esté vacío y sin foco; ":focus" lo devuelve a la vista para
+           que el usuario vea lo que va tecleando, y ".has-value" para cuando ya
+           quedó una fecha elegida y el campo perdió el foco. */
+        .auth-modal-floating input[type="date"] {
+            color: transparent;
+        }
+
+        .auth-modal-floating input[type="date"]:focus,
+        .auth-modal-floating.has-value input[type="date"] {
+            color: inherit;
         }
 
         .auth-modal-floating label {
+            position: absolute;
+            left: .9rem;
+            /* 26px, NO 50% -- "top:50%" se calcula contra el alto TOTAL del
+               wrapper (".auth-modal-floating"), que ya no es solo el input: abajo
+               también vive ".auth-modal-error-slot" (reservado siempre, con o sin
+               mensaje). Con 50% el label quedaba centrado respecto a ese alto
+               combinado (input + slot de error), no respecto al input, y se veía
+               pegado hacia el borde inferior del input en reposo. 26px = mitad
+               exacta de los 52px de alto del input/select -- centra el label
+               contra el input solo, sin importar cuánto mida el slot de abajo. */
+            top: 26px;
+            transform: translateY(-50%);
+            font-size: .95rem;
+            color: #6c757d;
+            pointer-events: none;
+            background: transparent;
+            padding: 0;
+            margin: 0;
+            max-width: calc(100% - 2.5rem);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            max-width: calc(100% - 2.25rem);
-            font-size: .85rem;
+            transition: top .15s ease, left .15s ease, transform .15s ease, font-size .15s ease, color .15s ease, padding .15s ease;
+        }
+
+        /* ":not(:placeholder-shown)" SOLO se agrega para inputs de texto normales
+           (":not([type=date])" los excluye a propósito) -- confirmado en el
+           navegador que tanto type="date" como el select jamás matchean
+           ":placeholder-shown" (no soportan el concepto), así que
+           ":not(:placeholder-shown)" es SIEMPRE verdadero para ambos, y el label
+           quedaba arriba/chico todo el tiempo, ignorando foco y valor real. Por
+           eso date y select dependen 100% de ".has-value" (para el valor
+           elegido) y ":focus-within" (para el foco) -- los mismos 2 triggers que
+           ya cubren a los demás inputs, sin un tercero redundante/roto para ellos. */
+        .auth-modal-floating:focus-within label,
+        .auth-modal-floating .form-control:not([type="date"]):not(:placeholder-shown) ~ label,
+        .auth-modal-floating.has-value label {
+            top: 0;
+            /* .5rem, más a la izquierda que el .9rem de reposo -- para que el
+               notch quede pegado cerca del borde izquierdo del input, no a la
+               misma distancia que el texto centrado de abajo. */
+            left: 0.01rem;
+            transform: translateY(-50%) scale(.82);
+            padding: 0 5px;
+            background: var(--color-modal-bg);
+            color: var(--color-primary);
+        }
+
+        /* Borde + label en rojo -- SOLO cuando "touched" ya está activo (ver
+           floating-input.blade.php/phone-field.blade.php), nunca mientras el
+           usuario sigue escribiendo. */
+        .auth-modal-floating.is-invalid .form-control,
+        .auth-modal-floating.is-invalid .form-select {
+            border-color: #dc3545;
+        }
+
+        .auth-modal-floating.is-invalid:focus-within label,
+        .auth-modal-floating.is-invalid .form-control:not([type="date"]):not(:placeholder-shown) ~ label,
+        .auth-modal-floating.is-invalid.has-value label {
+            color: #dc3545;
+        }
+
+        /* ".auth-modal-error-slot" (el div que envuelve el x-if y la directiva
+           de error del servidor de cada campo) ya NO tiene estilos propios a
+           propósito -- antes reservaba un min-height fijo siempre, con o sin
+           mensaje, para que los campos de
+           abajo no saltaran de posición. Ahora se pidió lo contrario: sin
+           mensaje, el slot debe colapsar a 0 de alto (no dejar hueco vacío), y
+           con mensaje, empujar hacia abajo a los campos siguientes como
+           cualquier contenido normal del documento. El espaciado/padding vive
+           en ".auth-modal-error" en su lugar (el span real, que solo existe en
+           el DOM cuando hay mensaje que mostrar). */
+
+        .auth-modal-error {
+            display: block;
+            margin-top: .25rem;
+            padding: 0 .1rem;
+            /* Una sola línea SIEMPRE -- si un mensaje no entra, se corta con "…"
+               en vez de partirse en 2 líneas (ver lang/es|en/auth.php: los
+               mensajes de este modal están redactados cortos a propósito para
+               minimizar cuándo pasa esto). */
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+            font-size: .72rem;
+            line-height: 1.2;
+            color: #dc3545;
+        }
+
+        /* Ícono circular rojo antes del texto del error -- una "!" blanca adentro
+           en vez de un punto liso, para que se lea más claramente como alerta.
+           "inline-block" explícito (NO el default "inline" de un <span>) --
+           antes vivía dentro de un ".auth-modal-error" con "display:inline-flex",
+           que blockifica automáticamente a sus hijos y por eso el width/height de
+           acá sí aplicaban; con ".auth-modal-error" ahora en "display:block" (ver
+           arriba, necesario para que "text-overflow:ellipsis" funcione) ya no hay
+           flex-item que lo blockifique gratis, así que hay que declararlo. */
+        .auth-modal-error-dot {
+            display: inline-block;
+            vertical-align: middle;
+            margin-top: -2px;
+            margin-right: 6px;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #dc3545;
+            color: #fff;
+            font-size: 9px;
+            font-weight: 700;
+            line-height: 14px;
+            text-align: center;
+        }
+
+        .auth-modal-error-dot::before {
+            content: "!";
+        }
+
+        .auth-modal-body {
+            padding: .5rem 2.5rem 1rem;
+            /* Reserva SIEMPRE el ancho de la scrollbar (esté o no presente) --
+               ".auth-modal-body" es el único elemento que de verdad scrollea
+               (overflow-y:auto, ver el div más abajo); sin esto, el contenido
+               interno (inputs, labels) ganaba ~15px de ancho útil en vistas
+               cortas sin scroll (login) y los perdía en vistas largas con
+               scroll (registro), haciendo que todo se viera correrse/angostarse
+               al cambiar de vista. Soportado en navegadores modernos (Chrome,
+               Firefox, Edge); en un navegador viejo sin soporte simplemente no
+               reserva nada, igual que antes de este cambio -- no rompe nada. */
+            scrollbar-gutter: stable;
+        }
+
+        /* Ancho FIJO ("width", NO "max-width") -- con max-width, el ancho real
+           del modal terminaba dependiendo de sí mismo tener o no espacio de
+           sobra, y el usuario lo notaba "saltar"/angostarse al aparecer el
+           scroll vertical en la vista de registro (la más alta). Con un ancho
+           fijo, el modal SIEMPRE mide exactamente esto, sin importar cuánto
+           contenido tenga adentro -- min(…, 92vw) es el único límite real, para
+           no desbordar en pantallas angostas (92vw ≈ el ancho disponible real
+           dentro del padding de 1rem por lado de ".auth-modal-overlay").
+           440px es el ancho angosto "de siempre" (login, onboarding); solo la
+           vista de registro (7 campos + selector de país) usa el ancho generoso
+           de 600px -- por eso vive en una clase condicional sobre el contenedor
+           raíz (ver :class más abajo, atado a "view === 'register'"), no en el
+           style="" fijo del contenedor, que aplicaría por igual a las 3 vistas
+           que comparten ese mismo div. El style="" inline de ese div YA NO trae
+           "width: 100%" -- competía con esta regla (un width inline siempre le
+           gana a cualquier regla de clase) y la dejaba sin efecto. */
+        .auth-modal-dialog {
+            width: min(440px, 92vw);
+            transition: width .2s ease;
+        }
+
+        .auth-modal-dialog.auth-modal-wide {
+            width: min(600px, 92vw);
+        }
+
+        /* En mobile el modal ya usa el 100% del viewport (max-width:560px no alcanza
+           a "abrir" nada ahí, el techo real es la pantalla) -- las columnas col-6 de
+           un par como Fecha de nacimiento/Correo electrónico quedan angostas sin
+           importar el max-width del modal. Los 2.5rem de padding horizontal del body
+           (pensados para el modal ancho de desktop) le sacan ~5rem de ancho útil a
+           esas columnas -- se achican a 1rem en mobile, y de paso se reduce un poco
+           la letra del label (sin tocar el grid col-6/col-12) para las más largas. */
+        @media (max-width: 575.98px) {
+            .auth-modal-body {
+                padding-left: .75rem;
+                padding-right: .75rem;
+            }
+
+            .auth-modal-floating label {
+                font-size: .8rem;
+            }
+
+            .auth-modal-floating:focus-within label,
+            .auth-modal-floating .form-control:not([type="date"]):not(:placeholder-shown) ~ label,
+            .auth-modal-floating.has-value label {
+                font-size: .68rem;
+            }
+
+            /* Achica el gutter entre col-6 (Bootstrap variable, no la clase gx-3 en
+               sí -- el grid col-6/col-12 sigue intacto) para devolverle unos px más
+               de ancho útil a cada columna en mobile. */
+            .auth-modal-body .row {
+                --bs-gutter-x: .5rem;
+            }
         }
 
         .auth-modal-floating .btn-clear-field {
             position: absolute;
             right: .4rem;
-            top: 50%;
+            /* 26px, mismo motivo que ".auth-modal-floating label" más arriba --
+               centrado contra el input (52px), no contra el wrapper completo
+               (que incluye el slot de error reservado abajo). */
+            top: 26px;
             transform: translateY(-50%);
             border: none;
             background: transparent;
@@ -122,6 +369,32 @@
             color: #6c757d;
         }
 
+        /* Estilos del <select> nativo de "Tipo Doc." con la paleta del proyecto --
+           "color-scheme" ayuda a que el navegador dibuje el listado nativo de
+           opciones (menú desplegable del sistema) en modo claro consistente con el
+           resto del modal. OJO: la lista de <option> abierta la pinta el SO/navegador
+           (no es parte del layout de la página), así que "background"/"color" en
+           <option> solo lo respetan de forma confiable Firefox y navegadores
+           basados en Chromium en Windows -- no hay forma 100% cross-browser de
+           re-skinear ese menú sin reemplazar el <select> por un widget custom (como
+           el picker de país del componente phone-field). Para 3 opciones fijas
+           (DNI/RUC/Pasaporte) no se justifica ese costo -- se deja constancia acá
+           por si en el futuro se decide construirlo. */
+        .auth-modal-floating select.form-select {
+            color-scheme: light;
+            cursor: pointer;
+        }
+
+        .auth-modal-floating select.form-select option {
+            background-color: #fff;
+            color: #2b170f;
+        }
+
+        .auth-modal-floating select.form-select option:checked {
+            background-color: var(--color-primary);
+            color: #fff;
+        }
+
         /* Grupo "código de país + celular": el picker (ver components/phone-field.blade.php)
            y el input se pintan pegados, con las esquinas EXTERIORES redondeadas igual que
            el resto de inputs del modal y sin radius en la costura interior donde se tocan.
@@ -129,9 +402,16 @@
            ".form-control" con "border-radius: 10px" (y "height: 50px") para todo el sitio,
            así que ese es el radius real que hay que igualar acá -- confirmado inspeccionando
            el estilo computado del input en el navegador, no asumido de la hoja de Bootstrap. */
+        /* "flex-start", NO "stretch" -- con "stretch" el picker de país se
+           estiraba para igualar el alto TOTAL de ".auth-modal-phone-number-wrap"
+           (el input de 52px + su ".auth-modal-error-slot" reservado abajo, ~74px
+           en total), quedando más alto que el input y desalineado. Con
+           "flex-start" ambos arrancan en el mismo y=0 de la fila, y el picker
+           mide exactamente lo que mide su botón trigger (52px, ver
+           ".auth-modal-country-trigger" abajo) -- igual que el input al lado. */
         .auth-modal-phone-group {
             display: flex;
-            align-items: stretch;
+            align-items: flex-start;
         }
 
         .auth-modal-phone-group .form-control {
@@ -156,10 +436,13 @@
             display: flex;
             align-items: center;
             gap: 5px;
-            height: 100%;
+            /* 52px fijo, NO "100%" -- ver comentario en ".auth-modal-phone-group"
+               (con "stretch" heredaba el alto del wrapper completo, no del
+               input). Mismo alto exacto que el input de Celular al lado. */
+            height: 52px;
             padding: .375rem .5rem;
-            background-color: #fff;
-            border: 1px solid #ced4da;
+            background-color: var(--color-modal-bg);
+            border: 1.5px solid #ced4da;
             border-right: none;
             border-radius: 10px 0 0 10px;
             font-size: .85rem;
@@ -299,7 +582,7 @@
          usuario llegó ahí (login con Google u onboarding forzado tras registro), la
          única forma de cerrarlo es el botón "X" explícito (ver requisito de negocio). --}}
     <div x-show="show" x-cloak x-transition.opacity.duration.150ms @click.self="if (view !== 'onboarding') { show = false; $wire.resetModalState() }" class="auth-modal-overlay" style="position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 1060; padding: 1rem;">
-        <div class="shadow-lg position-relative" style="max-width: 440px; width: 100%; max-height: 90vh; overflow: hidden; background-color: var(--color-modal-bg); border-radius: var(--radius-xl); display: flex; flex-direction: column;">
+        <div class="shadow-lg position-relative auth-modal-dialog" :class="{ 'auth-modal-wide': view === 'register' }" style="max-height: 90vh; overflow: hidden; background-color: var(--color-modal-bg); border-radius: var(--radius-xl); display: flex; flex-direction: column;">
             {{-- Fila de iconos EN FLUJO NORMAL (no position:absolute superpuesta al
                  contenido) -- antes el título de cada vista quedaba a la misma altura que
                  la X porque los botones flotaban encima del primer contenido, con muy poco
@@ -343,7 +626,7 @@
                  de país solo, sin que el usuario tocara el modal (confirmado con
                  Playwright). Acá se dispara solo cuando ESTE contenedor, el que de
                  verdad puede desalinear el dropdown position:fixed de su trigger, scrollea. --}}
-            <div style="overflow-y: auto; padding: .5rem 2.5rem 1rem;" x-on:scroll="$dispatch('auth-modal-scrolled')">
+            <div class="auth-modal-body" style="overflow-y: auto;" x-on:scroll="$dispatch('auth-modal-scrolled')">
 
                 @if(session('status'))
                 <div class="alert alert-success small text-center mb-3">{{ session('status') }}</div>
@@ -428,14 +711,110 @@
                     <div class="alert alert-danger small text-center mb-3 auth-modal-inline-alert">{{ $errorMessage }}</div>
                     @endif
 
-                    <form wire:submit.prevent="register">
-                        <div class="row gx-3 gy-2 mb-2">
+                    {{-- x-data del form: docType se entangla con Livewire porque el <select> ya
+                         hace wire:model.live (un round-trip por cambio de tipo de documento, así
+                         que entanglear no suma tráfico extra) y el maxlength dinámico del número
+                         de documento lo necesita en vivo acá. docNumber/nombres/apellidos/fecha/
+                         email/password/passwordConfirm en cambio NO se entanglan: los inputs reales
+                         siguen en wire:model.blur (ver x-floating-input), son variables LOCALES de
+                         Alpine espejadas a mano en cada @input (ver "extraInput" en cada campo) --
+                         existen solo para que "isFormValid" pueda decidir, 100% en el cliente y sin
+                         esperar ningún viaje al servidor, si ya se puede habilitar el botón "Crear
+                         cuenta". "celularValid" lo actualiza el componente phone-field (ver x-effect
+                         ahí). La
+                         validación real de CADA campo sigue viviendo 100% en el backend
+                         (rulesFor()) -- esto es únicamente feedback visual en vivo, nunca la
+                         autoridad final (ej. el correo puede pasar el regex de acá y de todos
+                         modos el servidor rechazarlo por ya estar en uso). --}}
+                    <form
+                        wire:submit.prevent="register"
+                        x-data="{
+                            docType: @entangle('regDocType').live,
+                            touchedDocType: false,
+                            docNumber: @js($regDocNumber),
+                            nombres: @js($regNombres),
+                            apellidos: @js($regApellidos),
+                            fecha: @js($regFechaNacimiento),
+                            email: @js($regEmail),
+                            password: '',
+                            passwordConfirm: '',
+                            celularValid: false,
+                            isNameValid(v) { return v.trim().length >= 2 && /^[\p{L}\s]+$/u.test(v); },
+                            isDocNumberValid() {
+                                if (!this.docNumber) return false;
+                                if (this.docType === 'DNI') return /^\d{8}$/.test(this.docNumber);
+                                if (this.docType === 'RUC') return /^\d{11}$/.test(this.docNumber);
+                                if (this.docType === 'PASAPORTE') return /^[A-Za-z0-9]{5,15}$/.test(this.docNumber);
+                                return false;
+                            },
+                            get isFormValid() {
+                                return this.docType !== ''
+                                    && this.isDocNumberValid()
+                                    && this.isNameValid(this.nombres)
+                                    && this.isNameValid(this.apellidos)
+                                    && this.celularValid
+                                    && this.fecha !== '' && !isNaN(new Date(this.fecha)) && new Date(this.fecha) <= new Date()
+                                    && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email)
+                                    && this.password.length >= 8
+                                    && this.passwordConfirm.length > 0 && this.passwordConfirm === this.password;
+                            },
+                        }"
+                    >
+                        <div class="row gx-3 gy-3 mb-2">
                             <div class="col-6">
-                                <x-floating-input model="regNombres" :value="$regNombres" :label="__('auth.field_first_name')" />
+                                {{-- col-6, igual que Nombres -- antes era col-4 y se veía más
+                                     angosto que el resto de campos de la fila de abajo. --}}
+                                <div class="auth-modal-floating" :class="{ 'has-value': docType !== '', 'is-invalid': touchedDocType && docType === '' }">
+                                    <select class="form-select" id="regDocType" wire:model.live="regDocType" required
+                                        @blur="touchedDocType = true" @change="touchedDocType = true">
+                                        {{-- Sin texto -- el label ("Tipo de Documento") ya hace de
+                                             placeholder centrado en reposo (ver .auth-modal-floating);
+                                             si esta opción tuviera texto ("Seleccione...") se
+                                             mostraría AL MISMO TIEMPO que el label, superpuestos. --}}
+                                        <option value="" aria-label="{{ __('auth.field_doc_type_placeholder') }}"></option>
+                                        <option value="DNI">{{ __('auth.doc_type_dni') }}</option>
+                                        <option value="RUC">{{ __('auth.doc_type_ruc') }}</option>
+                                        <option value="PASAPORTE">{{ __('auth.doc_type_passport') }}</option>
+                                    </select>
+                                    <label for="regDocType">{{ __('auth.field_doc_type') }} <span class="text-danger">*</span></label>
+                                    <div class="auth-modal-error-slot">
+                                        <template x-if="touchedDocType && docType === ''">
+                                            <span class="auth-modal-error"><span class="auth-modal-error-dot"></span>{{ __('auth.validation.doc_type_required') }}</span>
+                                        </template>
+                                        @error('regDocType') <span class="auth-modal-error"><span class="auth-modal-error-dot"></span>{{ $message }}</span> @enderror
+                                    </div>
+                                </div>
                             </div>
                             <div class="col-6">
-                                <x-floating-input model="regApellidos" :value="$regApellidos" :label="__('auth.field_last_name')" />
+                                {{-- maxlengthExpr: 8 para DNI, 11 para RUC, 15 para pasaporte -- el
+                                     backend (AuthModal::docNumberRule()) valida el largo real igual,
+                                     esto es solo para no dejar tipear de más en la UI. --}}
+                                <x-floating-input model="regDocNumber" :value="$regDocNumber" :label="__('auth.field_doc_number')" required
+                                    maxlengthExpr="docType === 'DNI' ? 8 : (docType === 'RUC' ? 11 : 15)"
+                                    extraInput="docNumber = $el.value"
+                                    validExpr="docType === 'DNI' ? /^\d{8}$/.test(value) : (docType === 'RUC' ? /^\d{11}$/.test(value) : (docType === 'PASAPORTE' ? /^[A-Za-z0-9]{5,15}$/.test(value) : false))"
+                                    :error-message="__('auth.validation.doc_number_invalid')" />
                             </div>
+                        </div>
+                        <div class="row gx-3 gy-3 mb-2">
+                            <div class="col-6">
+                                {{-- extraInput reemplaza en vivo cualquier carácter que no sea letra/espacio
+                                     -- mismo criterio (letras Unicode + espacios) que el regex del backend
+                                     (regNombres.regex en rulesFor()), que es la validación que de verdad
+                                     importa; esto es solo para no dejar tipear números/símbolos. --}}
+                                <x-floating-input model="regNombres" :value="$regNombres" :label="__('auth.field_first_name')" required
+                                    extraInput="$el.value = $el.value.replace(/[^\p{L}\s]/gu, ''); nombres = $el.value"
+                                    validExpr="value.trim().length >= 2 && /^[\p{L}\s]+$/u.test(value)"
+                                    :error-message="__('auth.validation.name_letters_only')" />
+                            </div>
+                            <div class="col-6">
+                                <x-floating-input model="regApellidos" :value="$regApellidos" :label="__('auth.field_last_name')" required
+                                    extraInput="$el.value = $el.value.replace(/[^\p{L}\s]/gu, ''); apellidos = $el.value"
+                                    validExpr="value.trim().length >= 2 && /^[\p{L}\s]+$/u.test(value)"
+                                    :error-message="__('auth.validation.name_letters_only')" />
+                            </div>
+                        </div>
+                        <div class="row gx-3 gy-3 mb-2">
                             <div class="col-12">
                                 <x-phone-field
                                     country-model="regPhoneCountryCode"
@@ -445,20 +824,36 @@
                                     :countries="$countryCodes"
                                 />
                             </div>
-                            <div class="col-12">
-                                <x-floating-input model="regFechaNacimiento" :value="$regFechaNacimiento" :label="__('auth.field_birth_date')" type="date" />
+                        </div>
+                        <div class="row gx-3 gy-3 mb-2">
+                            <div class="col-6">
+                                <x-floating-input model="regFechaNacimiento" :value="$regFechaNacimiento" :label="__('auth.field_birth_date')" type="date" required
+                                    extraInput="fecha = $el.value"
+                                    validExpr="value !== '' && !isNaN(new Date(value)) && new Date(value) <= new Date()"
+                                    :error-message="__('auth.validation.birth_date_invalid')" />
+                            </div>
+                            <div class="col-6">
+                                <x-floating-input model="regEmail" :value="$regEmail" :label="__('auth.field_email')" type="email" required
+                                    extraInput="email = $el.value"
+                                    validExpr="/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)"
+                                    :error-message="__('auth.validation.email_invalid')" />
                             </div>
                         </div>
-                        <div class="mb-2">
-                            <x-floating-input model="regEmail" :value="$regEmail" :label="__('auth.field_email')" type="email" />
+                        <div class="row gx-3 gy-3 mb-3">
+                            <div class="col-6">
+                                <x-floating-input model="regPassword" :value="$regPassword" :label="__('auth.field_password')" type="password" required
+                                    extraInput="password = $el.value"
+                                    validExpr="value.length >= 8"
+                                    :error-message="__('auth.password_hint_min_length')" />
+                            </div>
+                            <div class="col-6">
+                                <x-floating-input model="regPasswordConfirmation" :value="$regPasswordConfirmation" :label="__('auth.field_confirm_password')" type="password" required
+                                    extraInput="passwordConfirm = $el.value"
+                                    validExpr="value.length > 0 && value === password"
+                                    :error-message="__('auth.password_hint_mismatch')" />
+                            </div>
                         </div>
-                        <div class="mb-2">
-                            <x-floating-input model="regPassword" :value="$regPassword" :label="__('auth.field_password')" type="password" />
-                        </div>
-                        <div class="mb-3">
-                            <x-floating-input model="regPasswordConfirmation" :value="$regPasswordConfirmation" :label="__('auth.field_confirm_password')" type="password" />
-                        </div>
-                        <button type="submit" class="btn btn-secondary w-100 py-2 fw-semibold" wire:loading.attr="disabled" wire:target="register">
+                        <button type="submit" class="btn btn-secondary w-100 py-2 fw-semibold" wire:loading.attr="disabled" wire:target="register" :disabled="!isFormValid">
                             <span wire:loading.remove wire:target="register">{{ __('auth.register_submit') }}</span>
                             <span wire:loading wire:target="register">{{ __('auth.register_submitting') }}</span>
                         </button>

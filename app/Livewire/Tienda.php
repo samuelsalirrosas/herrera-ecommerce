@@ -16,9 +16,20 @@ class Tienda extends Component
     #[Url(as: 'orden')]
     public $orden = 'relevantes';
 
+    // Viene del historial de búsqueda del navbar (ver selectSearchTerm() en
+    // public/js/search-bar.js) -- clic ahí redirige directo a /tienda?buscar=
+    // en vez de mostrar resultados dentro del dropdown.
+    #[Url(as: 'buscar')]
+    public string $buscar = '';
+
     public function setCategoria($categoriaId = null)
     {
         $this->categoria = $categoriaId;
+    }
+
+    public function limpiarBusqueda(): void
+    {
+        $this->buscar = '';
     }
 
     #[Layout('layouts.app')]
@@ -28,6 +39,15 @@ class Tienda extends Component
 
         if ($this->categoria) {
             $query->where('category_id', $this->categoria);
+        }
+
+        // Mismo motor (Meilisearch/Scout) que el buscador del navbar -- así
+        // "cafe orgnico" (con typo) filtra acá igual que en las sugerencias
+        // en vivo, en vez de un LIKE literal que no toleraría el error.
+        // ->keys() trae solo los IDs (sin rehidratar modelos) porque acá
+        // igual se re-consulta con category_id/con badges precargados.
+        if (trim($this->buscar) !== '') {
+            $query->whereIn('id', Product::search($this->buscar)->keys());
         }
 
         switch ($this->orden) {

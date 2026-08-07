@@ -35,6 +35,8 @@ class UserAuthenticator
         ?string $phone = null,
         ?string $phoneCountryCode = null,
         ?string $birthDate = null,
+        ?string $docType = null,
+        ?string $docNumber = null,
     ): User {
         $user = User::create([
             'name' => trim("{$nombres} {$apellidos}"),
@@ -43,6 +45,8 @@ class UserAuthenticator
             'phone' => $phone,
             'phone_country_code' => $phoneCountryCode ?? '+51',
             'birth_date' => $birthDate,
+            'doc_type' => $docType,
+            'doc_number' => $docNumber,
             'onboarding_completed_at' => ($phone && $birthDate) ? now() : null,
         ]);
 

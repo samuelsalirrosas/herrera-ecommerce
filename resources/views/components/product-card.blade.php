@@ -142,7 +142,7 @@
         @if($product->principalBadges->isNotEmpty())
         <x-badge-row class="product-card-badges">
             @foreach(\App\Models\Badge::sortForDisplay($product->principalBadges)->take(2) as $badge)
-            <span class="pd-badge {{ $badge->cssClass() }}">{{ $badge->name }}</span>
+            <x-badge :badge="$badge" />
             @endforeach
         </x-badge-row>
         @endif

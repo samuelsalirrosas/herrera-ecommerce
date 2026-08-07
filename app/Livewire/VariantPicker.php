@@ -3,7 +3,6 @@
 namespace App\Livewire;
 
 use App\Models\Product;
-use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -14,83 +13,88 @@ use Livewire\Component;
  * directo -- esto solo cubre el caso ambiguo de 2+ presentaciones, donde no se
  * puede asumir cuál quiso el usuario.
  *
- * Montado una sola vez en el layout (igual que <livewire:auth-modal />), y
- * abierto desde cualquier card vía el evento "open-variant-picker".
+ * Montado una sola vez en el layout (igual que <livewire:auth-modal />).
+ *
+ * A diferencia de la versión anterior, este componente YA NO guarda el
+ * producto/presentación elegida como estado de Livewire -- abrir el modal,
+ * elegir presentación y ver el precio actualizado es 100% Alpine en
+ * variant-picker.blade.php, usando el payload que product-add-circle.blade.php
+ * ya manda en el evento de window "open-variant-picker" (ver
+ * Product::quickViewPayload()). Eso evita un roundtrip al servidor solo para
+ * ABRIR el modal -- antes, open($productId) volvía a consultar el producto
+ * completo (con sus 2 relaciones de badges) en cada clic, aunque esos mismos
+ * datos ya estaban en el HTML del grid.
+ *
+ * Lo único que sigue siendo Livewire de verdad son "addToCart"/"buyNow" --
+ * mutan session('cart'), que es server-side por definición, no hay forma de
+ * evitar ESE roundtrip en particular (ver mergeIntoSessionCart()).
  */
 class VariantPicker extends Component
 {
-    public bool $show = false;
-    public ?Product $product = null;
-    public ?string $selectedVariant = null;
-    public $currentPrice = null;
-    public $currentOriginalPrice = null;
-    public $currentHasDiscount = false;
-    public $quantity = 1;
-
-    #[On('open-variant-picker')]
-    public function open($productId): void
+    /**
+     * Igual que ProductDetail::addToCart()/selectVariant(), pero recibiendo la
+     * presentación elegida como parámetro (viene de Alpine, no de una
+     * propiedad ya validada por un selectVariant() previo) -- por eso se
+     * revalida acá que "$variantName" sea de verdad una presentación real de
+     * este producto antes de tocar el carrito, en vez de confiar ciegamente
+     * en lo que mandó el cliente.
+     */
+    public function addToCart($productId, $variantName, $quantity = 1): array
     {
-        $this->product = Product::with(['principalBadges', 'secundarioBadges'])->find($productId);
-        $this->selectedVariant = null;
-        $this->currentPrice = null;
-        $this->currentOriginalPrice = null;
-        $this->currentHasDiscount = false;
-        $this->quantity = 1;
-        $this->show = (bool) $this->product;
+        $product = Product::find($productId);
+        $variant = $this->variantValidado($product, $variantName);
+
+        if (! $variant) {
+            return ['ok' => false];
+        }
+
+        $cartId = $this->cartId($product->id, $variantName);
+        $newQty = $this->mergeIntoSessionCart($cartId, max(1, (int) $quantity));
+
+        // Reusa el listener ya existente de CartCounter/product-add-circle
+        // (fija la cantidad, no la suma) solo para forzar su re-render con el
+        // total correcto -- la propia mutación del carrito ya quedó hecha
+        // arriba, síncrona, en esta misma request. No usamos el evento
+        // "addToCart" acá para no sumarla dos veces.
+        $this->dispatch('updateCartQuantity', productId: $cartId, qty: $newQty);
+
+        return ['ok' => true];
     }
 
-    // Misma lógica que ProductDetail::selectVariant() -- el precio mostrado en
-    // el buy box (pd-price-block) sigue a la variante elegida, no al agregado
-    // "Desde" del catálogo.
-    public function selectVariant(string $name): void
+    public function buyNow($productId, $variantName, $quantity = 1)
     {
-        foreach ($this->product->variants as $variant) {
-            if ($variant['name'] === $name) {
-                $info = $this->product->variantPriceInfo($variant);
-                $this->selectedVariant = $name;
-                $this->currentPrice = $info['effective'];
-                $this->currentOriginalPrice = $info['has_discount'] ? $info['original'] : null;
-                $this->currentHasDiscount = $info['has_discount'];
-                break;
+        $product = Product::find($productId);
+        $variant = $this->variantValidado($product, $variantName);
+
+        if (! $variant) {
+            return;
+        }
+
+        $this->mergeIntoSessionCart($this->cartId($product->id, $variantName), max(1, (int) $quantity));
+
+        return $this->redirect(route('cart.index'));
+    }
+
+    /** Null si el producto no existe o "$variantName" no es una presentación real suya. */
+    private function variantValidado(?Product $product, string $variantName): ?array
+    {
+        if (! $product) {
+            return null;
+        }
+
+        foreach ($product->variants ?? [] as $variant) {
+            if ($variant['name'] === $variantName) {
+                return $variant;
             }
         }
-    }
 
-    public function close(): void
-    {
-        $this->show = false;
-    }
-
-    public function addToCart(): void
-    {
-        if (! $this->product || ! $this->selectedVariant) {
-            return;
-        }
-
-        $newQty = $this->mergeIntoSessionCart($this->cartId(), (int) $this->quantity);
-
-        // Reusa el listener ya existente de CartCounter (fija la cantidad, no la
-        // suma) solo para forzar su re-render con el total correcto -- la propia
-        // mutación del carrito ya quedó hecha arriba, síncrona, en esta misma
-        // request. No usamos el evento "addToCart" acá para no sumarla dos veces.
-        $this->dispatch('updateCartQuantity', productId: $this->cartId(), qty: $newQty);
-        $this->close();
-    }
-
-    public function buyNow(): void
-    {
-        if (! $this->product || ! $this->selectedVariant) {
-            return;
-        }
-
-        $this->mergeIntoSessionCart($this->cartId(), (int) $this->quantity);
-        $this->redirect(route('cart.index'));
+        return null;
     }
 
     // Mismo formato que ProductDetail::addToCart() -- "{id}-{variante sin espacios}".
-    private function cartId(): string
+    private function cartId(int $productId, string $variantName): string
     {
-        return $this->product->id . '-' . str_replace(' ', '', $this->selectedVariant);
+        return $productId . '-' . str_replace(' ', '', $variantName);
     }
 
     /**

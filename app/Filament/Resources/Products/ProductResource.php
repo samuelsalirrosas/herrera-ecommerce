@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Products;
 
 use App\Filament\Resources\Products\Pages;
+use App\Filament\Resources\Products\RelationManagers;
 use App\Models\Product;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
@@ -115,11 +116,24 @@ class ProductResource extends Resource
                                     ->columnSpanFull(),
 
                                 // === CARACTERÍSTICAS TÉCNICAS ===
+                                // ->live() es obligatorio acá, no cosmético: Livewire decide qué
+                                // sincronizar comparando canonical vs. ephemeral clave por clave
+                                // (ver vendor/livewire/livewire/dist/livewire.js, función diff()),
+                                // y esa comparación ignora el ORDEN de las claves de un objeto --
+                                // un reorder puro dentro del KeyValue (mismas claves/valores, solo
+                                // reordenadas) no genera ningún "dirty" que enviar al servidor, así
+                                // que sin ->live() el drag se ve bien en pantalla, el toast de
+                                // guardado sale (el resto del registro sí se guarda), pero el orden
+                                // real nunca llega al backend y se revierte al refrescar. ->live()
+                                // fuerza cada cambio (incluido el reorder) a encolarse explícitamente
+                                // vía $wire.set(..., true), evitando ese blind spot del diff.
                                 KeyValue::make('features.es')
                                     ->label('Características Técnicas (Español, Opcional)')
                                     ->keyLabel('Característica (Ej: Altitud, Variedad)')
                                     ->valueLabel('Detalle (Ej: 1400 msnm, Criollo)')
                                     ->addActionLabel('Agregar característica')
+                                    ->reorderable()
+                                    ->live()
                                     ->columnSpanFull(),
 
                                 KeyValue::make('features.en')
@@ -128,6 +142,8 @@ class ProductResource extends Resource
                                     ->valueLabel('Detail (e.g. 1400 masl, Heirloom)')
                                     ->addActionLabel('Add feature')
                                     ->helperText('Opcional. Si lo dejas vacío, el sitio en inglés mostrará las características en español.')
+                                    ->reorderable()
+                                    ->live()
                                     ->columnSpanFull(),
 
                                 // === PRECIO BASE (solo aplica sin variantes) ===
@@ -338,6 +354,21 @@ class ProductResource extends Resource
                     ->prefix('S/ ')
                     ->sortable(),
 
+                // Suma de stock en todos los puntos de venta/variantes (ver
+                // Product::totalStock()) -- el umbral exacto por fila vive en cada
+                // Stock (ver StockResource), acá es solo una señal rápida al
+                // escanear el listado, por eso el corte es un número fijo simple
+                // (no la suma de low_stock_threshold de cada fila).
+                TextColumn::make('stock')
+                    ->label('Stock')
+                    ->state(fn (Product $record) => $record->totalStock())
+                    ->badge()
+                    ->color(fn (int $state) => match (true) {
+                        $state <= 0 => 'danger',
+                        $state < 10 => 'warning',
+                        default => 'success',
+                    }),
+
                 IconColumn::make('is_active')
                     ->boolean()
                     ->label('Activo'),
@@ -347,7 +378,8 @@ class ProductResource extends Resource
                     ->relationship('category', 'name'),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
+                Tables\Actions\EditAction::make()
+                    ->label('Editar'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -358,7 +390,9 @@ class ProductResource extends Resource
 
     public static function getRelations(): array
     {
-        return [];
+        return [
+            RelationManagers\StocksRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

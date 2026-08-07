@@ -8,9 +8,12 @@ use Illuminate\Database\Seeder;
 class BadgeSeeder extends Seeder
 {
     /**
-     * Asignación de color_variant por criterio visual:
+     * Asignación de color_variant por criterio visual, respetando las 3
+     * combinaciones grupo+color válidas (ver Badge::booted()): Principal solo
+     * admite default/special, Secundario solo admite info.
      * - special: llama la atención (urgencia, exclusividad, promociones fuertes)
-     * - info: tono neutro/serio (stock, garantías, protección)
+     * - info: tono neutro/serio (stock, garantías, protección) -- reservado a
+     *   Secundario; en Principal ya no existe (ver "Agotado"/"Sin Stock" abajo)
      * - default: el resto (logros, descriptivos, perks estándar)
      */
     public function run(): void
@@ -18,8 +21,11 @@ class BadgeSeeder extends Seeder
         $principales = [
             ['name' => 'Últimas unidades', 'color_variant' => 'special'],
             ['name' => 'Solo por hoy', 'color_variant' => 'special'],
-            ['name' => 'Agotado', 'color_variant' => 'info'],
-            ['name' => 'Sin Stock', 'color_variant' => 'info'],
+            // "Agotado" / "Sin Stock" se retiraron del catálogo manual de
+            // badges: usaban color Info, que dejó de ser válido en el grupo
+            // Principal, y de todos modos van a reemplazarse por un badge
+            // automático de "sin stock" fuera de este módulo (ver migración
+            // 2026_08_06_000000_fix_badge_group_color_variant_combinations).
             ['name' => 'Nuevo', 'color_variant' => 'default'],
             ['name' => 'Lanzamiento', 'color_variant' => 'default'],
             ['name' => 'Edición Limitada', 'color_variant' => 'special'],
@@ -32,30 +38,37 @@ class BadgeSeeder extends Seeder
             ['name' => 'Recomendado', 'color_variant' => 'default'],
         ];
 
+        // Todo el grupo Secundario usa un único color (Info) -- ya no hay
+        // per-item color_variant que elegir acá, se fuerza abajo en el loop.
         $secundarios = [
-            ['name' => 'Envío gratis', 'color_variant' => 'default'],
-            ['name' => 'Llega hoy', 'color_variant' => 'special'],
-            ['name' => 'Retiro en tienda', 'color_variant' => 'default'],
-            ['name' => 'Envío a todo el Perú', 'color_variant' => 'default'],
-            ['name' => 'Pago contra entrega', 'color_variant' => 'default'],
-            ['name' => 'Aceptamos Yape / Plin', 'color_variant' => 'default'],
-            ['name' => 'Garantía de 1 año', 'color_variant' => 'info'],
-            ['name' => 'Compra protegida', 'color_variant' => 'info'],
-            ['name' => 'Devolución gratis', 'color_variant' => 'default'],
-            ['name' => '100% Natural', 'color_variant' => 'default'],
-            ['name' => 'Eco-amigable', 'color_variant' => 'default'],
-            ['name' => 'Artesanal', 'color_variant' => 'default'],
-            ['name' => 'Hecho a mano', 'color_variant' => 'default'],
-            ['name' => 'Vegano', 'color_variant' => 'default'],
+            'Envío gratis',
+            'Llega hoy',
+            'Retiro en tienda',
+            'Envío a todo el Perú',
+            'Pago contra entrega',
+            'Aceptamos Yape / Plin',
+            'Garantía de 1 año',
+            'Compra protegida',
+            'Devolución gratis',
+            '100% Natural',
+            'Eco-amigable',
+            'Artesanal',
+            'Hecho a mano',
+            'Vegano',
         ];
 
-        foreach ([['principal', $principales], ['secundario', $secundarios]] as [$group, $items]) {
-            foreach ($items as $i => $item) {
-                Badge::updateOrCreate(
-                    ['name' => $item['name'], 'group' => $group],
-                    ['color_variant' => $item['color_variant'], 'sort_order' => $i]
-                );
-            }
+        foreach ($principales as $i => $item) {
+            Badge::updateOrCreate(
+                ['name' => $item['name'], 'group' => 'principal'],
+                ['color_variant' => $item['color_variant'], 'sort_order' => $i]
+            );
+        }
+
+        foreach ($secundarios as $i => $name) {
+            Badge::updateOrCreate(
+                ['name' => $name, 'group' => 'secundario'],
+                ['color_variant' => 'info', 'sort_order' => $i]
+            );
         }
     }
 }

@@ -30,13 +30,20 @@
     // la pasan ambos lados, porque ambos usan ".pd-variant-grid--carousel"
     // (que sí scrollea horizontalmente en los 2 contextos).
     'dragScroll' => false,
+    // Cuánto de CADA presentación ya hay en el carrito -- keyed por cart_id
+    // ("{id}-{variante sin espacios}"), ver ProductDetail::$cartQuantities.
+    // El modal de vista rápida no pasa esta prop (usa su propio "qtyInCart" ya
+    // resuelto en Product::quickViewPayload(), leído directo en Alpine, no vía
+    // este componente Blade) -- default [] así el badge simplemente no aparece
+    // en cualquier otro contexto que no la pase.
+    'cartQuantities' => [],
 ])
 
 {{-- Núcleo del buy box: marca+nombre, grilla de presentaciones y bloque de
      precio. Compartido entre el detalle de producto completo
      (product-detail.blade.php, dentro de ".pd-grid-buybox") y el modal de
      vista rápida (variant-picker.blade.php) -- el CSS (.pd-variant-*,
-     .pd-price-*, .pd-badge-lg) vive en public/css/style.css, no en un
+     .pd-price-*, .pd-badge-l) vive en public/css/style.css, no en un
      <style> de una sola vista, justamente porque ambos lo usan. El método
      Livewire "selectVariant($name)" al que apunta el wire:click de abajo
      existe con la misma firma en ambos componentes (ProductDetail y
@@ -83,7 +90,14 @@
             @endif
         >
             @foreach($product->variants as $variant)
-            @php $variantInfo = $product->variantPriceInfo($variant); @endphp
+            @php
+                $variantInfo = $product->variantPriceInfo($variant);
+                // Mismo cart_id "{id}-{variante sin espacios}" que arma
+                // ProductDetail::addToCart()/VariantPicker::cartId() -- ver
+                // ProductDetail::$cartQuantities.
+                $variantCartId = $product->id . '-' . str_replace(' ', '', $variant['name']);
+                $variantQtyInCart = (int) ($cartQuantities[$variantCartId] ?? 0);
+            @endphp
             <button
                 type="button"
                 wire:click="selectVariant('{{ $variant['name'] }}')"
@@ -91,15 +105,37 @@
                 @if($variantInfo['has_discount'])
                 <span class="pd-variant-discount-badge">-{{ \App\Models\Product::discountPercent($variantInfo['original'], $variantInfo['effective']) }}%</span>
                 @endif
-                @if($selectedVariant === $variant['name'])
-                <span class="pd-variant-check"><i class="fas fa-check"></i></span>
+                {{-- Cuánto de ESTA presentación puntual ya tiene el cliente en el
+                     carrito -- mismo indicador/rincón que usa el modal de vista
+                     rápida (ver ".pd-variant-qty-badge" en public/css/style.css),
+                     acá resuelto vía ProductDetail::$cartQuantities en vez de
+                     Product::quickViewPayload() (este componente ya vive en una
+                     request Livewire normal). Solo se muestra si ya agregó algo. --}}
+                @if($variantQtyInCart > 0)
+                <span class="pd-variant-qty-badge">{{ $variantQtyInCart }}</span>
                 @endif
-                <span class="pd-variant-name">{{ $variant['name'] }}</span>
-                <span class="pd-variant-price-wrap">
-                    @if($variantInfo['has_discount'])
-                    <span class="pd-variant-price-old">S/ {{ number_format($variantInfo['original'], 2) }}</span>
-                    @endif
-                    <span class="pd-variant-price">S/ {{ number_format($variantInfo['effective'], 2) }}</span>
+                {{-- Fila [nombre+precio | radio] -- mismo criterio que en la tarjeta
+                     Alpine del modal de vista rápida (variant-picker.blade.php): el
+                     radio reemplaza al check de "seleccionado" y vive como hermano
+                     del bloque de texto dentro de ".pd-variant-card-content", para
+                     que su "align-items: center" lo centre verticalmente contra TODO
+                     el bloque (nombre + precio), no solo contra la línea de precio.
+                     CSS compartido en public/css/style.css (".pd-variant-*"), ya
+                     usado por ambas tarjetas. --}}
+                <span class="pd-variant-card-content">
+                    <span class="pd-variant-text-col d-flex flex-column align-items-start">
+                        <span class="pd-variant-name">{{ $variant['name'] }}</span>
+                        <span class="pd-variant-price-wrap">
+                            @if($variantInfo['has_discount'])
+                            <span class="pd-variant-price-old">S/ {{ number_format($variantInfo['original'], 2) }}</span>
+                            @endif
+                            <span class="pd-variant-price">S/ {{ number_format($variantInfo['effective'], 2) }}</span>
+                        </span>
+                    </span>
+                    <input type="radio" class="form-check-input pd-variant-radio"
+                        name="pd-variant-{{ $product->id }}"
+                        {{ $selectedVariant === $variant['name'] ? 'checked' : '' }}
+                        aria-label="{{ $variant['name'] }}" tabindex="-1">
                 </span>
             </button>
             @endforeach
@@ -137,7 +173,7 @@
             </span>
 
             @if(!$showFromLabel && $currentHasDiscount)
-            <span class="pd-badge pd-badge-lg discount-badge">-{{ \App\Models\Product::discountPercent($currentOriginalPrice, $currentPrice) }}%</span>
+            <x-discount-badge :percentage="\App\Models\Product::discountPercent($currentOriginalPrice, $currentPrice)" size="l" />
             @endif
         </div>
 
@@ -147,7 +183,7 @@
         @if($product->secundarioBadges->isNotEmpty())
         <x-badge-row class="gap-2 mt-2">
             @foreach(\App\Models\Badge::sortForDisplay($product->secundarioBadges)->take(2) as $badge)
-            <span class="pd-badge pd-badge-lg {{ $badge->cssClass() }}">{{ $badge->name }}</span>
+            <x-badge :badge="$badge" size="l" />
             @endforeach
         </x-badge-row>
         @endif

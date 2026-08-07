@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Services\Inventory\StockService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PickupPoint extends Model
 {
@@ -33,7 +35,20 @@ class PickupPoint extends Model
             if ($point->is_headquarters) {
                 static::where('id', '!=', $point->id)->update(['is_headquarters' => false]);
             }
+
+            // Crea (sin pisar) las filas de stock en 0 para este punto × cada
+            // producto/variante existente -- solo si queda activo, un punto
+            // inactivo no necesita inventario propio todavía. Ver
+            // StockService::initializeForPickupPoint().
+            if ($point->active) {
+                app(StockService::class)->initializeForPickupPoint($point);
+            }
         });
+    }
+
+    public function stocks(): HasMany
+    {
+        return $this->hasMany(Stock::class);
     }
 
     /**

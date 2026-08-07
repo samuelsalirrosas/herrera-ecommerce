@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Stock;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -33,6 +34,14 @@ class StatsOverview extends BaseWidget
                 ->description('Productos visibles')
                 ->descriptionIcon('heroicon-m-archive-box')
                 ->color('warning'),
+
+            // Tarjeta 4: cuántos productos distintos tienen AL MENOS una fila de
+            // stock (producto+variante+punto) en o por debajo de su umbral -- ver
+            // LowStockAlert para el detalle fila por fila.
+            Stat::make('Productos con stock bajo', Stock::lowStock()->distinct('product_id')->count('product_id'))
+                ->description('Revisar en Logística > Inventario')
+                ->descriptionIcon('heroicon-m-exclamation-triangle')
+                ->color('danger'),
         ];
     }
 }

@@ -45,8 +45,8 @@ class BadgeResource extends Resource
                 }
                 .badge-preview-default { background: #FFFFFF; color: #CBA258; border: 1px solid #CBA258; }
                 .badge-preview-default-soft { background: #FFFFFF; color: #D9BC85; border: 1px solid #D9BC85; }
-                .badge-preview-special { background: linear-gradient(135deg, #0A5A57 0%, #CBA258 100%); color: #FFFFFF; border: none; }
-                .badge-preview-special-soft { background: linear-gradient(135deg, #0A5A57 0%, #CBA258 100%); color: #FFFFFF; border: none; }
+                .badge-preview-special { background: linear-gradient(135deg, #0A5A57 0%, #bb7d0f 100%); color: #FFFFFF; border: none; }
+                .badge-preview-special-soft { background: linear-gradient(135deg, #0A5A57 0%, #bb7d0f 100%); color: #FFFFFF; border: none; }
                 .badge-preview-info { background: #2E2E2E; color: #FFFFFF; border: none; }
                 .badge-preview-info-soft { background: #E5E5E5; color: #6B7280; border: none; }
             </style>
@@ -101,15 +101,35 @@ class BadgeResource extends Resource
                         'secundario' => 'Secundario (debajo del precio)',
                     ])
                     ->required()
-                    ->live(),
+                    ->live()
+                    // Solo 3 combinaciones grupo+color son válidas (ver
+                    // Badge::booted()): Principal admite Default/Special,
+                    // Secundario queda fijo en Info. Al cambiar de grupo hay
+                    // que resincronizar color_variant para que no quede una
+                    // combinación inválida colgando en el form.
+                    ->afterStateUpdated(function (Forms\Set $set, Get $get, ?string $state) {
+                        if ($state === 'secundario') {
+                            $set('color_variant', 'info');
+                        } elseif ($get('color_variant') === 'info') {
+                            // Veníamos de Secundario (o de un dato legado):
+                            // 'info' no es opción válida en Principal, forzar
+                            // a elegir de nuevo.
+                            $set('color_variant', null);
+                        }
+                    }),
 
                 Forms\Components\Select::make('color_variant')
                     ->label('Color')
-                    ->options([
-                        'default' => 'Default',
-                        'special' => 'Special',
-                        'info' => 'Info',
-                    ])
+                    ->options(fn (Get $get): array => $get('group') === 'secundario'
+                        ? ['info' => 'Info']
+                        : ['default' => 'Default', 'special' => 'Special'])
+                    ->disabled(fn (Get $get): bool => $get('group') === 'secundario')
+                    // Un select disabled no se dehydrata por defecto en
+                    // Filament -- lo forzamos para que 'info' sí se guarde.
+                    ->dehydrated()
+                    ->helperText(fn (Get $get) => $get('group') === 'secundario'
+                        ? 'Los badges Secundarios siempre usan el color Info.'
+                        : null)
                     ->required()
                     ->live(),
 

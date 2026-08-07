@@ -21,6 +21,12 @@ class CartDrawer extends Component
     public $cartTotal = 0;
     public $totalUnits = 0;
 
+    // Suma de precios "de lista" (sin descuento) de todos los items -- para el
+    // renglón "Subtotal" del footer. $discountTotal es simplemente la resta
+    // contra $cartTotal (ya con descuento aplicado).
+    public $originalTotal = 0;
+    public $discountTotal = 0;
+
     // Misma fuente de verdad que CartComponent::envioGratisAplica y
     // Checkout::envioGratisPromoActiva (ver ShippingFreeRuleResolver).
     public bool $envioGratisAplica = false;
@@ -36,6 +42,7 @@ class CartDrawer extends Component
         $this->cartItems = [];
         $this->cartTotal = 0;
         $this->totalUnits = 0;
+        $this->originalTotal = 0;
         // Solo para el resolver de envío gratis (ver abajo) -- no se manda a la vista.
         $shippingRuleItems = [];
 
@@ -82,7 +89,9 @@ class CartDrawer extends Component
 
             $qty = (int) ($data['qty'] ?? 1);
             $subtotal = $price * $qty;
+            $originalSubtotal = $priceDetails['has_discount'] ? $priceDetails['original'] * $qty : $subtotal;
             $this->cartTotal += $subtotal;
+            $this->originalTotal += $originalSubtotal;
             $this->totalUnits += $qty;
 
             $this->cartItems[] = [
@@ -96,12 +105,13 @@ class CartDrawer extends Component
                 'subtotal' => $subtotal,
                 // Subtotal "de lista" (sin descuento) para el tachado -- null si no
                 // hay descuento, mismo criterio que CartComponent::loadCart().
-                'original_subtotal' => $priceDetails['has_discount'] ? $priceDetails['original'] * $qty : null,
+                'original_subtotal' => $priceDetails['has_discount'] ? $originalSubtotal : null,
             ];
 
             $shippingRuleItems[] = ['tiene_envio_gratis' => $product->tieneEnvioGratis()];
         }
 
+        $this->discountTotal = $this->originalTotal - $this->cartTotal;
         $this->envioGratisAplica = ShippingFreeRuleResolver::envioGratisAplica($shippingRuleItems, $this->cartTotal);
     }
 

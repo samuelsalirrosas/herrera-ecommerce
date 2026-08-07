@@ -2,12 +2,15 @@
 
 namespace App\Livewire;
 
+use App\Exceptions\InsufficientStockException;
 use App\Models\Address;
 use App\Models\Coupon;
 use App\Models\Order;
+use App\Models\PaymentMethod;
 use App\Models\PickupPoint;
 use App\Models\Product;
 use App\Models\ShippingZone;
+use App\Services\Inventory\StockService;
 use App\Support\ShippingFreeRules\ShippingFreeRuleResolver;
 use App\Support\Ubigeo;
 use Carbon\Carbon;
@@ -26,14 +29,32 @@ class Checkout extends Component
     public $cartItems = [];
     public $total = 0;
     public $subtotal = 0;
-    public $metodoPago = 'yape';
 
-    // Verificación de pago (Step 3): código de seguridad Yape (3 dígitos) o
-    // número de operación BCP/BBVA (8 dígitos), uno por input -- ver
-    // handleOtpInput/handleOtpKeydown en checkout.blade.php. Plin no pide código.
-    public array $yapeCode = ['', '', ''];
-    public array $operationCode = ['', '', '', '', '', '', '', ''];
-    public $paymentProof = null; // captura de pantalla (Yape/Plin), TemporaryUploadedFile
+    // Chequeo DURO de stock (ver StockService::checkCartStock()): solo se
+    // llena cuando procesarPedido() lo revalida justo antes de crear el Order
+    // y encuentra algún problema (el stock pudo cambiar desde que /carrito
+    // hizo su chequeo suave -- ver CartComponent::$stockIssues). Mientras no
+    // esté vacío, el botón "Finalizar pedido" queda deshabilitado y el Step 3
+    // muestra el resumen de productos afectados con sus acciones
+    // Eliminar/Ajustar (mismos métodos que /carrito, ver
+    // ajustarACantidadDisponible() y removeCartItem() más abajo). Indexado
+    // por cart_key, mismo criterio que $cartItems (ver loadCart()).
+    public array $stockIssues = [];
+
+    // "code" del PaymentMethod activo (ver App\Models\PaymentMethod) -- se
+    // inicializa en mount() con el primero activo (por sort_order) porque los
+    // métodos ya no son un set fijo hardcodeado, se gestionan desde Filament
+    // (Ventas > Métodos de pago).
+    public $metodoPago = null;
+
+    // Verificación de pago (Step 3): dígitos del código que pide el método
+    // activo (verification_code_length en PaymentMethod -- 3 para el código de
+    // seguridad de Yape, 8 para un N° de operación bancaria, etc.), uno por
+    // input -- ver handleOtpInput/handleOtpKeydown en checkout.blade.php. Se
+    // redimensiona en updatedMetodoPago() al cambiar de método; vacío si el
+    // método activo no pide código (ej. Plin).
+    public array $verificationCode = [];
+    public $paymentProof = null; // captura de pantalla, TemporaryUploadedFile
 
     // Etapa interna cuando se usa anidado dentro del timeline de /carrito:
     // 'entrega' (datos + dirección + envío) o 'pago' (método de pago).
@@ -45,6 +66,7 @@ class Checkout extends Component
 
     // Variables para guardar el resumen visual después de limpiar el carrito
     public $savedCartItems = [];
+    public $savedSubtotal = 0;
     public $savedTotal = 0;
     public $savedCostoEnvio = 0;
     public $savedPromocionEnvio = 0;
@@ -81,11 +103,17 @@ class Checkout extends Component
     public $formCalle = '';
     public $formNumero = '';
     public $formInterior = '';
+    public $formReferencia = '';
     public $formCelular = '';
     public $formLabel = '';
     public $formFavorita = false;
     public $provinciasDisponibles = [];
     public $distritosDisponibles = [];
+
+    // Id de la dirección que se está editando (ver editarDireccion()) -- reutiliza
+    // el mismo formulario que "Agregar nueva dirección" (mismos $form*), null
+    // cuando el formulario visible es para crear una dirección nueva.
+    public $editingAddressId = null;
 
     // Opciones de entrega: 'domicilio' (Despacho Programado) o 'retiro' (Punto de retiro)
     public $deliveryOption = 'domicilio';
@@ -104,12 +132,22 @@ class Checkout extends Component
     // Despacho Programado.
     public bool $envioGratisPromoActiva = false;
 
-    // Cupón de descuento (Step 3 / pago). Se guarda solo el id + code aplicados
-    // -- el descuento se recalcula siempre desde BD (ver calcularDescuentoCupon())
-    // para revalidar vigencia/monto mínimo si el carrito cambia después de aplicarlo.
+    // Cupón de descuento (Step 3 / pago). Se guarda solo el id + code + type
+    // aplicados -- el descuento en soles se recalcula siempre desde BD (ver
+    // calcularDescuentoCupon()) para revalidar vigencia/monto mínimo si el
+    // carrito cambia después de aplicarlo. "appliedCouponType" solo se usa
+    // para decidir el TEXTO de la tarjeta "cupón aplicado" (checkout.blade.php:
+    // porcentaje muestra "20%", monto fijo muestra "S/ X.XX") -- no participa
+    // de ningún cálculo.
     public $couponCode = '';
     public ?int $appliedCouponId = null;
     public ?string $appliedCouponCode = null;
+    public ?string $appliedCouponType = null;
+    // Valor CRUDO del cupón (20 para "20%", 1.5 para "S/ 1.50") -- distinto de
+    // "couponDiscount", que ya es el monto en soles resultante de aplicarlo al
+    // subtotal. Para tipo "percentage" la tarjeta muestra ESTE valor (el %),
+    // no couponDiscount.
+    public $appliedCouponValue = 0;
     public $couponDiscount = 0;
 
     protected $messages = [
@@ -136,6 +174,10 @@ class Checkout extends Component
             return redirect()->route('cart.index');
         }
 
+        $primerMetodo = $this->metodosPago()->first();
+        $this->metodoPago = $primerMetodo?->code;
+        $this->verificationCode = $this->arrayVerificacionVacio($primerMetodo);
+
         if (Auth::check()) {
             $this->correo = $this->correo ?: Auth::user()->email;
 
@@ -151,6 +193,47 @@ class Checkout extends Component
         if ($this->addressConfirmed) {
             $this->recalcularEntregaDesdeDireccion();
         }
+    }
+
+    /**
+     * Métodos de pago activos, en el orden configurado desde Filament (Ventas >
+     * Métodos de pago). Se consulta directo a BD (tabla chica, no vale la pena
+     * cachearla en una propiedad pública -- eso obligaría a serializar los
+     * modelos completos en el snapshot de Livewire en cada request).
+     */
+    protected function metodosPago()
+    {
+        return PaymentMethod::activosOrdenados();
+    }
+
+    /** El PaymentMethod correspondiente a $this->metodoPago, o null si ya no existe/está activo. */
+    protected function metodoPagoActivo(): ?PaymentMethod
+    {
+        return $this->metodosPago()->firstWhere('code', $this->metodoPago);
+    }
+
+    /** Array de dígitos vacíos del tamaño que pide el método (o vacío si no pide código). */
+    protected function arrayVerificacionVacio(?PaymentMethod $metodo): array
+    {
+        return $metodo?->verification_code_length
+            ? array_fill(0, $metodo->verification_code_length, '')
+            : [];
+    }
+
+    /**
+     * Config mínima por método para el x-bind:disabled del botón "Finalizar
+     * pedido" en checkout.blade.php -- se evalúa en el cliente (Alpine) contra
+     * $wire.metodoPago para que reaccione al tipear sin esperar un roundtrip.
+     */
+    public function configPagoParaJs(): array
+    {
+        return $this->metodosPago()->mapWithKeys(fn (PaymentMethod $metodo) => [
+            $metodo->code => [
+                'requiresProof' => (bool) $metodo->requires_proof,
+                'codeLength' => (int) ($metodo->verification_code_length ?? 0),
+                'hasQr' => (bool) $metodo->has_qr,
+            ],
+        ])->all();
     }
 
     protected function cargarDireccionesGuardadas(): void
@@ -214,6 +297,14 @@ class Checkout extends Component
         $this->calcularTotal();
     }
 
+    /**
+     * Quita un producto puntual del carrito -- de uso GENERAL (ver
+     * CheckoutEntregaTest, lo usa para probar que vaciar el carrito desde
+     * Checkout redirige a /carrito), no exclusivo de las Alertas Estáticas de
+     * stock. Antes también lo llamaba el botón "Eliminar" del resumen
+     * itemizado de $stockIssues, ya reemplazado por aceptarNuevoTotal() (ver
+     * más abajo) -- ese caso puntual ya no pasa por acá.
+     */
     public function removeCartItem($cartKey)
     {
         $cart = session()->get('cart', []);
@@ -229,6 +320,235 @@ class Checkout extends Component
         if (empty($this->cartItems)) {
             return redirect()->route('cart.index');
         }
+
+        $this->revalidarStock();
+    }
+
+    /**
+     * Mensaje único de las "Alertas Estáticas" del Step 3 (ver $stockIssues/
+     * revalidarStock() y el bloque "sobre el botón Finalizar pedido" en
+     * checkout.blade.php) -- reemplaza al resumen itemizado que antes tenía
+     * una fila + botón Eliminar/Ajustar POR producto: ahora es un solo texto
+     * fijo según el escenario, con un solo botón "Aceptar nuevo total"
+     * (aceptarNuevoTotal()) que resuelve todo junto. null si no hay ningún
+     * problema.
+     *
+     * 5 escenarios, en este orden de precedencia:
+     * - mixto (al menos un 'out' Y al menos un 'partial')
+     * - un solo 'out'
+     * - varios 'out' (sin ningún 'partial')
+     * - un solo 'partial'
+     * - varios 'partial' (sin ningún 'out')
+     */
+    public function stockIssuesSummaryMessage(): ?string
+    {
+        if (empty($this->stockIssues)) {
+            return null;
+        }
+
+        $out = collect($this->stockIssues)->filter(fn (array $issue) => $issue['status'] === 'out');
+        $partial = collect($this->stockIssues)->filter(fn (array $issue) => $issue['status'] === 'partial');
+
+        $nombreDe = fn (string $cartKey) => collect($this->cartItems)->firstWhere('cart_key', $cartKey)['name'] ?? 'un producto';
+
+        if ($out->isNotEmpty() && $partial->isNotEmpty()) {
+            return '⚠️ El inventario de algunos productos cambió mientras realizabas tu compra. Haz clic en "Aceptar nuevo total" para actualizar tu pedido.';
+        }
+
+        if ($out->count() === 1) {
+            $nombre = $nombreDe($out->keys()->first());
+            return "⚠️ El producto {$nombre} se agotó temporalmente. Haz clic en \"Aceptar nuevo total\" para actualizar tu pedido.";
+        }
+
+        if ($out->count() > 1) {
+            return '⚠️ Algunos productos de tu carrito se agotaron temporalmente. Haz clic en "Aceptar nuevo total" para actualizar tu pedido.';
+        }
+
+        if ($partial->count() === 1) {
+            $key = $partial->keys()->first();
+            $nombre = $nombreDe($key);
+            $disponible = $partial[$key]['available'];
+            return "⚠️ Solo hay {$disponible} unidades disponibles de {$nombre}. Haz clic en \"Aceptar nuevo total\" para aplicar el ajuste.";
+        }
+
+        return '⚠️ Ajustamos las cantidades de algunos productos debido a disponibilidad limitada. Haz clic en "Aceptar nuevo total" para continuar.';
+    }
+
+    /** cart_key de los ítems 'out' de $stockIssues -- checkout.blade.php los usa para animar el fade-out ANTES de llamar a aceptarNuevoTotal(). */
+    public function stockIssuesOutOfStockKeys(): array
+    {
+        return collect($this->stockIssues)
+            ->filter(fn (array $issue) => $issue['status'] === 'out')
+            ->keys()
+            ->all();
+    }
+
+    /**
+     * [cart_key => ['qty' => int, 'subtotal' => float]] de los ítems
+     * 'partial' de $stockIssues -- el valor FINAL (post-ajuste) al que
+     * checkout.blade.php anima el "odómetro" de cantidad/precio ANTES de
+     * llamar a aceptarNuevoTotal() (el server ya sabe hacia dónde va, no
+     * hace falta esperar la respuesta para saber qué animar).
+     */
+    public function stockIssuesAdjustmentsParaJs(): array
+    {
+        $adjustments = [];
+
+        foreach ($this->stockIssues as $cartKey => $issue) {
+            if ($issue['status'] !== 'partial') {
+                continue;
+            }
+
+            $item = collect($this->cartItems)->firstWhere('cart_key', $cartKey);
+
+            if (! $item) {
+                continue;
+            }
+
+            $adjustments[$cartKey] = [
+                'qty' => $issue['available'],
+                'subtotal' => round($item['price'] * $issue['available'], 2),
+            ];
+        }
+
+        return $adjustments;
+    }
+
+    /**
+     * Botón "Aceptar nuevo total" de las Alertas Estáticas (ver
+     * stockIssuesSummaryMessage()): resuelve TODOS los problemas de
+     * $stockIssues de una sola vez -- ya no hay Eliminar/Ajustar por fila
+     * (reemplaza a los antiguos removeCartItem()/ajustarACantidadDisponible()
+     * de este componente, que ya no tienen ningún botón que los llame). 'out'
+     * se quita del carrito, 'partial' se ajusta a $issue['available'] (mismo
+     * criterio que ya usaban esos métodos, ahora en lote).
+     *
+     * El cliente ya animó el fade-out/odómetro ANTES de llamar a esto (ver
+     * checkout.blade.php) -- para cuando esta respuesta llega, esos números
+     * ya venían corriendo hacia acá, así que el morph de Livewire no debería
+     * sentirse como un salto.
+     */
+    public function aceptarNuevoTotal()
+    {
+        if (empty($this->stockIssues)) {
+            return;
+        }
+
+        $cart = session()->get('cart', []);
+
+        foreach ($this->stockIssues as $cartKey => $issue) {
+            if (! isset($cart[$cartKey])) {
+                continue;
+            }
+
+            if ($issue['status'] === 'out') {
+                unset($cart[$cartKey]);
+                $this->dispatch('removeFromCart', productId: $cartKey);
+            } else {
+                $cart[$cartKey]['qty'] = $issue['available'];
+                $this->dispatch('updateCartQuantity', productId: $cartKey, qty: $issue['available']);
+            }
+        }
+
+        session()->put('cart', $cart);
+        $this->dispatch('cart-updated');
+
+        $this->loadCart();
+
+        // A propósito NO redirige a /carrito si el carrito quedó vacío (a
+        // diferencia de removeCartItem(), una acción manual y puntual del
+        // cliente sobre UN producto): todo el punto de esta acción es el
+        // efecto de Desvanecimiento + Recálculo Post-Animación DENTRO del
+        // mismo Step 3 (ver checkoutAnimarAjusteStock() en checkout.blade.php)
+        // -- si el único producto del carrito era justo el agotado, un
+        // redirect acá se lleva puesta la pantalla entera a mitad de la
+        // animación, antes de que el cliente llegue a ver el Total ya
+        // actualizado. Con el carrito vacío, este mismo Step 3 ya renderiza
+        // "Productos (0)" y S/ 0.00 con normalidad -- procesarPedido() (el
+        // único lugar donde de verdad importa que el carrito no esté vacío)
+        // ya tiene su propio guard para ese caso.
+        if (empty($this->cartItems)) {
+            $this->revalidarStock();
+            return;
+        }
+
+        // Re-sincroniza el hold de 10 min con el carrito YA ajustado -- libera
+        // el excedente de las 'partial' (ya no se reserva la cantidad vieja,
+        // más grande) y borra del todo lo que ya no está ('out'), en vez de
+        // seguir reteniendo más inventario del que el carrito realmente pide
+        // ahora. activarReservaTemporal() ya se protege sola de sobre-reservar,
+        // así que es seguro llamarla de nuevo acá.
+        $this->activarReservaTemporal();
+
+        $this->revalidarStock();
+    }
+
+    /**
+     * Chequeo DURO de stock (ver $stockIssues): recalcula el stock disponible
+     * de cada item del carrito contra el punto de venta que realmente se va
+     * a descontar si el pedido se confirma (mismo StockService::resolveLocation()
+     * que usa sellForOrder() más abajo) -- a diferencia del chequeo suave de
+     * /carrito (CartComponent::$stockIssues), acá SÍ hay un punto puntual
+     * resuelto porque el cliente ya pasó por Entrega. Llena $this->stockIssues
+     * y también lo retorna, para poder usarlo directo en el `if` de
+     * procesarPedido() sin tener que leer la propiedad aparte.
+     */
+    private function revalidarStock(): array
+    {
+        $stockService = app(StockService::class);
+        $pickupPoint = $stockService->resolveLocation($this->deliveryOption, $this->selectedPickupPointKey);
+
+        $items = [];
+        foreach ($this->cartItems as $item) {
+            $product = Product::find($item['product_id']);
+
+            if ($product) {
+                $items[] = [
+                    'key' => $item['cart_key'],
+                    'product' => $product,
+                    'variant' => $item['variant'],
+                    'qty' => $item['qty'],
+                ];
+            }
+        }
+
+        $this->stockIssues = $stockService->checkCartStock($items, $pickupPoint, $this->reservationToken());
+
+        return $this->stockIssues;
+    }
+
+    /**
+     * Identificador estable del hard lock de ESTA sesión de checkout (ver
+     * StockService::reserveCart()/releaseReservation()) -- session()->getId()
+     * en vez de generar un token propio: ya es único por visitante y estable
+     * entre recargas de página de la misma sesión, así una recarga en medio
+     * del Step 3 no genera un segundo hold que termine compitiendo contra el
+     * primero (ambos "son" la misma persona).
+     */
+    private function reservationToken(): string
+    {
+        return session()->getId();
+    }
+
+    /**
+     * Segundos restantes del hard lock activo de esta sesión -- 0 si no hay
+     * ninguno (recién entrando a Pago sin haber llamado a irAPago() todavía,
+     * ya expiró, o se liberó). La vista (checkout.blade.php) solo LEE este
+     * valor como semilla inicial del countdown -- el conteo hacia abajo en sí
+     * corre en el cliente (Alpine, con setInterval) para no necesitar un
+     * roundtrip al servidor cada segundo.
+     */
+    public function stockReservationSecondsRemaining(): int
+    {
+        $expiresAt = app(StockService::class)->reservationExpiresAt($this->reservationToken());
+
+        // reservationExpiresAt() ya solo devuelve reservas activas (expires_at
+        // futuro, ver StockReservation::scopeActive()), así que $expiresAt
+        // acá siempre debería estar por delante de "ahora" -- isFuture() es
+        // solo una guarda defensiva contra el margen de milisegundos entre esa
+        // consulta y este cálculo (evita un diffInSeconds() absoluto sobre una
+        // fecha que, por ese margen, ya pasó a estar en el pasado).
+        return $expiresAt && $expiresAt->isFuture() ? now()->diffInSeconds($expiresAt) : 0;
     }
 
     public function calcularTotal()
@@ -281,8 +601,16 @@ class Checkout extends Component
         if (! $coupon || ! $coupon->esValidoPara($this->subtotal)) {
             $this->appliedCouponId = null;
             $this->appliedCouponCode = null;
+            $this->appliedCouponType = null;
+            $this->appliedCouponValue = 0;
             return 0;
         }
+
+        // "appliedCouponType"/"appliedCouponValue" se refrescan acá (no solo en
+        // aplicarCupon()) por si la propiedad se hidrata desde un snapshot
+        // viejo sin esos campos.
+        $this->appliedCouponType = $coupon->type;
+        $this->appliedCouponValue = $coupon->value;
 
         return $coupon->calcularDescuento($this->subtotal);
     }
@@ -317,8 +645,28 @@ class Checkout extends Component
 
         $this->appliedCouponId = $coupon->id;
         $this->appliedCouponCode = $coupon->code;
+        $this->appliedCouponType = $coupon->type;
+        $this->appliedCouponValue = $coupon->value;
         $this->couponCode = '';
         $this->calcularTotal();
+    }
+
+    /**
+     * Texto de "Ganaste un descuento de ..." de la tarjeta de cupón aplicado
+     * (checkout.blade.php) -- porcentaje muestra el % tal cual ("20%"), monto
+     * fijo muestra el monto en soles ya limitado al subtotal ("S/ 1.50"). Solo
+     * feedback visual, no participa de ningún cálculo de totales.
+     */
+    public function cuponDescuentoTexto(): string
+    {
+        if ($this->appliedCouponType === 'percentage') {
+            // rtrim quita ceros/punto sobrantes -- "20,00" -> "20", pero
+            // "12,50" se mantiene igual (un cupón de 12.5% es un caso real).
+            $valor = rtrim(rtrim(number_format((float) $this->appliedCouponValue, 2), '0'), '.');
+            return "{$valor}%";
+        }
+
+        return 'S/ ' . number_format((float) $this->couponDiscount, 2);
     }
 
     /** Refleja en el input, en vivo, la misma restricción de charset que el panel de Filament (ver CouponResource::form()). */
@@ -336,6 +684,8 @@ class Checkout extends Component
     {
         $this->appliedCouponId = null;
         $this->appliedCouponCode = null;
+        $this->appliedCouponType = null;
+        $this->appliedCouponValue = 0;
         $this->resetErrorBag('couponCode');
         $this->calcularTotal();
     }
@@ -363,21 +713,26 @@ class Checkout extends Component
 
     /**
      * Valida la verificación de pago del Step 3 según el método activo:
-     * Yape exige captura + código de 3 dígitos, Plin solo captura, BCP/BBVA
-     * solo el número de operación de 8 dígitos.
+     * requires_proof exige la captura de pantalla, verification_code_length
+     * exige esa cantidad de dígitos (ver App\Models\PaymentMethod) -- antes esto
+     * era un if/else fijo por 'yape'/'plin'/'bcp'/'bbva', ahora sale de la config
+     * del método guardada en BD.
      */
     protected function validarVerificacionPago(): void
     {
-        if (in_array($this->metodoPago, ['yape', 'plin']) && ! $this->paymentProof) {
+        $metodo = $this->metodoPagoActivo();
+
+        if (! $metodo) {
+            $this->addError('metodoPago', 'Selecciona un método de pago.');
+            throw \Illuminate\Validation\ValidationException::withMessages($this->getErrorBag()->toArray());
+        }
+
+        if ($metodo->requires_proof && ! $this->paymentProof) {
             $this->addError('paymentProof', 'Debes subir una captura de pantalla del pago.');
         }
 
-        if ($this->metodoPago === 'yape' && count(array_filter($this->yapeCode, fn ($d) => $d !== '')) < 3) {
-            $this->addError('yapeCode', 'Ingresa el código de seguridad de 3 dígitos.');
-        }
-
-        if (in_array($this->metodoPago, ['bcp', 'bbva']) && count(array_filter($this->operationCode, fn ($d) => $d !== '')) < 8) {
-            $this->addError('operationCode', 'Ingresa el número de operación de 8 dígitos.');
+        if ($metodo->verification_code_length && count(array_filter($this->verificationCode, fn ($d) => $d !== '')) < $metodo->verification_code_length) {
+            $this->addError('verificationCode', "Ingresa el código completo ({$metodo->verification_code_length} dígitos).");
         }
 
         if ($this->getErrorBag()->isNotEmpty()) {
@@ -431,6 +786,14 @@ class Checkout extends Component
 
         $this->showAddressSwitcher = false;
         $this->recalcularEntregaDesdeDireccion();
+
+        // El panel "Elegir otra dirección" se colapsa arriba (showAddressSwitcher =
+        // false) y el card encoge de golpe, pero el scroll del navegador se queda
+        // donde estaba -- si el usuario había scrolleado hasta el fondo de la
+        // grilla de direcciones, se queda mirando contenido de más abajo (o vacío)
+        // en vez de volver a ver "Información de entrega". Mismo mecanismo que
+        // 'order-placed' (ver window.addEventListener en checkout.blade.php).
+        $this->dispatch('address-selected');
     }
 
     public function updatedDeliveryOption()
@@ -440,23 +803,25 @@ class Checkout extends Component
 
     // Al cambiar de método de pago se descarta la verificación ya ingresada
     // (código y/o captura) del método anterior, para no enviarla por error
-    // asociada al método nuevo.
+    // asociada al método nuevo -- y se redimensiona el array de dígitos al
+    // tamaño que pide el método nuevo (0 si no pide código, ej. Plin).
     public function updatedMetodoPago()
     {
-        $this->yapeCode = ['', '', ''];
-        $this->operationCode = ['', '', '', '', '', '', '', ''];
+        $this->verificationCode = $this->arrayVerificacionVacio($this->metodoPagoActivo());
         $this->paymentProof = null;
-        $this->resetErrorBag(['paymentProof', 'yapeCode', 'operationCode']);
+        $this->resetErrorBag(['paymentProof', 'verificationCode']);
     }
 
-    /** Código de verificación ingresado en el Step 3, según el método de pago activo. Null para Plin (no aplica). */
+    /** Código de verificación ingresado en el Step 3. Null si el método activo no pide código (ej. Plin). */
     protected function codigoVerificacionPago(): ?string
     {
-        return match ($this->metodoPago) {
-            'yape' => implode('', $this->yapeCode),
-            'bcp', 'bbva' => implode('', $this->operationCode),
-            default => null,
-        };
+        $metodo = $this->metodoPagoActivo();
+
+        if (! $metodo || ! $metodo->verification_code_length) {
+            return null;
+        }
+
+        return implode('', $this->verificationCode);
     }
 
     public function updatedSelectedPickupPointKey($value)
@@ -484,16 +849,45 @@ class Checkout extends Component
         $this->formCalle = '';
         $this->formNumero = '';
         $this->formInterior = '';
+        $this->formReferencia = '';
         $this->formCelular = Auth::user()->phone ?? '';
         $this->formLabel = '';
         $this->formFavorita = false;
         $this->provinciasDisponibles = [];
         $this->distritosDisponibles = [];
+        $this->editingAddressId = null;
     }
 
     public function toggleAddressSwitcher()
     {
         $this->showAddressSwitcher = ! $this->showAddressSwitcher;
+    }
+
+    /**
+     * Botón "Cancelar" del formulario de "Agregar/Editar dirección" -- descarta
+     * los cambios sin guardar nada y vuelve a la vista normal de Entrega
+     * (resumen + "Elegir otra dirección"), sin pasar por guardarNuevaDireccion().
+     *
+     * Dos casos según cómo se llegó al formulario:
+     * - Editando una dirección existente (editarDireccion()): selectedAddressId
+     *   nunca se tocó, sigue apuntando a la misma dirección de antes -- alcanza
+     *   con reconfirmarla, sin recargar nada de BD.
+     * - Agregando una nueva (updatedSelectedAddressId() con "__new__", o el
+     *   estado inicial de un usuario sin direcciones): selectedAddressId ya
+     *   quedó en null, no hay nada que restaurar -- mismo fallback
+     *   (favorita ?? primera) que ya usa cargarDireccionesGuardadas() en el
+     *   resto del componente (ver eliminarDireccion()).
+     */
+    public function cancelarFormularioDireccion(): void
+    {
+        $this->resetFormDireccion();
+
+        if ($this->selectedAddressId && $this->hasSavedAddresses) {
+            $this->addressConfirmed = true;
+            return;
+        }
+
+        $this->cargarDireccionesGuardadas();
     }
 
     public function guardarNuevaDireccion()
@@ -509,7 +903,7 @@ class Checkout extends Component
         ]);
 
         if (Auth::check()) {
-            $address = Address::crearParaUsuario(Auth::id(), [
+            $datos = [
                 'label' => $this->formLabel,
                 'departamento_id' => $this->formDepartamentoId,
                 'departamento_nombre' => $this->formDepartamentoNombre,
@@ -520,16 +914,117 @@ class Checkout extends Component
                 'calle' => $this->formCalle,
                 'numero' => $this->formNumero,
                 'interior' => $this->formInterior ?: null,
+                'referencia' => $this->formReferencia ?: null,
                 'celular' => $this->formCelular,
                 'es_favorita' => $this->formFavorita,
-            ]);
+            ];
+
+            // editingAddressId viene de editarDireccion() -- mismo formulario que
+            // "Agregar nueva dirección", pero actualiza en vez de crear cuando se
+            // llegó acá editando una dirección existente.
+            if ($this->editingAddressId) {
+                $address = Address::where('user_id', Auth::id())->findOrFail($this->editingAddressId);
+                $address->actualizarParaUsuario($datos);
+            } else {
+                $address = Address::crearParaUsuario(Auth::id(), $datos);
+            }
 
             $this->cargarDireccionesGuardadas();
             $this->selectedAddressId = $address->id;
         }
 
+        $this->editingAddressId = null;
         $this->addressConfirmed = true;
         $this->recalcularEntregaDesdeDireccion();
+    }
+
+    /**
+     * Precarga el formulario de dirección (el mismo de "Agregar nueva dirección")
+     * con los datos de una dirección guardada, para editarla en vez de crear una
+     * nueva -- ver editingAddressId y la rama correspondiente en
+     * guardarNuevaDireccion(). Verifica ownership (user_id) antes de tocar nada:
+     * mismo criterio defensivo que el resto de este componente con Auth::check().
+     */
+    public function editarDireccion($addressId): void
+    {
+        if (! Auth::check()) {
+            return;
+        }
+
+        $address = Address::where('user_id', Auth::id())->find($addressId);
+
+        if (! $address) {
+            return;
+        }
+
+        $this->editingAddressId = $address->id;
+        $this->formDepartamentoId = $address->departamento_id;
+        $this->formDepartamentoNombre = $address->departamento_nombre;
+        $this->provinciasDisponibles = Ubigeo::provinciasDe($address->departamento_id);
+        $this->formProvinciaId = $address->provincia_id;
+        $this->formProvinciaNombre = $address->provincia_nombre;
+        $this->distritosDisponibles = Ubigeo::distritosDe($address->provincia_id);
+        $this->formDistritoId = $address->distrito_id;
+        $this->formDistritoNombre = $address->distrito_nombre;
+        $this->formCalle = $address->calle;
+        $this->formNumero = $address->numero;
+        $this->formInterior = $address->interior ?? '';
+        $this->formReferencia = $address->referencia ?? '';
+        $this->formCelular = $address->celular;
+        $this->formLabel = $address->label;
+        $this->formFavorita = $address->es_favorita;
+
+        // Reutiliza el formulario de "Agregar nueva dirección" -- mismo mecanismo
+        // que seleccionar "__new__" en updatedSelectedAddressId().
+        $this->addressConfirmed = false;
+        $this->showAddressSwitcher = false;
+    }
+
+    /**
+     * Elimina una dirección guardada del usuario. A diferencia de
+     * cargarDireccionesGuardadas() (que SIEMPRE reasigna selectedAddressId a la
+     * favorita/primera), acá solo se reasigna si la eliminada era justo la
+     * seleccionada -- si no, el usuario se queda viendo la misma dirección que
+     * ya tenía elegida, aunque haya borrado otra de la lista.
+     */
+    public function eliminarDireccion($addressId): void
+    {
+        if (! Auth::check()) {
+            return;
+        }
+
+        $address = Address::where('user_id', Auth::id())->find($addressId);
+
+        if (! $address) {
+            return;
+        }
+
+        $eraLaSeleccionada = $this->selectedAddressId && (int) $this->selectedAddressId === $address->id;
+        $address->delete();
+
+        $this->userAddresses = Auth::user()->addresses()->get();
+        $this->hasSavedAddresses = $this->userAddresses->isNotEmpty();
+
+        if (! $this->hasSavedAddresses) {
+            // Sin direcciones guardadas: mismo estado que un usuario nuevo, vuelve
+            // al formulario de "Agregar nueva dirección".
+            $this->resetFormDireccion();
+            $this->selectedAddressId = null;
+            $this->addressConfirmed = false;
+            $this->showAddressSwitcher = false;
+            return;
+        }
+
+        if ($eraLaSeleccionada) {
+            $default = $this->userAddresses->firstWhere('es_favorita', true) ?? $this->userAddresses->first();
+            $this->selectedAddressId = $default->id;
+            $this->recalcularEntregaDesdeDireccion();
+        }
+
+        // Se queda con el panel abierto -- el usuario acaba de actuar sobre la
+        // lista, tiene sentido que la siga viendo (con la dirección ya sin la
+        // eliminada) en vez de que se cierre de golpe.
+        $this->showAddressSwitcher = true;
     }
 
     protected function direccionSeleccionada(): ?Address
@@ -552,6 +1047,7 @@ class Checkout extends Component
                 'calle' => $address->calle,
                 'numero' => $address->numero,
                 'interior' => $address->interior,
+                'referencia' => $address->referencia,
                 'departamento' => $address->departamento_nombre,
                 'provincia' => $address->provincia_nombre,
                 'distrito' => $address->distrito_nombre,
@@ -563,6 +1059,7 @@ class Checkout extends Component
             'calle' => $this->formCalle,
             'numero' => $this->formNumero,
             'interior' => $this->formInterior,
+            'referencia' => $this->formReferencia,
             'departamento' => $this->formDepartamentoNombre,
             'provincia' => $this->formProvinciaNombre,
             'distrito' => $this->formDistritoNombre,
@@ -628,7 +1125,13 @@ class Checkout extends Component
             $linea .= ", {$direccion['interior']}";
         }
 
-        return "{$linea}, {$direccion['distrito']}";
+        $linea .= ", {$direccion['distrito']}";
+
+        if (! empty($direccion['referencia'])) {
+            $linea .= " — Ref: {$direccion['referencia']}";
+        }
+
+        return $linea;
     }
 
     /** Precio de Despacho Programado según la zona resuelta para la dirección activa, sin importar la opción de entrega elegida ahora mismo. Null si no hay cobertura. */
@@ -702,6 +1205,14 @@ class Checkout extends Component
     }
 
     // Valida solo los datos de entrega y avanza a la etapa de método de pago.
+    // "Ir a pagar": el hard lock de 10 min del inventario YA está activo desde
+    // que el cliente hizo clic en "Ir a pagar"/"Continuar" en /carrito (ver
+    // CartComponent::activarReservaInicial()) -- acá activarReservaTemporal()
+    // no lo crea desde cero, lo RENUEVA (mismo token, mismo reemplazo de la
+    // fila anterior) contra el punto de venta real ya conocido (antes, en
+    // /carrito, se reservó contra un punto por defecto sin tener todavía la
+    // dirección/opción de entrega). Ver la Etiqueta del Temporizador en
+    // checkout.blade.php, que solo corre visualmente durante $stage === 'pago'.
     public function irAPago()
     {
         if (! $this->addressConfirmed) {
@@ -711,15 +1222,71 @@ class Checkout extends Component
 
         $this->validarSolo(['nombres', 'apellidos', 'correo']);
 
+        $this->activarReservaTemporal();
+
+        // Chequeo DURO al entrar a Pago (antes solo corría al hacer clic en
+        // "Finalizar pedido") -- así $stockIssues llega poblado desde el
+        // primer render del Step 3, y el bloqueo visual + funcional de la
+        // columna de QR/verificación/subida (ver checkout.blade.php) aparece
+        // de inmediato si el stock cambió, en vez de recién al intentar
+        // confirmar. activarReservaTemporal() de arriba ya se protege sola de
+        // sobre-reservar (min con lo disponible), así que el orden entre
+        // ambas llamadas no afecta la reserva en sí -- esta solo llena
+        // $stockIssues para la vista.
+        $this->revalidarStock();
+
         $this->stage = 'pago';
         $this->dispatch('checkout-stage-changed', stage: 'pago');
     }
 
+    /**
+     * Aparta (o renueva) el hold de 10 min de TODO el carrito actual en el
+     * punto de venta ya resuelto (mismo StockService::resolveLocation() que
+     * revalidarStock()/sellForOrder() -- el punto de entrega/retiro ya se
+     * conoce en este momento, el cliente ya pasó por Entrega). Reemplaza a la
+     * reserva inicial de /carrito (mismo reservationToken() -- ver
+     * StockService::reserveCart(), borra cualquier fila previa del mismo
+     * token antes de crear las nuevas), ahora con el punto de venta real en
+     * vez del de relleno con el que se creó allá. Sin punto de venta
+     * resoluble (instalación sin ninguna sede marcada), no reserva nada en
+     * vez de bloquear el avance -- misma tolerancia que ya tiene
+     * sellForOrder() para ese mismo caso de configuración incompleta.
+     */
+    private function activarReservaTemporal(): void
+    {
+        $stockService = app(StockService::class);
+        $pickupPoint = $stockService->resolveLocation($this->deliveryOption, $this->selectedPickupPointKey);
+
+        if (! $pickupPoint) {
+            return;
+        }
+
+        $items = [];
+        foreach ($this->cartItems as $item) {
+            $product = Product::find($item['product_id']);
+
+            if ($product) {
+                $items[] = [
+                    'product' => $product,
+                    'variant' => $item['variant'],
+                    'qty' => $item['qty'],
+                ];
+            }
+        }
+
+        $stockService->reserveCart($this->reservationToken(), $items, $pickupPoint, StockService::RESERVATION_MINUTES);
+    }
+
     // Se dispara desde volverAEntrega() y también al hacer clic en el nodo
-    // "Entrega" del timeline superior (ver CartComponent::goToStep).
+    // "Entrega" del timeline superior (ver CartComponent::goToStep). Libera el
+    // hard lock del Step 3 -- ya no está "activo" el temporizador, no tiene
+    // sentido seguir reteniendo el inventario mientras el cliente corrige
+    // algo de Entrega (si vuelve a "Ir a pagar", se reactiva desde cero).
     #[On('go-to-entrega')]
     public function volverAEntrega()
     {
+        app(StockService::class)->releaseReservation($this->reservationToken());
+
         $this->stage = 'entrega';
         $this->dispatch('checkout-stage-changed', stage: 'entrega');
     }
@@ -749,10 +1316,49 @@ class Checkout extends Component
 
         $direccion = $this->direccionEfectiva();
 
+        // 2.2. Chequeo DURO de stock (ver $stockIssues): el chequeo suave de
+        // /carrito pudo quedar desactualizado (otro cliente compró lo mismo,
+        // el admin ajustó stock desde Filament, etc.) entre que se cargó la
+        // página y este clic. Revalida ANTES de subir la captura de pago o
+        // crear nada -- si hay problema, no se sube el archivo ni se toca la
+        // BD. A propósito NO se usa addError() acá (a diferencia del resto
+        // de este método): $stockIssues ya tiene su propio resumen dedicado
+        // en checkout.blade.php (itemizado, con Eliminar/Ajustar por fila) --
+        // un addError('cartItems', ...) genérico ahí arriba solo duplicaría
+        // el mismo mensaje sin agregar nada.
+        if (! empty($this->revalidarStock())) {
+            return;
+        }
+
+        // Chequeo DURO de arriba ya excluye el propio hold (ver
+        // reservationToken() en revalidarStock()) -- si pasó, hay stock real
+        // + reservado propio suficiente. El hold en sí se libera más abajo,
+        // recién cuando sellForOrder() ya descontó el saldo real dentro de
+        // guardarPedido() -- nunca antes, para no dejar una ventana donde
+        // otro cliente pueda colarse justo entre liberar y vender.
+
         // 2.1. Guardamos la captura de pago (si aplica) y el pedido en BD ANTES de armar el link de WhatsApp
         $proofPath = $this->paymentProof?->store('payment-proofs', 'public');
         $codigoVerificacion = $this->codigoVerificacionPago();
-        $order = $this->guardarPedido($direccion, $codigoVerificacion, $proofPath);
+
+        try {
+            $order = $this->guardarPedido($direccion, $codigoVerificacion, $proofPath);
+        } catch (InsufficientStockException $e) {
+            // guardarPedido() descuenta el stock dentro de la misma transacción que
+            // crea el Order/OrderItems (ver StockService::sellForOrder) -- si no
+            // alcanza, la transacción entera se revierte (nada quedó persistido) y
+            // acá solo mostramos el motivo, mismo patrón addError() que el resto de
+            // este método.
+            $this->addError('cartItems', $e->getMessage());
+
+            return;
+        }
+
+        // El pedido ya existe y sellForOrder() (dentro de guardarPedido(), en
+        // la misma transacción) ya descontó el saldo real -- el hold temporal
+        // del Step 3 deja de tener sentido, se libera antes de seguir armando
+        // el mensaje de WhatsApp/la pantalla de éxito.
+        app(StockService::class)->releaseReservation($this->reservationToken());
 
         // Persistimos el consentimiento de promos en el perfil (una sola vez basta:
         // es un ratchet, nunca lo revertimos a false aquí) para que en la próxima
@@ -765,15 +1371,26 @@ class Checkout extends Component
         $numeroWhatsApp = '51993648437';
 
         // 3. Empezamos a armar el mensaje
-        $mensaje = "*NUEVO PEDIDO*\n\n";
+        $mensaje = "*NUEVO PEDIDO*\n";
+        $mensaje .= "🧾 N° de Pedido: {$order->number}\n\n";
 
         $mensaje .= "*Datos del Cliente:*\n";
+         if (Auth::check() && Auth::user()->doc_number) {
+            $etiquetaDoc = $this->etiquetaDocumento(Auth::user()->doc_type);
+            $mensaje .= "🪪 {$etiquetaDoc}: " . Auth::user()->doc_number . "\n";
+        }
         $mensaje .= "👤 Nombre: {$this->nombres} {$this->apellidos}\n";
         if ($this->correo)  $mensaje .= "✉️ Correo: {$this->correo}\n";
         if ($direccion['celular']) $mensaje .= "📞 Celular: {$direccion['celular']}\n";
+        // Solo el registro por correo pide DNI/RUC/Pasaporte hoy -- quienes
+        // completaron el onboarding vía Google no tienen este dato, así que la
+        // línea se omite en vez de mostrar "DNI: " vacío (mismo criterio que ya
+        // usa OrderResource::infolist() en Filament, placeholder "—").
+       
         $mensaje .= "📍 Dirección: {$direccion['calle']} {$direccion['numero']}";
         if ($direccion['interior']) $mensaje .= ", {$direccion['interior']}";
         $mensaje .= ", {$direccion['distrito']}, {$direccion['provincia']}, {$direccion['departamento']}\n";
+        if (! empty($direccion['referencia'])) $mensaje .= "📌 Referencia: {$direccion['referencia']}\n";
 
         $mensaje .= "\n*Detalle del Pedido:*\n";
         foreach ($this->cartItems as $item) {
@@ -801,10 +1418,11 @@ class Checkout extends Component
         }
         $mensaje .= "💰 *Total a Pagar: S/ " . number_format($this->total, 2) . "*\n";
 
-        $metodo = strtoupper($this->metodoPago);
+        $metodoActivo = $this->metodoPagoActivo();
+        $metodo = strtoupper($metodoActivo->name ?? $this->metodoPago);
         $mensaje .= "💳 Método elegido: {$metodo}\n";
         if ($codigoVerificacion) {
-            $etiquetaCodigo = $this->metodoPago === 'yape' ? 'Código de seguridad Yape' : 'Número de operación';
+            $etiquetaCodigo = $metodoActivo?->verification_code_label ?: 'Código de verificación';
             $mensaje .= "🔑 {$etiquetaCodigo}: {$codigoVerificacion}\n";
         }
         if ($proofPath) {
@@ -820,7 +1438,13 @@ class Checkout extends Component
         $this->whatsappUrl = "https://api.whatsapp.com/send?phone={$numeroWhatsApp}&text=" . urlencode($mensaje);
 
         // Guardamos los datos para la pantalla de éxito ANTES de limpiar
+        // "savedSubtotal" != "savedTotal" -- bug real: el winstate mostraba
+        // $savedTotal (el total YA con envío/promo/cupón aplicados) en la fila
+        // "Subtotal" también, así que con cualquier envío/promo/cupón esa fila
+        // quedaba mal (subtotal debe ser SOLO la suma de productos, sin envío
+        // ni descuentos).
         $this->savedCartItems = $this->cartItems;
+        $this->savedSubtotal = $this->subtotal;
         $this->savedTotal = $this->total;
         $this->savedCostoEnvio = $this->costoEnvio;
         $this->savedPromocionEnvio = $this->promocionEnvioGratis();
@@ -838,7 +1462,8 @@ class Checkout extends Component
             $this->savedDireccionLabel = 'Lo enviaremos a';
             $this->savedDireccionValor = trim("{$direccion['calle']} {$direccion['numero']}")
                 . ($direccion['interior'] ? ", {$direccion['interior']}" : '')
-                . ", {$direccion['distrito']}";
+                . ", {$direccion['distrito']}"
+                . (! empty($direccion['referencia']) ? " — Ref: {$direccion['referencia']}" : '');
         }
 
         // Vaciamos el carrito
@@ -884,9 +1509,9 @@ class Checkout extends Component
                 'payment_verification_code' => $codigoVerificacion,
                 'payment_proof_path' => $proofPath,
                 'status' => 'pending',
-                'shipping_address' => trim("{$direccion['calle']} {$direccion['numero']}"),
+                'shipping_address' => trim("{$direccion['calle']} {$direccion['numero']}" . ($direccion['interior'] ? ", {$direccion['interior']}" : '')),
                 'shipping_district' => $direccion['distrito'],
-                'shipping_reference' => $direccion['interior'],
+                'shipping_reference' => $direccion['referencia'] ?? null,
                 'shipping_department' => $direccion['departamento'],
                 'shipping_province' => $direccion['provincia'],
                 'delivery_type' => $this->deliveryOption,
@@ -904,6 +1529,15 @@ class Checkout extends Component
                 ]);
             }
 
+            // Descuenta el stock de cada item ANTES de confirmar la transacción --
+            // si algún item no tiene stock suficiente, esto lanza
+            // InsufficientStockException y revierte TODO lo de arriba (Order,
+            // OrderItems, el increment del cupón de abajo nunca ocurre), así el
+            // checkout nunca deja un pedido persistido sin su stock descontado.
+            // Ver StockService::sellForOrder / procesarPedido() (quien atrapa la
+            // excepción y la muestra al cliente).
+            app(StockService::class)->sellForOrder($order->load('items'));
+
             if ($this->appliedCouponId) {
                 Coupon::where('id', $this->appliedCouponId)->increment('times_used');
             }
@@ -919,5 +1553,21 @@ class Checkout extends Component
         } while (Order::where('number', $numero)->exists());
 
         return $numero;
+    }
+
+    /**
+     * Mismo mapeo de OrderResource::docTypeLabel() -- no se reusa esa (protected
+     * static de un Resource de Filament) para no acoplar este componente público
+     * a una clase del panel admin; son 3 líneas, duplicarlas es más barato que
+     * ese acoplamiento.
+     */
+    private function etiquetaDocumento(?string $tipo): string
+    {
+        return match ($tipo) {
+            'DNI' => 'DNI',
+            'RUC' => 'RUC',
+            'PASAPORTE' => 'Pasaporte',
+            default => 'Documento',
+        };
     }
 }

@@ -24,21 +24,14 @@ window.herreraEaseOutSoft = herreraCubicBezier(0.16, 1, 0.3, 1);
 // --- LÓGICA QUE CORRE AL CARGAR LA PÁGINA ---
 document.addEventListener('DOMContentLoaded', function () {
 
-    // --- 1. LÓGICA DEL BUSCADOR ---
+    // --- 1. LÓGICA DEL BUSCADOR (placeholder animado) ---
+    // El valor del input, el botón de limpiar y el panel de sugerencias ahora
+    // los maneja Alpine (x-data="searchBar()", ver public/js/search-bar.js y
+    // el <form> en layouts/app.blade.php) -- acá solo queda la animación
+    // decorativa del placeholder, que es independiente de eso.
     const searchInput = document.getElementById('navbarSearchInput');
-    const clearBtn = document.getElementById('navbarClearBtn');
 
-    if (searchInput && clearBtn) {
-        searchInput.addEventListener('input', function () {
-            clearBtn.classList.toggle('d-none', this.value.length === 0);
-        });
-
-        clearBtn.addEventListener('click', function () {
-            searchInput.value = '';
-            clearBtn.classList.add('d-none');
-            searchInput.focus();
-        });
-
+    if (searchInput) {
         const placeholders = ["Bebida Probiótica...", "Café de origen...", "Miel silvestre...", "Cacao orgánico..."];
         let currentPlaceholderIndex = 0;
         let currentCharIndex = 0;

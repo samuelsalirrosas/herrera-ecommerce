@@ -1,4 +1,4 @@
-@props(['cartId', 'qty'])
+@props(['cartId', 'qty', 'disableIncrease' => false])
 
 @php
     // Mismos 3 estados/click-targets en drawer y /carrito -- ambos componentes
@@ -17,7 +17,14 @@
 {{-- Mismo lenguaje visual que el botón circular de /tienda (product-add-circle):
      tacho en vez de "-" cuando qty=1, spinner de carga, +. Ver .cart-qty-pill en
      public/css/style.css -- comparte la animación @keyframes con el círculo,
-     pero sin flotar sobre foto (sin blur/box-shadow). --}}
+     pero sin flotar sobre foto (sin blur/box-shadow).
+
+     Ítems 'out' en /carrito (ver CartComponent::$stockIssues) ni siquiera llaman
+     a este componente -- cart-component.blade.php no lo renderiza para esos, así
+     que no hace falta un modo "oculto pero presente" acá (existió una versión
+     así, :reserveHidden, para reservar el ancho del selector y no correr el
+     precio/tacho de eliminar -- ver ese mismo archivo para el reemplazo: ahora
+     .cart-item-info absorbe ese espacio en vez de dejarlo reservado y vacío). --}}
 <div class="cart-qty-pill" wire:key="qty-pill-{{ $cartId }}">
     <button type="button" class="cart-qty-pill-btn"
         wire:click="{{ $decreaseClick }}"
@@ -39,10 +46,17 @@
          durante el loading. --}}
     <span class="cart-qty-pill-spinner" wire:loading.flex wire:target="{{ $targets }}"></span>
 
-    <button type="button" class="cart-qty-pill-btn"
+    {{-- $disableIncrease: stock parcial (ver CartComponent::$stockIssues -- loadCart()
+         ya bajó $qty al máximo real disponible) -- no tiene sentido pedir más de lo
+         que existe. disabled nativo (no solo wire:loading) para que el cursor
+         "not-allowed" de .cart-qty-pill-btn--maxed:disabled aplique incluso fuera de
+         un request en vuelo; updateQuantity() en el servidor repite este mismo tope
+         por si igual llega el wire:click (DevTools, estado desfasado). --}}
+    <button type="button" class="cart-qty-pill-btn {{ $disableIncrease ? 'cart-qty-pill-btn--maxed' : '' }}"
         wire:click="updateQuantity('{{ $cartId }}', 'increase')"
         wire:loading.attr="disabled" wire:target="{{ $targets }}"
-        title="{{ __('carrito.increase_qty') }}">
+        @disabled($disableIncrease)
+        title="{{ $disableIncrease ? __('carrito.max_qty_reached') : __('carrito.increase_qty') }}">
         <i class="fas fa-plus"></i>
     </button>
 </div>

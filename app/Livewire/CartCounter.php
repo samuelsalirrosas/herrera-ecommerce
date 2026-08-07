@@ -72,9 +72,12 @@ class CartCounter extends Component
 
     // 4. ESCUCHA CUANDO OTRO COMPONENTE YA MODIFICÓ session('cart') DIRECTAMENTE
     // (ej. MisPedidos::volverAComprar(), que mergea varios ítems en una sola
-    // escritura para evitar una carrera de sesión) -- este listener SOLO relee
-    // la sesión y refresca el badge, nunca suma qty él mismo, para no duplicar
-    // lo que el otro componente ya sumó.
+    // escritura para evitar una carrera de sesión) -- relee la sesión y reenvía
+    // el conteo actualizado al navbar (ver dispatchNavCartCount), nunca suma qty
+    // él mismo, para no duplicar lo que el otro componente ya sumó. El resto del
+    // re-render (badge/pulso del ícono) sale solo: Livewire re-renderiza el
+    // componente después de recibir el evento, y render() vuelve a leer
+    // session('cart') fresca.
     #[On('cart-updated')]
     public function refresh(): void
     {

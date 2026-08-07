@@ -17,6 +17,7 @@ return [
     'view_more' => 'Ver más',
     'summary_title' => 'Resumen de compra',
     'subtotal' => 'Subtotal',
+    'discount' => 'Descuento',
     'total' => 'Total',
     'remove_item' => 'Eliminar producto',
     'clear_cart' => 'Vaciar carrito',
@@ -29,11 +30,19 @@ return [
 
     'checkout_button_proceed' => 'Proceder al Pago',
     'checkout_button_continue' => 'Continuar',
-    'checkout_button_go_to_cart' => 'Ir al carrito',
-    'checkout_button_processing' => 'Procesando...',
+    'checkout_button_go_to_cart' => 'Pagar ahora',
+    'checkout_button_processing' => 'Procesando',
     'free_shipping_alert' => '¡Tu pedido cumple los requisitos para <strong>envío gratis</strong>!',
     'not_free_shipping_alert' => 'Podrás ver el costo de envío en el siguiente paso.',
 
     'orphan_single' => '":name" ya no está disponible en su presentación anterior y fue removido del carrito. Vuelve a agregarlo desde la tienda.',
     'orphan_multiple' => 'Algunos productos (:names) ya no están disponibles en su presentación anterior y fueron removidos del carrito. Vuelve a agregarlos desde la tienda.',
+
+    // Chequeo suave de stock en /carrito (ver CartComponent::$stockIssues).
+    'out_of_stock_alert' => 'Agotado temporalmente',
+    'partial_stock_alert' => 'Máximo disponible: :available',
+    'unavailable_section_title' => 'No disponibles para esta compra',
+    'max_qty_reached' => 'Cantidad máxima disponible',
+    'notify_stock' => 'Notificarme',
+    'notify_stock_confirmed' => 'Recibirás un aviso',
 ];

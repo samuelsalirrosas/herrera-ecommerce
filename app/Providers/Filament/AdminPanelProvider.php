@@ -11,6 +11,7 @@ use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -62,6 +63,51 @@ class AdminPanelProvider extends PanelProvider
                 AccountWidget::class,
                 FilamentInfoWidget::class,
             ])
+            // Estilo global para las manijas de arrastre (Repeater, Builder, KeyValue y
+            // reorder de tablas): icono de 8 puntos en vez de las flechas por defecto,
+            // cursor de "agarrar" y fila con borde punteado en el lugar de destino al
+            // arrastrar. Se inyecta como CSS puro (sin build/tema propio) porque el
+            // panel no tiene un theme Vite personalizado todavía.
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): string => <<<'HTML'
+                    <style>
+                        [x-sortable-handle] {
+                            cursor: grab !important;
+                        }
+
+                        [x-sortable-handle]:active {
+                            cursor: grabbing !important;
+                        }
+
+                        [x-sortable-handle] .fi-icon-btn-icon {
+                            display: none;
+                        }
+
+                        [x-sortable-handle] .fi-icon-btn::before {
+                            content: '';
+                            display: block;
+                            width: 12px;
+                            height: 20px;
+                            background-image: radial-gradient(circle, currentColor 1.3px, transparent 1.4px);
+                            background-size: 6px 5px;
+                            background-repeat: round;
+                        }
+
+                        /* Fila/placeholder punteado en el punto donde se soltará el elemento arrastrado. */
+                        .fi-sortable-ghost {
+                            opacity: 0.4;
+                            outline: 1px dashed currentColor;
+                            outline-offset: -1px;
+                            background-color: transparent !important;
+                        }
+
+                        .fi-sortable-ghost td {
+                            background-color: transparent !important;
+                        }
+                    </style>
+                    HTML,
+            )
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,

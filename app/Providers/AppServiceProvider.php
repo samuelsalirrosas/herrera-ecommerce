@@ -6,6 +6,8 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use App\Models\Category;
+use App\Models\Order;
+use App\Observers\OrderObserver;
 use App\Services\ProductService;
 use Spatie\Translatable\Translatable;
 
@@ -46,5 +48,11 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.app', function ($view) {
             $view->with('weeklyFavorites', ProductService::getWeeklyFavorites());
         });
+
+        // Mantiene el stock sincronizado con cancelaciones/reactivaciones/borrados
+        // de pedidos -- el descuento inicial al crear el pedido NO pasa por acá,
+        // ver Checkout::guardarPedido() (StockService::sellForOrder llamado ahí
+        // mismo, dentro de la misma transacción que crea el Order).
+        Order::observe(OrderObserver::class);
     }
 }

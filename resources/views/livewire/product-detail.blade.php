@@ -335,7 +335,7 @@
                             @if($product->principalBadges->isNotEmpty())
                             <x-badge-row class="product-card-badges">
                                 @foreach(\App\Models\Badge::sortForDisplay($product->principalBadges)->take(2) as $badge)
-                                <span class="pd-badge pd-badge-lg {{ $badge->cssClass() }}">{{ $badge->name }}</span>
+                                <x-badge :badge="$badge" size="l" />
                                 @endforeach
                             </x-badge-row>
                             @endif
@@ -361,6 +361,7 @@
                         :current-price="$currentPrice"
                         :current-original-price="$currentOriginalPrice"
                         :current-has-discount="$currentHasDiscount"
+                        :cart-quantities="$cartQuantities"
                         :drag-scroll="true"
                         :show-description="true"
                         variant-grid-class="pd-variant-grid--carousel custom-scrollbar"

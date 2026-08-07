@@ -18,6 +18,10 @@ document.addEventListener('alpine:init', () => {
         dial,
         number,
         dropStyle: {},
+        // Igual que "touched" en floating-input.blade.php -- solo se activa en
+        // blur, nunca mientras el usuario sigue escribiendo. Gatilla que el
+        // mensaje de "número no válido" se muestre (ver showError abajo).
+        touched: false,
 
         // El onboarding puede prellenarse DESPUÉS del primer render (ej. "Proceder
         // al pago" desde el carrito con un usuario que ya tenía país/celular
@@ -60,6 +64,23 @@ document.addEventListener('alpine:init', () => {
             } catch (e) {
                 return null;
             }
+        },
+
+        // Separado en 2 getters (en vez de un solo "showError" con un mensaje
+        // genérico) para poder mostrar "el celular es obligatorio" cuando está
+        // vacío vs. "el número no es válido" cuando sí escribió algo pero no
+        // pasa la validación de libphonenumber -- mismo criterio que ya
+        // distingue el backend (rulesFor()) entre esos 2 casos.
+        get showRequiredError() {
+            return this.touched && this.number.trim() === '';
+        },
+
+        get showInvalidError() {
+            return this.touched && this.number.trim() !== '' && this.isValid === false;
+        },
+
+        get showError() {
+            return this.showRequiredError || this.showInvalidError;
         },
 
         matchesSearch(name) {

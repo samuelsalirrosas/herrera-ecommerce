@@ -32,6 +32,7 @@ class DatabaseSeeder extends Seeder
             ShippingZoneSeeder::class,
             PickupPointSeeder::class,
             ShippingFreeRuleSeeder::class,
+            PaymentMethodSeeder::class,
         ]);
     }
 }

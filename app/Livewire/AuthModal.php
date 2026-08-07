@@ -29,6 +29,8 @@ class AuthModal extends Component
     // Registro -- incluye los mismos datos que antes se pedían en un modal de
     // onboarding aparte (celular, fecha de nacimiento): el registro por email
     // ya deja al usuario con el onboarding completo en un solo paso.
+    public $regDocType = '';
+    public $regDocNumber = '';
     public $regNombres = '';
     public $regApellidos = '';
     public $regEmail = '';
@@ -123,11 +125,13 @@ class AuthModal extends Component
             $this->regCelular,
             $this->regPhoneCountryCode,
             $this->regFechaNacimiento,
+            $this->regDocType,
+            $this->regDocNumber,
         );
 
         $this->reset([
             'regNombres', 'regApellidos', 'regEmail', 'regPassword', 'regPasswordConfirmation',
-            'regCelular', 'regFechaNacimiento',
+            'regCelular', 'regFechaNacimiento', 'regDocType', 'regDocNumber',
         ]);
         $this->regPhoneCountryCode = '+51';
 
@@ -315,8 +319,13 @@ class AuthModal extends Component
                 'password' => 'required|string',
             ],
             'register' => [
-                'regNombres' => 'required|string|min:2|max:100',
-                'regApellidos' => 'required|string|min:2|max:100',
+                // regex: mismo criterio (solo letras/espacios/acentos) que el filtro en
+                // vivo de x-floating-input (ver auth-modal.blade.php, "extraInput") --
+                // ese filtro es solo UX, el backend nunca debe confiar únicamente en él.
+                'regNombres' => ['required', 'string', 'min:2', 'max:100', 'regex:/^[\p{L}\s]+$/u'],
+                'regApellidos' => ['required', 'string', 'min:2', 'max:100', 'regex:/^[\p{L}\s]+$/u'],
+                'regDocType' => 'required|in:DNI,RUC,PASAPORTE',
+                'regDocNumber' => ['required', 'string', $this->docNumberRule()],
                 'regEmail' => 'required|email|unique:users,email',
                 'regPassword' => 'required|string|min:8',
                 'regPasswordConfirmation' => 'required|same:regPassword',
@@ -335,6 +344,31 @@ class AuthModal extends Component
         };
     }
 
+    /**
+     * DNI: 8 dígitos exactos. RUC: 11 dígitos exactos. Pasaporte: alfanumérico,
+     * 5 a 15 caracteres (formato libre entre países). Closure en vez de una
+     * regex por tipo porque el largo válido depende de regDocType, que solo
+     * se conoce en tiempo de ejecución -- $this->regDocType ya está seteado
+     * para acá (Livewire asigna las properties antes de correr validate()).
+     */
+    private function docNumberRule(): \Closure
+    {
+        return function (string $attribute, $value, \Closure $fail) {
+            $value = (string) $value;
+
+            $valid = match ($this->regDocType) {
+                'DNI' => (bool) preg_match('/^\d{8}$/', $value),
+                'RUC' => (bool) preg_match('/^\d{11}$/', $value),
+                'PASAPORTE' => (bool) preg_match('/^[A-Za-z0-9]{5,15}$/', $value),
+                default => false,
+            };
+
+            if (! $valid) {
+                $fail(__('auth.validation.doc_number_invalid'));
+            }
+        };
+    }
+
     private function messages(): array
     {
         return [
@@ -343,7 +377,11 @@ class AuthModal extends Component
             'password.required' => __('auth.validation.password_required'),
 
             'regNombres.required' => __('auth.validation.name_required'),
+            'regNombres.regex' => __('auth.validation.name_letters_only'),
             'regApellidos.required' => __('auth.validation.last_name_required'),
+            'regApellidos.regex' => __('auth.validation.name_letters_only'),
+            'regDocType.required' => __('auth.validation.doc_type_required'),
+            'regDocNumber.required' => __('auth.validation.doc_number_required'),
             'regEmail.required' => __('auth.validation.email_required'),
             'regEmail.email' => __('auth.validation.email_invalid'),
             'regEmail.unique' => __('auth.validation.email_unique'),

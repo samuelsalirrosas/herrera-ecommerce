@@ -7,6 +7,8 @@ return [
     'heading_all_products' => 'All products',
     'category_fallback' => 'Category',
     'results_count' => ':count results',
+    'search_results_heading' => 'Results for ":query"',
+    'search_clear_filter' => 'Clear filter',
     'sort_label' => 'Sort by:',
     'sort_relevant' => 'Relevant',
     'sort_price_low' => 'Lowest price',

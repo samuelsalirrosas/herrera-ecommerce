@@ -440,11 +440,25 @@
                             @if($item['variant'])
                                 <span class="cart-drawer-item-variant">{{ __('producto.variant_label', ['variant' => $item['variant']]) }}</span>
                             @endif
-                            <x-cart-qty-pill :cart-id="$item['cart_id']" :qty="$item['qty']" />
+                            {{-- disable-increase: tope real de esta línea (ver
+                                     CartDrawer::$stockCaps/loadCart()) -- mismo criterio que
+                                     CartComponent ya usa en /carrito, acá sin el resto del
+                                     mecanismo 'out'/'partial' (el drawer no resuelve un carrito
+                                     sin stock, solo evita que el "+" pida más de lo que hay). --}}
+                            <x-cart-qty-pill :cart-id="$item['cart_id']" :qty="$item['qty']"
+                                :disable-increase="isset($stockCaps[$item['cart_id']]) && $item['qty'] >= $stockCaps[$item['cart_id']]" />
                         </div>
 
                         <div class="cart-drawer-item-side">
-                            <button type="button" wire:click="removeItem('{{ $item['cart_id'] }}')"
+                            {{-- Efecto de Desvanecimiento (Fade-Out) + Recálculo Post-Animación
+                                     (ver cartAnimarEliminarFila() en el <script> del final de este
+                                     archivo, misma función que ya usa cart-component.blade.php) --
+                                     antes disparaba wire:click="removeItem(...)" directo; ahora anima
+                                     PRIMERO (fila entera, fade + colapso de alto) y RECIÉN DESPUÉS
+                                     llama a $wire.removeItem() -- el subtotal del footer del drawer
+                                     solo cambia una vez que la fila ya terminó de desaparecer. --}}
+                            <button type="button"
+                                @click.prevent="window.cartAnimarEliminarFila($el.closest('.cart-drawer-item'), 'cart-drawer-item-collapsing', () => $wire.removeItem('{{ $item['cart_id'] }}'))"
                                 wire:loading.attr="disabled" wire:target="removeItem('{{ $item['cart_id'] }}'), clearCart"
                                 class="cart-drawer-remove-btn" title="{{ __('carrito.remove_item') }}">
                                 <x-icon-trash />
@@ -549,3 +563,34 @@
         </div>
     </aside>
 </div>
+
+{{-- @script/@endscript (Livewire 3), no un <script> plano -- ver la nota larga
+     en checkout.blade.php sobre por qué: este componente vive como singleton
+     en layouts/app.blade.php (presente en TODA página), así que un <script>
+     plano probablemente ejecutaría igual en el primer load, pero @script es
+     la forma defensiva ya establecida en el proyecto para este tipo de bloque,
+     sin depender de cómo termine montándose. window.cartAnimarEliminarFila:
+     misma función que ya define cart-component.blade.php (Efecto de
+     Desvanecimiento + Recálculo Post-Animación del tacho de eliminar) -- se
+     redefine acá también en vez de asumir un orden de carga entre los 2
+     archivos, ya que ambos pueden estar presentes en la misma página
+     (/carrito, drawer + Step 1) y cualquiera de los 2 puede terminar de
+     montarse primero. --}}
+@script
+<script>
+    window.cartAnimarEliminarFila = function (fila, collapseClass, callback) {
+        if (!fila) {
+            callback();
+            return;
+        }
+
+        fila.style.maxHeight = fila.offsetHeight + 'px';
+        fila.offsetHeight;
+        requestAnimationFrame(() => fila.classList.add(collapseClass));
+
+        // 400ms == duración real de la transición de .cart-item-row-collapsing/
+        // .cart-drawer-item-collapsing en style.css.
+        setTimeout(callback, 400);
+    };
+</script>
+@endscript

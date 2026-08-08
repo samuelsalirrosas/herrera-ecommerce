@@ -1,4 +1,4 @@
-@props(['product', 'compact' => false, 'priceInfo' => null, 'hidePrice' => false, 'variant' => null, 'showPrincipalBadges' => false, 'truncateName' => true, 'reserveVariantRow' => false])
+@props(['product', 'compact' => false, 'priceInfo' => null, 'hidePrice' => false, 'variant' => null, 'showPrincipalBadges' => false, 'truncateName' => true, 'reserveVariantRow' => false, 'hideSecundarioBadges' => false])
 
 @php
     $nameSize = $compact ? '0.85rem' : '0.95rem';
@@ -94,9 +94,15 @@
     </div>
     @endunless
 
-    {{-- Bloque 3: Badges grises informativos (delivery, retiro, etc) --}}
+    {{-- Bloque 3: Badges grises informativos (delivery, retiro, etc) --
+         $hideSecundarioBadges: /tienda los oculta cuando el producto está sin
+         stock (ver product-card.blade.php/Product::isOutOfStock()) -- "Agotado"
+         ya es el único mensaje que importa sobre esta card, no debe competir
+         con "Envío gratis" u otro badge secundario. Default false: el resto
+         de contextos que usan este componente (/carrito ya manda la relación
+         vacía aparte, detalle de producto) no se ven afectados. --}}
     <div class="product-card-row-infobadges">
-        @if($product->secundarioBadges->isNotEmpty())
+        @if($product->secundarioBadges->isNotEmpty() && !$hideSecundarioBadges)
         <x-badge-row class="gap-1">
             @foreach(\App\Models\Badge::sortForDisplay($product->secundarioBadges)->take(2) as $badge)
             <x-badge :badge="$badge" />

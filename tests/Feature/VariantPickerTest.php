@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\VariantPicker;
+use App\Models\PickupPoint;
 use App\Models\Product;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -22,9 +23,20 @@ class VariantPickerTest extends TestCase
 {
     use RefreshDatabase;
 
+    // addToCart()/buyNow() ahora validan stock real (ver StockService::availableQuantity()
+    // en VariantPicker.php) -- antes este componente no chequeaba stock para nada. Un
+    // punto de venta activo + 20 unidades por variante (bien por encima de lo que
+    // cualquier test de este archivo pide) para que esa validación nueva nunca sea la
+    // que bloquee estos tests, que siguen cubriendo lo de siempre (variante inválida,
+    // producto inexistente, merge de cantidades, redirect).
     protected function crearProductoConVariantes(): Product
     {
-        return Product::create([
+        PickupPoint::firstOrCreate(
+            ['name' => 'Sede Test'],
+            ['active' => true, 'is_default' => true, 'address' => 'x', 'schedule_text' => 'x', 'departamento' => 'x']
+        );
+
+        $producto = Product::create([
             'category_id' => null,
             'name' => 'Cafe Test',
             'slug' => 'cafe-test-' . uniqid(),
@@ -36,6 +48,9 @@ class VariantPickerTest extends TestCase
                 ['name' => '1 kg', 'price' => 45, 'discount_type' => 'percentage', 'discount_value' => 10],
             ],
         ]);
+        $producto->stocks()->update(['quantity' => 20]);
+
+        return $producto;
     }
 
     public function test_add_to_cart_guarda_la_variante_elegida_en_la_sesion(): void

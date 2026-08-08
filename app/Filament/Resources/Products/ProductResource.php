@@ -350,6 +350,7 @@ class ProductResource extends Resource
                     ->sortable(),
 
                 TextColumn::make('price')
+                    ->label('Precio')
                     ->money('PEN')
                     ->prefix('S/ ')
                     ->sortable(),

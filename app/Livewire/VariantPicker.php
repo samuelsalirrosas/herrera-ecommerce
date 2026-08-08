@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\Product;
+use App\Services\Inventory\StockService;
 use Livewire\Component;
 
 /**
@@ -48,8 +49,21 @@ class VariantPicker extends Component
             return ['ok' => false];
         }
 
+        // Respaldo server-side del stock ya resuelto en Product::quickViewPayload()
+        // (variant.outOfStock/available, ver variant-picker.blade.php) -- ese
+        // payload viaja una sola vez al abrir el modal y puede quedar
+        // desactualizado mientras el cliente lo tiene abierto (otra sesión
+        // compró lo último, o esta misma ya lo reservó al pasar por
+        // /carrito). Se recalcula fresco acá, mismo criterio "suave" que
+        // ProductDetail::addToCart().
+        $available = app(StockService::class)->availableQuantity($product, $variantName, null, session()->getId());
+
+        if ($available <= 0) {
+            return ['ok' => false];
+        }
+
         $cartId = $this->cartId($product->id, $variantName);
-        $newQty = $this->mergeIntoSessionCart($cartId, max(1, (int) $quantity));
+        $newQty = $this->mergeIntoSessionCart($cartId, min($available, max(1, (int) $quantity)));
 
         // Reusa el listener ya existente de CartCounter/product-add-circle
         // (fija la cantidad, no la suma) solo para forzar su re-render con el
@@ -70,7 +84,14 @@ class VariantPicker extends Component
             return;
         }
 
-        $this->mergeIntoSessionCart($this->cartId($product->id, $variantName), max(1, (int) $quantity));
+        // Mismo respaldo server-side que addToCart() -- ver ese comentario.
+        $available = app(StockService::class)->availableQuantity($product, $variantName, null, session()->getId());
+
+        if ($available <= 0) {
+            return;
+        }
+
+        $this->mergeIntoSessionCart($this->cartId($product->id, $variantName), min($available, max(1, (int) $quantity)));
 
         return $this->redirect(route('cart.index'));
     }

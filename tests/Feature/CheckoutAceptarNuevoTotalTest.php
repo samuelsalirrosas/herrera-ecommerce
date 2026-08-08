@@ -14,7 +14,7 @@ use Tests\TestCase;
 
 /**
  * Alertas Estáticas del Step 3 (ver Checkout::stockIssuesSummaryMessage()) y
- * el botón "Aceptar nuevo total" (aceptarNuevoTotal()) que las resuelve todas
+ * el botón "Actualizar" (aceptarNuevoTotal()) que las resuelve todas
  * de una vez -- reemplazan al resumen itemizado (una fila + Eliminar/Ajustar
  * por producto) que cubría CheckoutStockValidationTest antes de este cambio.
  * Cubre los 5 escenarios de texto y el efecto de aceptarNuevoTotal() sobre el
@@ -93,7 +93,7 @@ class CheckoutAceptarNuevoTotalTest extends TestCase
         $test = $this->irAPago([$producto->id => ['qty' => 1]]);
 
         $this->assertSame(
-            '⚠️ El producto Cafe Solo se agotó temporalmente. Haz clic en "Aceptar nuevo total" para actualizar tu pedido.',
+            '⚠️ El producto Cafe Solo se agotó temporalmente. Haz clic en "Actualizar" para actualizar tu pedido.',
             $test->instance()->stockIssuesSummaryMessage()
         );
     }
@@ -106,7 +106,7 @@ class CheckoutAceptarNuevoTotalTest extends TestCase
         $test = $this->irAPago([$producto->id => ['qty' => 5]]);
 
         $this->assertSame(
-            '⚠️ Solo hay 2 unidades disponibles de Cafe Parcial. Haz clic en "Aceptar nuevo total" para aplicar el ajuste.',
+            '⚠️ Solo hay 2 unidades disponibles de Cafe Parcial. Haz clic en "Actualizar" para aplicar el ajuste.',
             $test->instance()->stockIssuesSummaryMessage()
         );
     }
@@ -123,7 +123,7 @@ class CheckoutAceptarNuevoTotalTest extends TestCase
         ]);
 
         $this->assertSame(
-            '⚠️ Algunos productos de tu carrito se agotaron temporalmente. Haz clic en "Aceptar nuevo total" para actualizar tu pedido.',
+            '⚠️ Algunos productos de tu carrito se agotaron temporalmente. Haz clic en "Actualizar" para actualizar tu pedido.',
             $test->instance()->stockIssuesSummaryMessage()
         );
     }
@@ -140,7 +140,7 @@ class CheckoutAceptarNuevoTotalTest extends TestCase
         ]);
 
         $this->assertSame(
-            '⚠️ Ajustamos las cantidades de algunos productos debido a disponibilidad limitada. Haz clic en "Aceptar nuevo total" para continuar.',
+            '⚠️ Ajustamos las cantidades de algunos productos debido a disponibilidad limitada. Haz clic en "Actualizar" para continuar.',
             $test->instance()->stockIssuesSummaryMessage()
         );
     }
@@ -157,7 +157,7 @@ class CheckoutAceptarNuevoTotalTest extends TestCase
         ]);
 
         $this->assertSame(
-            '⚠️ El inventario de algunos productos cambió mientras realizabas tu compra. Haz clic en "Aceptar nuevo total" para actualizar tu pedido.',
+            'El inventario de algunos productos cambió mientras realizabas tu compra.',
             $test->instance()->stockIssuesSummaryMessage()
         );
     }
@@ -244,7 +244,7 @@ class CheckoutAceptarNuevoTotalTest extends TestCase
         $this->assertEquals(0.0, $test->get('subtotal'));
         $this->assertEquals(0.0, $test->get('total'));
         $test->assertSee('Productos (0)');
-        // No se puede usar assertDontSee('Aceptar nuevo total') a secas: esa
+        // No se puede usar assertDontSee('Actualizar') a secas: esa
         // frase también vive en comentarios JS descriptivos del <script> del
         // archivo (siempre presentes, sin relación al estado real de
         // $stockIssues) -- se verifica la ausencia del bloque real
@@ -254,7 +254,7 @@ class CheckoutAceptarNuevoTotalTest extends TestCase
 
     /**
      * Verificación pedida explícitamente: si el ÚNICO producto con descuento
-     * del carrito es justo el que se agotó, tras "Aceptar nuevo total" la
+     * del carrito es justo el que se agotó, tras "Actualizar" la
      * línea "Descuento" debe desaparecer del resumen (ya no aplica a nada) y
      * Subtotal/Total deben reflejar SOLO el producto que queda, con su precio
      * de LISTA (sin descuento) -- no el precio con descuento del que se quitó.
@@ -293,7 +293,7 @@ class CheckoutAceptarNuevoTotalTest extends TestCase
 
         // Antes de aceptar: 80 (con descuento) + 50 = 130, con -S/20 de descuento.
         $this->assertEquals(130.0, $test->get('subtotal'));
-        $test->assertSee('Cafe Con Descuento se agotó temporalmente');
+        $test->assertDispatched('toast', description: 'El producto Cafe Con Descuento se agotó temporalmente.');
 
         $test->call('aceptarNuevoTotal');
 

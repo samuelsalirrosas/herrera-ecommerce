@@ -527,6 +527,18 @@ class CartComponent extends Component
 
         if ($target === 1) {
             $this->step = 1;
+
+            // Re-hidrata $cartItems/$stockIssues/$firstOutOfStockCartId contra
+            // el stock REAL antes de volver a pintar el Paso 1 -- sin esto, la
+            // vista seguía mostrando la foto de stock que tenía la última vez
+            // que loadCart() corrió (mount() inicial, o el último
+            // addToCart/updateCartQuantity/removeFromCart), que puede ya estar
+            // desactualizada si el stock cambió mientras el cliente avanzó
+            // hasta Pago (Step 3) y retrocedió -- antes solo se corregía con
+            // un F5 manual. loadCart() ya es idempotente/segura de llamar de
+            // nuevo (recalcula todo desde session('cart') + BD), así que no
+            // hace falta un método aparte solo para este caso.
+            $this->loadCart();
             return;
         }
 

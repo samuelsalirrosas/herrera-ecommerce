@@ -430,8 +430,8 @@
                          resuelto en el propio HTML, no hay nada que ocultar en ese primer paint; x-show
                          toma el control después normalmente. --}}
                 <div class="checkout-timeline-node">
-                    <i class="fas fa-check" x-show="step > {{ $n }}" @if($step <=$n) style="display: none;" @endif></i>
-                    <span x-show="step <= {{ $n }}" @if($step> $n) style="display: none;" @endif>{{ $n }}</span>
+                    <i class="fas fa-check" x-show="step > {{ $n }}" @if($step <= $n) style="display: none;" @endif></i>
+                    <span x-show="step <= {{ $n }}" @if($step > $n) style="display: none;" @endif>{{ $n }}</span>
                 </div>
                 <div class="checkout-timeline-text">
                     <span class="checkout-timeline-label">{{ $meta['label'] }}</span>
@@ -450,17 +450,24 @@
              (wire:loading.flex ahí adentro, wire:target="updateQuantity(...), removeItem(...)"
              solo para esa fila). Sin este wire:target acá, cada + / - de cantidad repintaba
              la pantalla completa a skeleton (bug reportado) encima del spinner del pill, que
-             ya alcanza como feedback. removeItem/clearCart/loadCart sí quedan (eliminar un
-             ítem, vaciar carrito, o que se agregue algo desde otro componente mientras estás
-             en /carrito), mismo patrón que /tienda -- este skeleton se queda en /carrito, así
-             que sigue mostrando la forma de la lista de productos. irAlCheckout tiene su
-             propio skeleton aparte (ver más abajo), porque esa acción SALE de /carrito hacia
-             Entrega: mientras esa petición está en vuelo, $step acá todavía vale 1 (el
-             servidor no respondió con el nuevo valor), así que si compartiera este mismo
-             bloque se vería la forma de "lista de productos" en vez de la pantalla a la que
-             en realidad se está navegando. --}}
+             ya alcanza como feedback. TAMPOCO incluye removeItem (bug reportado aparte: el
+             cliente perdía de vista el resto de su carrito detrás del skeleton entero solo
+             por eliminar UNA fila) -- ahora esa acción tiene su propio Efecto de
+             Desvanecimiento + Recálculo Post-Animación (ver animarEliminarFilaCarrito() en
+             el <script> del final de este archivo), así que ya no necesita, ni debe, tapar
+             la pantalla completa. clearCart/loadCart sí quedan (vaciar TODO el carrito de una
+             sola vez sí justifica el repintado completo, y loadCart cubre que se agregue algo
+             desde otro componente mientras estás en /carrito), mismo patrón que /tienda --
+             este skeleton se queda en /carrito, así que sigue mostrando la forma de la lista
+             de productos. irAlCheckout NO usa este ni ningún otro skeleton de pantalla completa
+             (bug reportado: el cliente perdía de vista los productos que estaba comprando justo
+             al hacer clic en "Continuar") -- el propio botón ya tiene su spinner + "Cargando..."
+             scoped (ver wire:loading/wire:loading.remove wire:target="irAlCheckout" en los 2
+             <span> del botón, mismo criterio que el "Continuar" de Entregar -> Pago en
+             checkout.blade.php), así que alcanza como feedback sin tapar el resto de la
+             pantalla. --}}
 @if($step === 1)
-<div wire:loading.block wire:target="removeItem, clearCart, loadCart" class="cart-skeleton">
+<div wire:loading.block wire:target="clearCart, loadCart" class="cart-skeleton">
     <div class="row mb-4">
         <div class="col-12">
             <div class="skeleton mb-2" style="height: 28px; width: 220px;"></div>
@@ -471,8 +478,7 @@
     <div class="row g-5">
         <div class="col-lg-7">
             <div class="cart-card p-4">
-                @for ($i = 0; $i
-                < 3; $i++)
+                @for ($i = 0; $i < 3; $i++)
                     <x-skeleton-cart-row />
                 @endfor
             </div>
@@ -505,90 +511,21 @@
     </div>
 </div>
 
-{{-- Skeleton de la transición Carro -> Entrega ("Proceder al Pago"/"Continuar"):
-             a diferencia del de arriba, este imita la forma real de la pantalla de Entrega
-             (checkout.blade.php, stage 'entrega') -- título "Mi dirección" + recuadro con la
-             grilla de 6 campos del formulario (Departamento/Provincia/Distrito/Celular/
-             Calle/Número), y a la derecha "Resumen de compra" con el acordeón "Productos",
-             Subtotal/Envío y el botón "Continuar" -- para no mostrar la forma de una lista
-             de productos justo antes de aterrizar en un formulario de dirección. --}}
-<div wire:loading.block wire:target="irAlCheckout" class="cart-skeleton">
-    <div class="row g-5 mb-4">
-        <div class="col-lg-7">
-            <div class="skeleton" style="height: 28px; width: 220px;"></div>
-        </div>
-        <div class="col-lg-5">
-            <div class="skeleton" style="height: 28px; width: 180px;"></div>
-        </div>
-    </div>
-
-    <div class="row g-5">
-        <div class="col-lg-7">
-            <div class="cart-card p-4">
-                <div class="skeleton mb-4" style="height: 20px; width: 200px;"></div>
-
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <div class="skeleton" style="height: 48px; width: 100%; border-radius: 10px;"></div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="skeleton" style="height: 48px; width: 100%; border-radius: 10px;"></div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="skeleton" style="height: 48px; width: 100%; border-radius: 10px;"></div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="skeleton" style="height: 48px; width: 100%; border-radius: 10px;"></div>
-                    </div>
-                    <div class="col-md-8">
-                        <div class="skeleton" style="height: 48px; width: 100%; border-radius: 10px;"></div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="skeleton" style="height: 48px; width: 100%; border-radius: 10px;"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-5">
-            <div class="cart-card p-4">
-                <div class="d-flex justify-content-between mb-4">
-                    <div class="skeleton" style="height: 16px; width: 120px;"></div>
-                    <div class="skeleton" style="height: 16px; width: 60px;"></div>
-                </div>
-
-                <div class="d-flex justify-content-between mb-3">
-                    <div class="skeleton" style="height: 14px; width: 70px;"></div>
-                    <div class="skeleton" style="height: 14px; width: 70px;"></div>
-                </div>
-
-                <div class="d-flex justify-content-between mb-3">
-                    <div class="skeleton" style="height: 14px; width: 60px;"></div>
-                    <div class="skeleton" style="height: 14px; width: 60px;"></div>
-                </div>
-
-                <hr class="my-4" style="border-color: #e0d5c1;">
-
-                <div class="d-flex justify-content-between mb-4">
-                    <div class="skeleton" style="height: 20px; width: 100px;"></div>
-                    <div class="skeleton" style="height: 20px; width: 90px;"></div>
-                </div>
-
-                <div class="skeleton" style="height: 48px; width: 100%; border-radius: 999px;"></div>
-            </div>
-        </div>
-    </div>
-</div>
 @endif
 
 {{-- Contenido real: se oculta mientras haya una de las peticiones de arriba en curso
-             (mismo wire:target que el skeleton -- updateQuantity queda afuera a propósito).
-             Gateado a $step === 1: a partir de Entrega/Pago, este bloque (lista de items +
-             botón "Proceder al Pago") se reemplaza por <livewire:checkout> -- el timeline y
-             el cart-container que lo envuelven (arriba) SÍ siguen mostrándose en todas las
-             etapas, ver comentario de checkout-timeline más arriba. --}}
+             (mismo wire:target que el skeleton -- updateQuantity, removeItem e irAlCheckout
+             quedan afuera a propósito: los primeros 2 tienen su propio feedback scoped -ver
+             el bloque del skeleton más arriba y cartAnimarEliminarFila()-, e irAlCheckout ya
+             no tiene ningún skeleton de pantalla completa que lo justifique -bug reportado,
+             ver el comentario del botón "Continuar" más abajo-, así que este bloque debe
+             seguir visible mientras esa petición está en vuelo). Gateado a $step === 1: a
+             partir de Entrega/Pago, este bloque (lista de items + botón "Proceder al Pago")
+             se reemplaza por <livewire:checkout> -- el timeline y el cart-container que lo
+             envuelven (arriba) SÍ siguen mostrándose en todas las etapas, ver comentario de
+             checkout-timeline más arriba. --}}
 @if($step === 1)
-<div wire:loading.remove wire:target="removeItem, irAlCheckout, clearCart, loadCart" class="cart-real-content">
+<div wire:loading.remove wire:target="clearCart, loadCart" class="cart-real-content">
     @if($orphanNotice)
     <div class="row mb-4">
         <div class="col-12">
@@ -696,7 +633,11 @@
                 </div>
                 @endif
 
-                <div class="cart-item d-flex flex-column flex-md-row align-items-md-center gap-2 {{ $isOutOfStock ? 'cart-item-out-of-stock' : '' }}">
+                {{-- wire:key estable (antes no tenía): sin esto, morphdom puede confundir
+                         filas al quitar una del medio de la lista -- mismo motivo que ya
+                         documentó checkout.blade.php para su propio acordeón "Productos (N)". --}}
+                <div class="cart-item d-flex flex-column flex-md-row align-items-md-center gap-2 {{ $isOutOfStock ? 'cart-item-out-of-stock' : '' }}"
+                    wire:key="cart-item-{{ $item['cart_id'] }}">
                     <div class="cart-img-wrap">
                         <img src="{{ asset($item['image'] ?? 'images/placeholder.png') }}" alt="{{ $item['name'] }}"
                             onerror="this.onerror=null; this.removeAttribute('src');">
@@ -740,9 +681,12 @@
 
                             {{-- Alerta de stock (chequeo suave, ver CartComponent::$stockIssues) +
                                      "Notificarme" (solo 'out'), en la misma fila -- .cart-stock-alert-row
-                                     es un flex container propio de /carrito (no toca la clase compartida
-                                     .cart-stock-alert, que el resumen del Step 3 en checkout.blade.php
-                                     sigue usando suelta ahí, a ancho completo). Al volverse ítem flex de
+                                     es un flex container propio de /carrito, sin tocar la clase base
+                                     .cart-stock-alert en sí (el Step 3 de checkout.blade.php dejó de
+                                     usarla -- esa Alerta Estática ahora es un toast global, ver
+                                     App\Livewire\Concerns\Toasts -- pero la clase sigue siendo
+                                     compartida/reutilizable por diseño, no exclusiva de acá). Al
+                                     volverse ítem flex de
                                      este wrapper (en vez de vivir directo dentro de un div de bloque),
                                      .cart-stock-alert deja de estirarse al 100% del ancho disponible y
                                      se ajusta sola a su contenido -- así queda lugar en la misma línea
@@ -828,7 +772,25 @@
                                 @endif
                             </div>
 
-                            <button wire:click="removeItem('{{ $item['cart_id'] }}')" class="btn-remove" title="{{ __('carrito.remove_item') }}">
+                            {{-- Efecto de Desvanecimiento (Fade-Out) + Recálculo Post-Animación (ver
+                                     cartAnimarEliminarFila() en el <script> del final de este archivo) --
+                                     antes esto era un wire:click="removeItem(...)" directo, que disparaba
+                                     el skeleton de pantalla completa de arriba (bug reportado: el cliente
+                                     perdía de vista el resto de su carrito solo por eliminar una fila).
+                                     Ahora anima PRIMERO (fila entera, fade + colapso de alto) y RECIÉN
+                                     DESPUÉS llama a $wire.removeItem() -- el Subtotal/Total del bloque de
+                                     la derecha (fuera de este wire:target ya) solo cambia una vez que la
+                                     fila ya terminó de desaparecer, nunca a mitad de la animación. --}}
+                            {{-- .btn-remove--attention (ver animación trashAttentionPulse en
+                                     style.css) SOLO para filas 'out': guía la mirada hacia el tacho
+                                     apenas se pinta la fila -- es la única acción que resuelve un ítem
+                                     sin stock, así que conviene señalarlo de inmediato en vez de dejar
+                                     que el cliente lo descubra solo. No se aplica a 'partial' (esa fila
+                                     ya es 100% comprable, autoajustada por loadCart() -- no hay nada
+                                     urgente que eliminar) ni al resto del carrito. --}}
+                            <button type="button"
+                                @click.prevent="window.cartAnimarEliminarFila($el.closest('.cart-item'), 'cart-item-row-collapsing', () => $wire.removeItem('{{ $item['cart_id'] }}'))"
+                                class="btn-remove {{ $isOutOfStock ? 'btn-remove--attention' : '' }}" title="{{ __('carrito.remove_item') }}">
                                 <x-icon-trash />
                             </button>
                         </div>
@@ -898,9 +860,16 @@
                          incluso después de autoajustarse). Al resolverse el 'out' (quitar el
                          ítem o que vuelva a haber stock), loadCart() recalcula y el botón se
                          reactiva solo, sin acción extra acá. --}}
+                {{-- Mismo spinner que "Validando" (checkout.blade.php, Entrega -> Pago) y
+                         "Generando pedido" (Pago -> Finalizar) -- antes este botón usaba un
+                         <i class="fas fa-spinner"> distinto (girando sobre sí mismo, sin el
+                         circulito propio de .btn-step-advance-spinner), inconsistente con los
+                         otros 2 pasos del mismo timeline. --}}
                 <button type="button" wire:click="irAlCheckout" wire:loading.attr="disabled" wire:target="irAlCheckout, updateQuantity, removeItem" @disabled($firstOutOfStockCartId !== null) class="btn btn-step-advance w-100 d-flex justify-content-center align-items-center gap-2">
                     <span wire:loading.remove wire:target="irAlCheckout">{{ $this->checkoutButtonLabel }}</span>
-                    <span wire:loading wire:target="irAlCheckout"><i class="fas fa-spinner fa-spin"></i> Cargando...</span>
+                    <span wire:loading.flex wire:target="irAlCheckout" class="align-items-center gap-2">
+                        <span class="btn-step-advance-spinner"></span> Cargando
+                    </span>
                 </button>
 
                 <a href="{{ route('tienda') }}" class="btn-continue-shopping w-100 d-flex justify-content-center align-items-center gap-2">
@@ -922,3 +891,50 @@
 </div>
 </div>
 </div>
+
+{{-- @script/@endscript (Livewire 3), no un <script> plano -- CartComponent es el
+     componente raíz real de /carrito (montado por carga de página completa, ver
+     routes/web.php), así que un <script> normal funcionaría igual acá, pero
+     @script es la forma defensiva ya establecida en este proyecto para este
+     tipo de bloque (ver la nota larga en checkout.blade.php sobre por qué):
+     Livewire lo engancha a su propio ciclo de montaje en vez de depender del
+     parseo inicial del navegador. --}}
+@script
+<script>
+    // Fase única (fade + colapso de alto) del Efecto de Desvanecimiento +
+    // Recálculo Post-Animación al eliminar una fila de /carrito -- ver el
+    // botón de tacho más arriba. Sin Fase 1 gris a propósito (a diferencia de
+    // checkout.blade.php): acá es una decisión deliberada del cliente, no algo
+    // que le "pasa" a su carrito sin haberlo pedido.
+    //
+    // fila: el <div class="cart-item"> completo (ver $el.closest() en el
+    // botón). collapseClass: el nombre de la clase CSS que hace la transición
+    // (ver style.css) -- parametrizado porque cart-drawer.blade.php reusa esta
+    // misma función con su propia clase (.cart-drawer-item-collapsing), ya que
+    // ese contexto usa otro nombre de fila. callback: recién se llama cuando
+    // el colapso YA terminó de verse -- ahí es cuando el propio caller hace el
+    // $wire.removeItem() real, así el Subtotal/Total nunca cambian a mitad de
+    // la animación.
+    window.cartAnimarEliminarFila = function (fila, collapseClass, callback) {
+        if (!fila) {
+            callback();
+            return;
+        }
+
+        // Fija el alto ACTUAL en px (max-height: none no se puede animar)
+        // antes de pedirle al navegador que colapse a 0 -- el reflow forzado
+        // (fila.offsetHeight) entre poner el px fijo y agregar la clase que lo
+        // lleva a 0 es necesario para que el navegador registre ese valor
+        // intermedio como su propio frame, no colapse los dos cambios en uno
+        // solo (sin transición visible). Mismo criterio que
+        // checkoutAnimarAjusteStock() en checkout.blade.php.
+        fila.style.maxHeight = fila.offsetHeight + 'px';
+        fila.offsetHeight;
+        requestAnimationFrame(() => fila.classList.add(collapseClass));
+
+        // 400ms == duración real de la transición de .cart-item-row-collapsing/
+        // .cart-drawer-item-collapsing en style.css.
+        setTimeout(callback, 400);
+    };
+</script>
+@endscript

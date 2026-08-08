@@ -230,6 +230,160 @@ class Product extends Model
     }
 
     /**
+     * Umbral de "pocas unidades" para el badge automático de /tienda (ver
+     * hasLowStock()) -- por debajo de este número, sin llegar a 0 (eso ya es
+     * isOutOfStock()), se considera "Últimas unidades". Constante en vez de
+     * un número suelto repetido en la vista: un solo lugar si el negocio
+     * pide mover el corte.
+     */
+    public const LOW_STOCK_THRESHOLD = 6;
+
+    /**
+     * Stock a nivel producto para el listado de /tienda -- usa la relación
+     * "stocks" ya cargada por Tienda::render() (->with('stocks'), sumada acá
+     * en PHP) si viene precargada, para no disparar una query extra por
+     * card; si no (otros contextos que también pintan <x-product-card> sin
+     * ese eager-load), cae a totalStock(). Mismo criterio que totalStock()
+     * en ambos casos: suma cruda de TODOS los puntos de venta y variantes,
+     * SIN descontar reservas activas -- a diferencia del chequeo "de
+     * verdad" de /carrito y Checkout (StockService::availableQuantity()),
+     * acá es solo una señal informativa de listado/navegación, no la
+     * validación que bloquea la compra.
+     */
+    public function stockParaListado(): int
+    {
+        if ($this->relationLoaded('stocks')) {
+            return (int) $this->stocks->sum('quantity');
+        }
+
+        return $this->totalStock();
+    }
+
+    /**
+     * Sin variantes: sin stock si la suma total (stockParaListado()) es 0 --
+     * un solo producto, un solo "renglón" real de stock.
+     *
+     * CON variantes: excepción a propósito, no basta con que la suma total
+     * llegue a 0 -- el producto principal (card de /tienda) solo se marca
+     * "Agotado" cuando TODAS y cada una de sus variantes están en 0. Si
+     * queda una sola con stock, ese "renglón" sigue siendo comprable (el
+     * cliente lo elige al entrar al detalle/VariantPicker), así que la card
+     * no debe bloquearlo ni pintarlo agotado -- eso escondería una compra
+     * legítima. Chequeo EXPLÍCITO variante por variante (no "la suma total
+     * da 0", aunque con cantidades no negativas ambos dan el mismo resultado
+     * matemáticamente) -- más robusto a futuro: si stockParaListado() alguna
+     * vez pasa a descontar reservas o filtrar puntos de venta, ese cambio no
+     * debe poder romper esta regla de negocio en silencio.
+     */
+    public function isOutOfStock(): bool
+    {
+        if ($this->hasVariants()) {
+            return $this->todasLasVariantesSinStock();
+        }
+
+        return $this->stockParaListado() <= 0;
+    }
+
+    /**
+     * true solo si CADA variante de variantNames() suma 0 unidades entre
+     * todos sus puntos de venta. Usa la relación "stocks" ya cargada (ver
+     * stockParaListado()) si está disponible -- agrupa en PHP, sin query
+     * extra; si no, agrupa con una query propia (SUM...GROUP BY variant_name)
+     * en vez de N llamadas sueltas.
+     */
+    private function todasLasVariantesSinStock(): bool
+    {
+        if ($this->relationLoaded('stocks')) {
+            $stockPorVariante = $this->stocks->groupBy('variant_name')
+                ->map(fn ($filas) => (int) $filas->sum('quantity'));
+        } else {
+            $stockPorVariante = $this->stocks()
+                ->selectRaw('variant_name, SUM(quantity) as total')
+                ->groupBy('variant_name')
+                ->pluck('total', 'variant_name');
+        }
+
+        foreach ($this->variantNames() as $variantName) {
+            if ((int) ($stockPorVariante[$variantName] ?? 0) > 0) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * "Pocas unidades": tiene stock (isOutOfStock() ya cubre el caso 0) pero
+     * por debajo de LOW_STOCK_THRESHOLD.
+     */
+    public function hasLowStock(): bool
+    {
+        return ! $this->isOutOfStock() && $this->stockParaListado() < self::LOW_STOCK_THRESHOLD;
+    }
+
+    /**
+     * Badges Principales a pintar sobre la imagen en /tienda, ya resueltos
+     * contra el stock (ver isOutOfStock()/hasLowStock()). "Agotado" y
+     * "Últimas unidades" (caso automático) se sintetizan acá como instancias
+     * de Badge SIN persistir -- nunca se guardan en BD -- solo para reusar
+     * Badge::cssClass()/name traducible tal como ya espera <x-badge>, sin
+     * depender de que exista/siga viva una fila editable en Filament (ver el
+     * comentario de BadgeSeeder.php sobre por qué "Agotado"/"Sin Stock" se
+     * retiraron del catálogo manual: iban a reemplazarse por esto).
+     *
+     * - Sin stock: "Agotado" REEMPLAZA cualquier badge principal real que el
+     *   producto tuviera -- es el único que importa mostrar, no compite por
+     *   espacio con nada más.
+     * - Con pocas unidades: "Últimas unidades" se agrega a los badges reales
+     *   ya configurados, respetando el máximo de 2 en pantalla (mismo
+     *   ->take(2) que ya usa el resto del proyecto) -- si el producto ya
+     *   tenía 2, se recorta a 1 real + este automático. color_variant propio
+     *   ("ultimas-unidades", ver .badge-ultimas-unidades en style.css: fondo
+     *   #FF7043, letras blancas) en vez de reusar "special" del catálogo --
+     *   ya no hay fila real de la que heredar ese color (ver migración
+     *   2026_08_08_001710_remove_ultimas_unidades_badge_from_manual_catalog,
+     *   este badge dejó de poder asignarse a mano desde Filament). El
+     *   reject() de abajo queda como resguardo defensivo nada más -- por si
+     *   algún día un admin crea a mano OTRO badge que también se llame
+     *   "Últimas unidades" (BadgeResource no valida nombres duplicados, ver
+     *   su propio comentario), para no duplicarlo en pantalla.
+     * - Caso normal: sin cambios, los badges reales tal cual ya se pintaban.
+     *
+     * $outOfStock/$lowStock: override opcional -- por defecto (null) usa
+     * isOutOfStock()/hasLowStock() del producto agregado (comportamiento de
+     * /tienda, sin variante puntual elegida todavía). El detalle de producto
+     * (ProductDetail) SÍ tiene una presentación puntual resuelta, con su
+     * propio stock real (StockService::availableQuantity(), descuenta
+     * reservas) -- ahí se pasan explícitos $isOutOfStock/$isLowStock de esa
+     * variante en vez de dejar que este método recalcule a nivel producto,
+     * que daría un resultado distinto (y menos preciso) para esa página.
+     */
+    public function principalBadgesParaListado(?bool $outOfStock = null, ?bool $lowStock = null): \Illuminate\Support\Collection
+    {
+        $outOfStock ??= $this->isOutOfStock();
+        $lowStock ??= $this->hasLowStock();
+
+        if ($outOfStock) {
+            return collect([
+                new Badge(['name' => __('producto.out_of_stock_badge'), 'group' => 'principal', 'color_variant' => 'agotado']),
+            ]);
+        }
+
+        $badges = Badge::sortForDisplay($this->principalBadges);
+
+        if (! $lowStock) {
+            return $badges->take(2)->values();
+        }
+
+        $ultimasUnidadesLabel = __('producto.low_stock_badge');
+
+        return $badges->reject(fn (Badge $badge) => $badge->name === $ultimasUnidadesLabel)
+            ->take(1)
+            ->push(new Badge(['name' => $ultimasUnidadesLabel, 'group' => 'principal', 'color_variant' => 'ultimas-unidades']))
+            ->values();
+    }
+
+    /**
      * Badge "Envío gratis" (secundario) presente en este producto -- activa la
      * promoción de envío gratuito del pedido completo (ver Checkout::promocionEnvioGratis()).
      * Se compara contra la traducción "es" porque el nombre del badge es
@@ -379,6 +533,15 @@ class Product extends Model
      * (variantPriceInfo, catalogPriceInfo, discountPercent, orden/clase CSS de
      * badges) se resuelve ACÁ, una sola vez, en PHP -- el JS del modal solo
      * muestra estos campos ya resueltos, no reimplementa esta lógica.
+     *
+     * "available"/"outOfStock"/"lowStock"/"badges" por variante: mismo
+     * chequeo "suave" que ProductDetail::refreshStock()
+     * (StockService::availableQuantity(), excluyendo el hold de esta propia
+     * sesión) y misma resolución de badges que principalBadgesParaListado(),
+     * pre-calculados acá para las 2+ presentaciones del producto -- el modal
+     * elige entre variantes 100% en cliente (sin roundtrip), así que no
+     * puede recalcular esto contra el servidor en cada selectVariant() como
+     * sí hace ProductDetail; se manda todo ya resuelto de una vez.
      */
     public function quickViewPayload(): array
     {
@@ -404,10 +567,15 @@ class Product extends Model
         // cliente agregado (mismo formato de clave "{id}-{variante sin
         // espacios}" que arma VariantPicker::cartId()).
         $cart = session('cart', []);
+        $stockService = app(\App\Services\Inventory\StockService::class);
+        $sessionToken = session()->getId();
 
-        $variants = array_map(function (array $variant) use ($cart) {
+        $variants = array_map(function (array $variant) use ($cart, $mapBadge, $stockService, $sessionToken) {
             $info = $this->variantPriceInfo($variant);
             $cartId = $this->id . '-' . str_replace(' ', '', $variant['name']);
+            $available = $stockService->availableQuantity($this, $variant['name'], null, $sessionToken);
+            $outOfStock = $available <= 0;
+            $lowStock = ! $outOfStock && $available < self::LOW_STOCK_THRESHOLD;
 
             return [
                 'name' => $variant['name'],
@@ -418,6 +586,10 @@ class Product extends Model
                     ? static::discountPercent($info['original'], $info['effective'])
                     : 0,
                 'qtyInCart' => (int) ($cart[$cartId]['qty'] ?? 0),
+                'available' => $available,
+                'outOfStock' => $outOfStock,
+                'lowStock' => $lowStock,
+                'badges' => $this->principalBadgesParaListado($outOfStock, $lowStock)->map($mapBadge)->values()->all(),
             ];
         }, $this->variants ?? []);
 

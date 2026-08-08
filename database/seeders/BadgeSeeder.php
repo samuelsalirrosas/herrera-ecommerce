@@ -19,13 +19,17 @@ class BadgeSeeder extends Seeder
     public function run(): void
     {
         $principales = [
-            ['name' => 'Últimas unidades', 'color_variant' => 'special'],
             ['name' => 'Solo por hoy', 'color_variant' => 'special'],
             // "Agotado" / "Sin Stock" se retiraron del catálogo manual de
             // badges: usaban color Info, que dejó de ser válido en el grupo
             // Principal, y de todos modos van a reemplazarse por un badge
             // automático de "sin stock" fuera de este módulo (ver migración
             // 2026_08_06_000000_fix_badge_group_color_variant_combinations).
+            // "Últimas unidades" corrió la misma suerte después: pasó a ser
+            // 100% automático por stock bajo (ver Product::principalBadgesParaListado()
+            // y la migración 2026_08_08_001710_remove_ultimas_unidades_badge_from_manual_catalog)
+            // -- un admin ya no debe poder asignarla a mano, el sistema la
+            // puede pisar en cualquier momento según el stock real.
             ['name' => 'Nuevo', 'color_variant' => 'default'],
             ['name' => 'Lanzamiento', 'color_variant' => 'default'],
             ['name' => 'Edición Limitada', 'color_variant' => 'special'],

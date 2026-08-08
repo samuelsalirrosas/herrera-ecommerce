@@ -304,8 +304,13 @@
             <div class="pd-product-grid">
                 <div class="pd-grid-gallery">
                     <div class="d-flex flex-column-reverse flex-md-row gap-3">
+                        {{-- product-thumbnails--out-of-stock (ver style.css): "Todas sus fotos"
+                             en gris cuando la presentación actual está sin stock -- no solo la
+                             imagen principal, también cada miniatura. Clase en el contenedor (no
+                             una por <img>) + selector descendiente en CSS, para no repetir la
+                             condición 2 veces (miniatura activa + cada una del @foreach). --}}
                         <div
-                            class="product-thumbnails d-flex flex-md-column gap-2 overflow-auto custom-scrollbar"
+                            class="product-thumbnails d-flex flex-md-column gap-2 overflow-auto custom-scrollbar {{ $isOutOfStock ? 'product-thumbnails--out-of-stock' : '' }}"
                             style="min-width: 80px; max-width: 80px; max-height: 500px;"
                             x-data="pdDragScroll('y')"
                             x-on:mousedown="dragStart($event)"
@@ -331,15 +336,29 @@
                             {{-- Badges Principales superpuestos sobre la imagen -- misma posición
                                  (esquina superior izquierda) y mismo estilo que en la tarjeta de
                                  /tienda (.product-card-badges), para que se vean igual en ambas
-                                 páginas. --}}
-                            @if($product->principalBadges->isNotEmpty())
+                                 páginas. Ya NO se pintan directo desde $product->principalBadges --
+                                 principalBadgesParaListado($isOutOfStock, $isLowStock) resuelve
+                                 "Agotado"/"Últimas unidades" igual que el catálogo, pero con el
+                                 estado de la presentación ACTUAL (ver ProductDetail::refreshStock()),
+                                 no el del producto agregado (que en /tienda suma todas las
+                                 presentaciones). --}}
+                            @php $badgesDetalle = $product->principalBadgesParaListado($isOutOfStock, $isLowStock); @endphp
+                            @if($badgesDetalle->isNotEmpty())
                             <x-badge-row class="product-card-badges">
-                                @foreach(\App\Models\Badge::sortForDisplay($product->principalBadges)->take(2) as $badge)
+                                @foreach($badgesDetalle as $badge)
                                 <x-badge :badge="$badge" size="l" />
                                 @endforeach
                             </x-badge-row>
                             @endif
-                            <img id="mainProductImage" src="{{ $product->image ? asset('storage/' . $product->image) : asset('images/producto-cafe.png') }}" alt="{{ $product->name }}" class="product-gallery-main w-100 shadow-sm">
+                            {{-- product-gallery-main--out-of-stock (ver .product-gallery-main--out-of-stock
+                                 en style.css): mismo criterio grayscale(1) que ya usa /tienda
+                                 (.product-card-image-out-of-stock img) y /carrito
+                                 (.cart-item-out-of-stock .cart-img-wrap img), gateado acá a
+                                 $isOutOfStock (ProductDetail::refreshStock() -- la presentación
+                                 elegida, o el producto si no tiene variantes). "Últimas unidades"
+                                 (stock bajo pero > 0) NO gatea esto a propósito -- se mantiene a
+                                 todo color, mismo criterio que el catálogo. --}}
+                            <img id="mainProductImage" src="{{ $product->image ? asset('storage/' . $product->image) : asset('images/producto-cafe.png') }}" alt="{{ $product->name }}" class="product-gallery-main w-100 shadow-sm {{ $isOutOfStock ? 'product-gallery-main--out-of-stock' : '' }}">
                         </div>
                     </div>
                 </div>
@@ -362,24 +381,32 @@
                         :current-original-price="$currentOriginalPrice"
                         :current-has-discount="$currentHasDiscount"
                         :cart-quantities="$cartQuantities"
+                        :stock-por-variante="$stockPorVariante"
+                        :out-of-stock="$isOutOfStock"
                         :drag-scroll="true"
                         :show-description="true"
                         variant-grid-class="pd-variant-grid--carousel custom-scrollbar"
                         variant-card-class="pd-variant-card--compact"
                     />
 
-                    {{-- 4. CANTIDAD Y COMPRA --}}
+                    {{-- 4. CANTIDAD Y COMPRA -- $isOutOfStock/$availableQty (ProductDetail::refreshStock(),
+                         recalculado en mount()/selectVariant()) bloquean/topan acá, mismo criterio que
+                         ya usa el círculo de /tienda (product-add-circle.blade.php -- maxQty) y
+                         <x-cart-qty-pill> en /carrito/drawer (disableIncrease). outOfStock explícito
+                         en vez de confiar solo en qty<=1/qty>=maxQty: más robusto (ej. si algún día
+                         $quantity arrancara en otro valor) y dice la intención sin ambigüedad. --}}
                     <div class="d-flex align-items-center gap-2 mt-3">
-                        <div class="herrera-qty qty-detail flex-shrink-0" x-data="{ qty: @entangle('quantity') }">
-                            <button type="button" class="qty-btn" @click="if(qty > 1) qty--" :disabled="qty <= 1">
+                        <div class="herrera-qty qty-detail flex-shrink-0 {{ $isOutOfStock ? 'herrera-qty--out-of-stock' : '' }}"
+                            x-data="{ qty: @entangle('quantity'), maxQty: {{ $availableQty }}, outOfStock: {{ $isOutOfStock ? 'true' : 'false' }} }">
+                            <button type="button" class="qty-btn" @click="if(qty > 1) qty--" :disabled="outOfStock || qty <= 1">
                                 <span class="material-symbols-outlined fs-5">remove</span>
                             </button>
-                            <input type="number" x-model="qty" class="qty-input" min="1" step="1" readonly>
-                            <button type="button" class="qty-btn" @click="qty++">
+                            <input type="number" x-model="qty" class="qty-input" min="1" step="1" readonly :disabled="outOfStock">
+                            <button type="button" class="qty-btn" @click="if(qty < maxQty) qty++" :disabled="outOfStock || qty >= maxQty">
                                 <span class="material-symbols-outlined fs-5">add</span>
                             </button>
                         </div>
-                        <button class="btn pd-btn-add-to-cart flex-grow-1 m-0" wire:click="addToCart" @disabled($product->hasVariants() && !$selectedVariant)>{{ __('producto.add_to_cart') }}</button>
+                        <button class="btn pd-btn-add-to-cart flex-grow-1 m-0" wire:click="addToCart" @disabled(($product->hasVariants() && !$selectedVariant) || $isOutOfStock)>{{ __('producto.add_to_cart') }}</button>
                         <button type="button" class="btn-favorite-minimal flex-shrink-0" style="height: 46px; width: 46px;" title="{{ __('producto.add_to_favorites') }}"
                             x-data="{ favorited: false }"
                             :class="favorited ? 'is-favorited' : ''"

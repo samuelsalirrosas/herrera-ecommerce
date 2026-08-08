@@ -23,6 +23,14 @@ return [
     // reusa por cada presentación del carrusel, cada una con su propia
     // cantidad ya en el carrito.
     'already_in_cart' => 'Ya tienes :qty',
+    // Tooltip del contador flotante de cada tarjeta de presentación (ver
+    // ".pd-variant-qty-badge" en product-buybox-core.blade.php) -- a
+    // diferencia de "already_in_cart" (texto fijo "Ya tienes :qty", pensado
+    // para ir seguido de otra palabra en el modal de vista rápida), estas 2
+    // claves SÍ resuelven singular/plural completo porque acá el tooltip es
+    // la frase entera y sola.
+    'qty_in_cart_tooltip_one' => 'Tienes 1 producto',
+    'qty_in_cart_tooltip_other' => 'Tienes :qty productos',
     'price_from' => 'Desde',
     'add_to_cart' => 'Agregar al carrito',
     'buy_now' => 'Comprar ahora',
@@ -47,4 +55,11 @@ return [
     'price_at_only' => 'A solo',
     'prev_photo' => 'Foto anterior',
     'next_photo' => 'Foto siguiente',
+    // Badges automáticos por stock en /tienda (ver Product::isOutOfStock()/hasLowStock()) --
+    // a diferencia del resto de badges de esta tabla, estos dos NO vienen de la tabla
+    // "badges" ni de Filament: se calculan al vuelo a partir del stock real, así que viven
+    // acá como texto plano en vez de filas editables (ver comentario en BadgeSeeder.php
+    // sobre por qué "Agotado"/"Sin Stock" se retiraron del catálogo manual).
+    'out_of_stock_badge' => 'Agotado',
+    'low_stock_badge' => 'Últimas unidades',
 ];

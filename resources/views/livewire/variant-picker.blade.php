@@ -38,12 +38,22 @@
 
         selectVariant(name) {
             this.selectedVariant = name;
+            // Tope real de ESTA presentación (ver variant.available,
+            // Product::quickViewPayload()) -- si el cliente ya había subido la
+            // cantidad con otra presentación de más stock, se recorta acá al
+            // cambiar a una con menos, mismo criterio que
+            // ProductDetail::refreshStock().
+            const info = this.selectedInfo;
+            if (info && info.available > 0 && this.quantity > info.available) {
+                this.quantity = info.available;
+            }
         },
 
         async addToCart() {
-            if (!this.selectedVariant || this.adding) return;
+            if (!this.selectedVariant || this.adding || (this.selectedInfo && this.selectedInfo.outOfStock)) return;
             this.adding = true;
-            const result = await this.$wire.addToCart(this.product.id, this.selectedVariant, this.quantity);
+            const qty = this.selectedInfo ? Math.min(this.quantity, this.selectedInfo.available) : this.quantity;
+            const result = await this.$wire.addToCart(this.product.id, this.selectedVariant, qty);
             this.adding = false;
             if (result && result.ok) {
                 this.close();
@@ -51,12 +61,13 @@
         },
 
         async buyNow() {
-            if (!this.selectedVariant || this.adding) return;
+            if (!this.selectedVariant || this.adding || (this.selectedInfo && this.selectedInfo.outOfStock)) return;
             this.adding = true;
+            const qty = this.selectedInfo ? Math.min(this.quantity, this.selectedInfo.available) : this.quantity;
             // buyNow() termina en un redirect() del lado del servidor -- Livewire
             // lo aplica solo apenas resuelve esta llamada, no hace falta hacer
             // nada más acá (ni resetear 'adding': la página va a cambiar).
-            await this.$wire.buyNow(this.product.id, this.selectedVariant, this.quantity);
+            await this.$wire.buyNow(this.product.id, this.selectedVariant, qty);
         },
     }"
     x-init="$watch('show', (value) => document.body.classList.toggle('modal-scroll-lock', value))"
@@ -356,20 +367,21 @@
                 <span class="d-block mb-2 text-muted" style="font-size: 0.8rem;">{{ __('producto.variant_section_title') }}</span>
 
                 <template x-for="variant in product.variants" :key="variant.name">
-                    <button type="button" @click="selectVariant(variant.name)"
-                        class="variant-picker-row" :class="{ 'is-selected': selectedVariant === variant.name }">
+                    <button type="button" @click="selectVariant(variant.name)" :disabled="variant.outOfStock"
+                        class="variant-picker-row" :class="{ 'is-selected': selectedVariant === variant.name, 'pd-variant-card--out-of-stock': variant.outOfStock }">
                         <span class="d-flex flex-column align-items-start">
                             <span class="variant-picker-row-name" x-text="variant.name"></span>
-                            <span x-show="variant.qtyInCart > 0" class="variant-picker-row-in-cart" x-text="'{{ __('producto.already_in_cart') }}'.replace(':qty', variant.qtyInCart)"></span>
+                            <span x-show="!variant.outOfStock && variant.qtyInCart > 0" class="variant-picker-row-in-cart" x-text="'{{ __('producto.already_in_cart') }}'.replace(':qty', variant.qtyInCart)"></span>
                         </span>
-                        <span>
+                        <span x-show="variant.outOfStock" class="pd-variant-discount-badge pd-variant-discount-badge--agotado" style="position: static;">{{ __('producto.out_of_stock_badge') }}</span>
+                        <span x-show="!variant.outOfStock">
                             <span x-show="variant.hasDiscount" class="variant-picker-row-oldprice" x-text="money(variant.original)"></span>
                             <span class="variant-picker-row-price" x-text="money(variant.effective)"></span>
                         </span>
                     </button>
                 </template>
 
-                <button type="button" @click="addToCart()" :disabled="!selectedVariant || adding"
+                <button type="button" @click="addToCart()" :disabled="!selectedVariant || adding || (selectedInfo && selectedInfo.outOfStock)"
                     class="btn btn-secondary rounded-pill w-100 mt-2 d-flex align-items-center justify-content-center gap-2">
                     <i class="fas fa-plus"></i> Agregar
                 </button>
@@ -400,13 +412,20 @@
                              iterar (mismo motivo documentado más abajo para el buy box). Mismas
                              clases CSS que <x-badge size="l"> emite (pd-badge pd-badge-l), para
                              que el tamaño quede idéntico. --}}
+                        {{-- Badges sobre la imagen: si hay presentación elegida, usa
+                             selectedInfo.badges (ya resuelto server-side contra el stock
+                             de ESA variante -- Agotado/Últimas unidades, ver
+                             Product::quickViewPayload()/principalBadgesParaListado()); si
+                             no hay nada elegido todavía, product.principalBadges (los
+                             reales, sin resolver contra stock -- mismo criterio que
+                             ProductDetail cuando hasVariants() && !selectedVariant). --}}
                         <div class="position-relative variant-picker-gallery-main-wrap">
                             <div class="product-card-badges variant-picker-badge-row" style="position: absolute; top: 10px; left: 10px; right: 10px; z-index: 2;">
-                                <template x-for="badge in product.principalBadges" :key="badge.name">
+                                <template x-for="badge in (selectedInfo ? selectedInfo.badges : product.principalBadges)" :key="badge.name">
                                     <span class="pd-badge pd-badge-l" :class="badge.cssClass" x-text="badge.name"></span>
                                 </template>
                             </div>
-                            <img id="variantPickerMainImage" :src="product.images[0]" :alt="product.name" class="variant-picker-gallery-main">
+                            <img id="variantPickerMainImage" :src="product.images[0]" :alt="product.name" class="variant-picker-gallery-main" :class="{ 'product-gallery-main--out-of-stock': selectedInfo && selectedInfo.outOfStock }">
                         </div>
 
                         <template x-if="product.images.length > 1">
@@ -419,7 +438,7 @@
                                 x-on:mouseleave="dragEnd()"
                                 x-on:dragstart.prevent
                                 x-on:click.capture="if (moved) { $event.preventDefault(); $event.stopPropagation(); moved = false; }"
-                                :class="{ 'is-dragging': dragging }"
+                                :class="{ 'is-dragging': dragging, 'variant-picker-thumbs--out-of-stock': selectedInfo && selectedInfo.outOfStock }"
                             >
                                 <template x-for="(img, i) in product.images" :key="i">
                                     <div class="variant-picker-thumb-wrap">
@@ -467,9 +486,11 @@
                                         <button
                                             type="button"
                                             @click="selectVariant(variant.name)"
+                                            :disabled="variant.outOfStock"
                                             class="pd-variant-card pd-variant-card--compact"
-                                            :class="{ 'is-selected': selectedVariant === variant.name }">
-                                            <span x-show="variant.hasDiscount" class="pd-variant-discount-badge" x-text="'-' + variant.discountPercent + '%'"></span>
+                                            :class="{ 'is-selected': selectedVariant === variant.name, 'pd-variant-card--out-of-stock': variant.outOfStock }">
+                                            <span x-show="variant.outOfStock" class="pd-variant-discount-badge pd-variant-discount-badge--agotado">{{ __('producto.out_of_stock_badge') }}</span>
+                                            <span x-show="!variant.outOfStock && variant.hasDiscount" class="pd-variant-discount-badge" x-text="'-' + variant.discountPercent + '%'"></span>
                                             {{-- Cuánto de ESTA presentación puntual ya tiene el cliente en el
                                                  carrito -- viene resuelto server-side en Product::quickViewPayload()
                                                  (lee session('cart') directo, no duplica esa fuente de verdad).
@@ -534,7 +555,7 @@
                                      independientes de los badges Principales (superpuestos sobre la
                                      imagen, fuera de este bloque). No usa <x-badge>, mismo motivo
                                      que los Principales de arriba. --}}
-                                <template x-if="product.secundarioBadges.length > 0">
+                                <template x-if="product.secundarioBadges.length > 0 && !(selectedInfo && selectedInfo.outOfStock)">
                                     <div class="variant-picker-badge-row mt-2">
                                         <template x-for="badge in product.secundarioBadges" :key="badge.name">
                                             <span class="pd-badge pd-badge-l" :class="badge.cssClass" x-text="badge.name"></span>
@@ -551,20 +572,25 @@
                              lo que dejó margen de sobra para separar el selector de cantidad de
                              las presentaciones y de los botones de abajo sin arriesgar el
                              scroll vertical que el modal no puede tener. --}}
-                        <div class="herrera-qty qty-detail flex-shrink-0 mt-4">
-                            <button type="button" class="qty-btn" @click="if (quantity > 1) quantity--" :disabled="quantity <= 1">
+                        {{-- maxQty/outOfStock: mismo criterio que product-detail.blade.php --
+                             selectedInfo.available topa el "+", selectedInfo.outOfStock
+                             bloquea todo el selector. Sin presentación elegida todavía
+                             (selectedInfo null), se deja libre -- "Agregar al carrito" ya
+                             está bloqueado por !selectedVariant en ese caso. --}}
+                        <div class="herrera-qty qty-detail flex-shrink-0 mt-4" :class="{ 'herrera-qty--out-of-stock': selectedInfo && selectedInfo.outOfStock }">
+                            <button type="button" class="qty-btn" @click="if (quantity > 1) quantity--" :disabled="(selectedInfo && selectedInfo.outOfStock) || quantity <= 1">
                                 <span class="material-symbols-outlined fs-5">remove</span>
                             </button>
-                            <input type="number" x-model="quantity" class="qty-input" min="1" step="1" readonly>
-                            <button type="button" class="qty-btn" @click="quantity++">
+                            <input type="number" x-model="quantity" class="qty-input" min="1" step="1" readonly :disabled="selectedInfo && selectedInfo.outOfStock">
+                            <button type="button" class="qty-btn" @click="if (!selectedInfo || quantity < selectedInfo.available) quantity++" :disabled="(selectedInfo && selectedInfo.outOfStock) || (selectedInfo && quantity >= selectedInfo.available)">
                                 <span class="material-symbols-outlined fs-5">add</span>
                             </button>
                         </div>
 
                         <div class="d-flex gap-2 mt-3">
-                            <button type="button" @click="addToCart()" :disabled="!selectedVariant || adding"
+                            <button type="button" @click="addToCart()" :disabled="!selectedVariant || adding || (selectedInfo && selectedInfo.outOfStock)"
                                 class="btn pd-btn-add-to-cart flex-grow-1 m-0">{{ __('producto.add_to_cart') }}</button>
-                            <button type="button" @click="buyNow()" :disabled="!selectedVariant || adding"
+                            <button type="button" @click="buyNow()" :disabled="!selectedVariant || adding || (selectedInfo && selectedInfo.outOfStock)"
                                 class="btn pd-btn-outline flex-grow-1 m-0">{{ __('producto.buy_now') }}</button>
                         </div>
                     </div>

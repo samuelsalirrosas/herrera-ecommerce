@@ -35,7 +35,23 @@ class Tienda extends Component
     #[Layout('layouts.app')]
     public function render()
     {
-        $query = Product::query()->where('is_active', true)->with(['principalBadges', 'secundarioBadges']);
+        // with('stocks') -- eager-load de TODAS las filas de stock del producto
+        // (todo punto de venta × variante) en un par de queries para TODA la
+        // grilla, en vez de una por card: alimenta Product::stockParaListado()
+        // (suma en PHP) y, para productos CON variantes,
+        // Product::todasLasVariantesSinStock() (agrupa por variant_name en PHP
+        // -- necesita las filas individuales, no solo el total, para saber si
+        // ALGUNA variante puntual todavía tiene stock aunque otras ya no). Esto
+        // decide el badge automático "Agotado"/"Últimas unidades", la imagen en
+        // grises y el botón circular deshabilitado (ver product-card.blade.php).
+        // Mismo criterio que totalStock() (suma cruda, sin descontar reservas)
+        // -- acá es solo señal de listado, no la validación dura que sí vive en
+        // /carrito y Checkout. Antes esto era ->withSum('stocks','quantity')
+        // (un solo entero agregado) -- no alcanzaba para el desglose por
+        // variante que necesita la excepción de arriba, así que se reemplazó
+        // por el eager-load completo.
+        $query = Product::query()->where('is_active', true)
+            ->with(['principalBadges', 'secundarioBadges', 'stocks']);
 
         if ($this->categoria) {
             $query->where('category_id', $this->categoria);

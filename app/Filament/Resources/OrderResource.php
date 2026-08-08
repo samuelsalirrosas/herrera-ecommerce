@@ -442,9 +442,13 @@ class OrderResource extends Resource
             ])
             ->actions([
                 Tables\Actions\ViewAction::make(),
-                Tables\Actions\EditAction::make()
-                    ->label('Estado')
-                    ->icon('heroicon-o-arrow-path'),
+                // Antes label('Estado') + icon('heroicon-o-arrow-path') (un ícono de
+                // refresh, no de lápiz) -- se veía como una acción distinta a "editar" y
+                // el admin no lo reconocía como el botón de Editar (mismo bug que ya
+                // pasó en ProductResource: un EditAction sin la etiqueta/ícono esperado
+                // se percibe como "no está el botón"). Etiqueta e ícono por defecto de
+                // Filament, mismo criterio que ProductResource::table().
+                Tables\Actions\EditAction::make(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

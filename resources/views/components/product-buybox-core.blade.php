@@ -37,6 +37,19 @@
     // este componente Blade) -- default [] así el badge simplemente no aparece
     // en cualquier otro contexto que no la pase.
     'cartQuantities' => [],
+    // Stock disponible de CADA presentación (name => unidades), ver
+    // ProductDetail::$stockPorVariante -- gatea el estado "Agotado" de cada
+    // tarjeta de la grilla (deshabilitada, badge de descuento reemplazado).
+    // Default [] (el modal de vista rápida todavía no lo pasa, ver
+    // VariantPicker -- quickViewPayload() no trae stock): sin esto, ninguna
+    // tarjeta se marca agotada, mismo comportamiento que tenía antes.
+    'stockPorVariante' => [],
+    // Producto/presentación ACTUAL sin stock (ver ProductDetail::$isOutOfStock)
+    // -- oculta los badges Secundarios de abajo, mismo criterio que ya usa
+    // /tienda ($hideSecundarioBadges en product-info-block.blade.php): "Agotado"
+    // ya es el único mensaje que importa, no debe competir con "Envío gratis"
+    // u otro badge. Default false: el modal de vista rápida no se ve afectado.
+    'outOfStock' => false,
 ])
 
 {{-- Núcleo del buy box: marca+nombre, grilla de presentaciones y bloque de
@@ -97,12 +110,29 @@
                 // ProductDetail::$cartQuantities.
                 $variantCartId = $product->id . '-' . str_replace(' ', '', $variant['name']);
                 $variantQtyInCart = (int) ($cartQuantities[$variantCartId] ?? 0);
+                // null (no [] vacío) cuando $stockPorVariante no trae esta
+                // variante -- distingue "no tengo el dato" (modal de vista
+                // rápida, prop sin pasar) de "el dato dice 0" (sí sin stock).
+                $variantAvailable = array_key_exists($variant['name'], $stockPorVariante) ? $stockPorVariante[$variant['name']] : null;
+                $variantOutOfStock = $variantAvailable !== null && $variantAvailable <= 0;
             @endphp
+            {{-- $variantOutOfStock (ver Requerimiento: "Variantes Agotadas"):
+                 recuadro bloqueado para selección -- disabled nativo, no solo
+                 visual, así wire:click ni siquiera dispara (el navegador nunca
+                 emite el evento click de un botón disabled). El badge de
+                 descuento (si tuviera) se OCULTA y se reemplaza por "Agotado"
+                 sobre el mismo recuadro -- mismo texto/color que el badge
+                 automático de /tienda (.badge-agotado), reusando la posición
+                 ya definida por .pd-variant-discount-badge (arriba a la
+                 izquierda) en vez de inventar una nueva. --}}
             <button
                 type="button"
                 wire:click="selectVariant('{{ $variant['name'] }}')"
-                class="pd-variant-card {{ $variantCardClass }} {{ $selectedVariant === $variant['name'] ? 'is-selected' : '' }}">
-                @if($variantInfo['has_discount'])
+                @disabled($variantOutOfStock)
+                class="pd-variant-card {{ $variantCardClass }} {{ $selectedVariant === $variant['name'] ? 'is-selected' : '' }} {{ $variantOutOfStock ? 'pd-variant-card--out-of-stock' : '' }}">
+                @if($variantOutOfStock)
+                <span class="pd-variant-discount-badge pd-variant-discount-badge--agotado">{{ __('producto.out_of_stock_badge') }}</span>
+                @elseif($variantInfo['has_discount'])
                 <span class="pd-variant-discount-badge">-{{ \App\Models\Product::discountPercent($variantInfo['original'], $variantInfo['effective']) }}%</span>
                 @endif
                 {{-- Cuánto de ESTA presentación puntual ya tiene el cliente en el
@@ -112,7 +142,65 @@
                      Product::quickViewPayload() (este componente ya vive en una
                      request Livewire normal). Solo se muestra si ya agregó algo. --}}
                 @if($variantQtyInCart > 0)
-                <span class="pd-variant-qty-badge">{{ $variantQtyInCart }}</span>
+                @php
+                    $variantQtyTooltip = $variantQtyInCart === 1
+                        ? __('producto.qty_in_cart_tooltip_one')
+                        : __('producto.qty_in_cart_tooltip_other', ['qty' => $variantQtyInCart]);
+                @endphp
+                <span
+                    x-data="{
+                        show: false,
+                        top: 0,
+                        left: 0,
+                        placement: 'top',
+                        showTimer: null,
+                        // Mismo mecanismo de posicionamiento que el componente
+                        // truncate-tooltip (ver ese archivo) -- calcula el punto
+                        // final ANTES de mostrar, con setTimeout de por medio
+                        // para no abrir el tooltip en un simple paso del mouse.
+                        // Sin la comprobación de truncado de ese componente: acá
+                        // el tooltip no depende de que el texto se corte, siempre
+                        // aplica mientras el badge esté visible (ya gateado por
+                        // el condicional de PHP de arriba, variantQtyInCart > 0).
+                        openWithDelay() {
+                            clearTimeout(this.showTimer);
+                            this.showTimer = setTimeout(() => {
+                                const rect = this.$el.getBoundingClientRect();
+                                const ttHeight = this.$refs.qtyTooltip.offsetHeight;
+                                this.placement = rect.top > (ttHeight + 16) ? 'top' : 'bottom';
+                                // Centrado sobre el badge (chico y redondo, a
+                                // diferencia del bloque de texto del componente
+                                // truncate-tooltip) -- 20 es la mitad del ancho de
+                                // la flecha del tooltip más su offset fijo
+                                // (left: 16px + mitad de 8px).
+                                this.left = rect.left + (rect.width / 2) - 20;
+                                this.top = this.placement === 'top' ? (rect.top - ttHeight - 8) : (rect.bottom + 8);
+                                this.show = true;
+                            }, 250);
+                        },
+                        closeNow() {
+                            clearTimeout(this.showTimer);
+                            this.show = false;
+                        }
+                    }"
+                    x-on:mouseenter="openWithDelay()"
+                    x-on:mouseleave="closeNow()"
+                    class="pd-variant-qty-badge"
+                >{{ $variantQtyInCart }}
+                    {{-- Teletransportado a <body>, mismo motivo que
+                         <x-truncate-tooltip>: si se queda dentro de la tarjeta, el
+                         overflow-x:auto de ".pd-variant-grid--carousel" (ver ese
+                         comentario en style.css) lo recorta. --}}
+                    <template x-teleport="body">
+                        <div
+                            x-ref="qtyTooltip"
+                            x-bind:style="{ top: top + 'px', left: left + 'px', opacity: show ? 1 : 0 }"
+                            style="position: fixed; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.15s ease;"
+                            class="truncate-tooltip"
+                            x-bind:class="placement === 'top' ? 'is-top' : 'is-bottom'"
+                        >{{ $variantQtyTooltip }}<span class="truncate-tooltip-arrow"></span></div>
+                    </template>
+                </span>
                 @endif
                 {{-- Fila [nombre+precio | radio] -- mismo criterio que en la tarjeta
                      Alpine del modal de vista rápida (variant-picker.blade.php): el
@@ -179,8 +267,12 @@
 
         {{-- Badges Secundarios — mismo estilo que en la tarjeta de listado,
              independientes de los badges Principales (superpuestos sobre la
-             imagen, fuera de este componente). --}}
-        @if($product->secundarioBadges->isNotEmpty())
+             imagen, fuera de este componente). Ocultos cuando la presentación
+             actual está sin stock ($outOfStock) -- mismo criterio que /tienda
+             ($hideSecundarioBadges en product-info-block.blade.php): "Agotado"
+             ya es el único mensaje que importa acá, no debe competir con
+             "Envío gratis" u otro badge. --}}
+        @if($product->secundarioBadges->isNotEmpty() && !$outOfStock)
         <x-badge-row class="gap-2 mt-2">
             @foreach(\App\Models\Badge::sortForDisplay($product->secundarioBadges)->take(2) as $badge)
             <x-badge :badge="$badge" size="l" />

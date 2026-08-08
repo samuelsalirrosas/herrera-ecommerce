@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\Product;
+use App\Services\Inventory\StockService;
 use App\Support\ShippingFreeRules\ShippingFreeRuleResolver;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -31,6 +32,17 @@ class CartDrawer extends Component
     // Checkout::envioGratisPromoActiva (ver ShippingFreeRuleResolver).
     public bool $envioGratisAplica = false;
 
+    // Tope real de cada línea (cart_id => unidades disponibles), mismo chequeo
+    // SUAVE que CartComponent::$stockIssues (StockService::availableQuantity(),
+    // excluyendo el hold de esta propia sesión) pero simplificado: acá no hace
+    // falta todo el mecanismo de 'out'/'partial' con autoajuste ni la sección
+    // "No disponibles" -- el drawer no es donde se resuelve un carrito sin
+    // stock (para eso está /carrito), solo necesita saber hasta dónde puede
+    // llegar el "+" de <x-cart-qty-pill> para no dejarlo pedir de más. Se
+    // reusa tal cual en updateQuantity() como respaldo server-side del
+    // :disabled nativo del botón.
+    public array $stockCaps = [];
+
     public function mount()
     {
         $this->loadCart();
@@ -43,8 +55,10 @@ class CartDrawer extends Component
         $this->cartTotal = 0;
         $this->totalUnits = 0;
         $this->originalTotal = 0;
+        $this->stockCaps = [];
         // Solo para el resolver de envío gratis (ver abajo) -- no se manda a la vista.
         $shippingRuleItems = [];
+        $stockService = app(StockService::class);
 
         foreach ($sessionCart as $cartId => $data) {
             $parts = explode('-', $cartId, 2);
@@ -94,6 +108,12 @@ class CartDrawer extends Component
             $this->originalTotal += $originalSubtotal;
             $this->totalUnits += $qty;
 
+            // excludeReservationToken = session()->getId(): mismo motivo que
+            // CartComponent::loadCart() -- si el cliente ya pasó por "Ir a
+            // pagar" (hold de su propia sesión activo sobre este producto),
+            // ese hold no debe restarse contra sí mismo.
+            $this->stockCaps[$cartId] = $stockService->availableQuantity($product, $displayVariant, null, session()->getId());
+
             $this->cartItems[] = [
                 'cart_id' => $cartId,
                 'name' => $product->name,
@@ -121,6 +141,15 @@ class CartDrawer extends Component
 
         if (isset($cart[$cartId])) {
             if ($action === 'increase') {
+                // Respaldo server-side del :disabled nativo de <x-cart-qty-pill>
+                // (ver $stockCaps arriba) -- mismo criterio que
+                // CartComponent::updateQuantity(), por si igual llega un
+                // wire:click con el botón "debería" estar deshabilitado.
+                $cap = $this->stockCaps[$cartId] ?? null;
+                if ($cap !== null && $cart[$cartId]['qty'] >= $cap) {
+                    return;
+                }
+
                 $cart[$cartId]['qty']++;
             } elseif ($action === 'decrease' && $cart[$cartId]['qty'] > 1) {
                 $cart[$cartId]['qty']--;

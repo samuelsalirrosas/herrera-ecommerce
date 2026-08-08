@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Exceptions\InsufficientStockException;
+use App\Livewire\Concerns\Toasts;
 use App\Models\Address;
 use App\Models\Coupon;
 use App\Models\Order;
@@ -16,6 +17,7 @@ use App\Support\Ubigeo;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -25,6 +27,7 @@ use Livewire\WithFileUploads;
 class Checkout extends Component
 {
     use WithFileUploads;
+    use Toasts;
 
     public $cartItems = [];
     public $total = 0;
@@ -227,7 +230,7 @@ class Checkout extends Component
      */
     public function configPagoParaJs(): array
     {
-        return $this->metodosPago()->mapWithKeys(fn (PaymentMethod $metodo) => [
+        return $this->metodosPago()->mapWithKeys(fn(PaymentMethod $metodo) => [
             $metodo->code => [
                 'requiresProof' => (bool) $metodo->requires_proof,
                 'codeLength' => (int) ($metodo->verification_code_length ?? 0),
@@ -329,7 +332,7 @@ class Checkout extends Component
      * revalidarStock() y el bloque "sobre el botón Finalizar pedido" en
      * checkout.blade.php) -- reemplaza al resumen itemizado que antes tenía
      * una fila + botón Eliminar/Ajustar POR producto: ahora es un solo texto
-     * fijo según el escenario, con un solo botón "Aceptar nuevo total"
+     * fijo según el escenario, con un solo botón "Actualizar"
      * (aceptarNuevoTotal()) que resuelve todo junto. null si no hay ningún
      * problema.
      *
@@ -346,39 +349,79 @@ class Checkout extends Component
             return null;
         }
 
-        $out = collect($this->stockIssues)->filter(fn (array $issue) => $issue['status'] === 'out');
-        $partial = collect($this->stockIssues)->filter(fn (array $issue) => $issue['status'] === 'partial');
+        $out = collect($this->stockIssues)->filter(fn(array $issue) => $issue['status'] === 'out');
+        $partial = collect($this->stockIssues)->filter(fn(array $issue) => $issue['status'] === 'partial');
 
-        $nombreDe = fn (string $cartKey) => collect($this->cartItems)->firstWhere('cart_key', $cartKey)['name'] ?? 'un producto';
+        // Incluye la presentación/variante (ej. "Cafe Molido (500g)") cuando el
+        // ítem la tiene -- sin esto, un carrito con 2 presentaciones distintas
+        // del MISMO producto (una con stock, otra sin) mostraba el mismo
+        // nombre para ambas y el cliente no podía saber cuál de las dos era
+        // la afectada. Mismo criterio que ya usa procesarPedido() al armar el
+        // mensaje de WhatsApp (ver $varianteText más abajo en este archivo).
+        $nombreDe = function (string $cartKey): string {
+            $item = collect($this->cartItems)->firstWhere('cart_key', $cartKey);
+            $nombre = $item['name'] ?? 'un producto';
+            $variante = $item['variant'] ?? null;
+
+            return $variante ? "{$nombre} ({$variante})" : $nombre;
+        };
 
         if ($out->isNotEmpty() && $partial->isNotEmpty()) {
-            return '⚠️ El inventario de algunos productos cambió mientras realizabas tu compra. Haz clic en "Aceptar nuevo total" para actualizar tu pedido.';
+            return 'El inventario de algunos productos cambió mientras realizabas tu compra.';
         }
 
         if ($out->count() === 1) {
             $nombre = $nombreDe($out->keys()->first());
-            return "⚠️ El producto {$nombre} se agotó temporalmente. Haz clic en \"Aceptar nuevo total\" para actualizar tu pedido.";
+            return "El producto {$nombre} se agotó temporalmente.";
         }
 
         if ($out->count() > 1) {
-            return '⚠️ Algunos productos de tu carrito se agotaron temporalmente. Haz clic en "Aceptar nuevo total" para actualizar tu pedido.';
+            return 'Algunos productos de tu carrito se agotaron temporalmente.';
         }
 
         if ($partial->count() === 1) {
             $key = $partial->keys()->first();
             $nombre = $nombreDe($key);
             $disponible = $partial[$key]['available'];
-            return "⚠️ Solo hay {$disponible} unidades disponibles de {$nombre}. Haz clic en \"Aceptar nuevo total\" para aplicar el ajuste.";
+            return "Solo hay {$disponible} unidades disponibles de {$nombre}.";
         }
 
-        return '⚠️ Ajustamos las cantidades de algunos productos debido a disponibilidad limitada. Haz clic en "Aceptar nuevo total" para continuar.';
+        return 'Ajustamos las cantidades de algunos productos debido a disponibilidad limitada.';
+    }
+
+    /**
+     * Punto de entrada REAL del botón "Actualizar" del toast (ver
+     * checkout.blade.php, listener de 'confirmar-nuevo-total-stock') --
+     * revalida el stock EN VIVO antes de devolver nada: el toast es
+     * persistente y puede llevar un buen rato en pantalla sin que nadie haya
+     * vuelto a chequear (no hay polling), así que $stockIssues en ese
+     * momento puede estar desactualizado (ej. alguien restockeó mientras el
+     * cliente lo miraba). Sin este refresh ACÁ, el cliente terminaba
+     * animando un fade-out y "aceptando" un problema que ya no existe --
+     * bug real confirmado: el producto se quitaba del carrito igual, con
+     * stock de sobra ya disponible.
+     *
+     * Si el problema se resolvió solo, revalidarStock() ya vació
+     * $stockIssues y cerró el toast (dismissToast()) -- los arrays acá
+     * vuelven vacíos, y checkout.blade.php simplemente no anima ni llama a
+     * aceptarNuevoTotal() después (ver ese listener).
+     */
+    public function prepararAceptarNuevoTotal(): array
+    {
+        $this->revalidarStock();
+
+        return [
+            'outOfStockKeys' => $this->stockIssuesOutOfStockKeys(),
+            'adjustments' => $this->stockIssuesAdjustmentsParaJs(),
+            'totales' => $this->stockIssuesTotalesParaJs(),
+        ];
     }
 
     /** cart_key de los ítems 'out' de $stockIssues -- checkout.blade.php los usa para animar el fade-out ANTES de llamar a aceptarNuevoTotal(). */
     public function stockIssuesOutOfStockKeys(): array
     {
         return collect($this->stockIssues)
-            ->filter(fn (array $issue) => $issue['status'] === 'out')
+            ->filter(fn(array $issue) => $issue['status'] === 'out')
             ->keys()
             ->all();
     }
@@ -415,7 +458,82 @@ class Checkout extends Component
     }
 
     /**
-     * Botón "Aceptar nuevo total" de las Alertas Estáticas (ver
+     * Subtotal/Descuento/Total que RESULTARÍAN si $stockIssues se resolviera
+     * ahora mismo (quitando los 'out', ajustando los 'partial' a su
+     * $issue['available']) -- SIN tocar $this->cartItems/session todavía (esa
+     * mutación real la hace aceptarNuevoTotal(), recién después de la
+     * animación). checkout.blade.php anima el Subtotal/Descuento/Total
+     * generales del resumen EN PARALELO con el fade-out/odómetro de cada fila
+     * afectada (mismo helper animarNumeroCheckout() del lado del cliente, ver
+     * el <script> del final) -- para eso necesita saber el valor final ANTES
+     * de que el servidor recalcule de verdad, mismo motivo que ya tienen
+     * stockIssuesOutOfStockKeys()/stockIssuesAdjustmentsParaJs().
+     *
+     * Reusa las MISMAS fórmulas que loadCart()/calcularTotal() (incluyendo
+     * envioGratisPromoActiva vía ShippingFreeRuleResolver y el cupón vía
+     * calcularDescuentoCupon(), ambos sensibles al subtotal) para no duplicar
+     * esa lógica ni arriesgar que diverja -- corre sobre una copia temporal
+     * de $this->cartItems y restaura el estado real del componente antes de
+     * retornar, así esta "vista previa" no deja ningún efecto secundario.
+     */
+    public function stockIssuesTotalesParaJs(): array
+    {
+        if (empty($this->stockIssues)) {
+            return [
+                'subtotal' => $this->totalProductosOriginal(),
+                'descuento' => round($this->totalProductosOriginal() - $this->subtotal, 2),
+                'total' => $this->total,
+            ];
+        }
+
+        $cartItemsReales = $this->cartItems;
+        $subtotalReal = $this->subtotal;
+        $envioGratisPromoActivaReal = $this->envioGratisPromoActiva;
+        $couponDiscountReal = $this->couponDiscount;
+        $totalReal = $this->total;
+
+        $itemsSimulados = collect($cartItemsReales)
+            ->map(function (array $item) {
+                $issue = $this->stockIssues[$item['cart_key']] ?? null;
+
+                if (! $issue) {
+                    return $item;
+                }
+
+                if ($issue['status'] === 'out') {
+                    return null;
+                }
+
+                $item['qty'] = $issue['available'];
+
+                return $item;
+            })
+            ->filter()
+            ->values()
+            ->all();
+
+        $this->cartItems = $itemsSimulados;
+        $this->subtotal = collect($itemsSimulados)->sum(fn (array $item) => $item['price'] * $item['qty']);
+        $this->envioGratisPromoActiva = ShippingFreeRuleResolver::envioGratisAplica($this->cartItems, $this->subtotal);
+        $this->calcularTotal();
+
+        $resultado = [
+            'subtotal' => $this->totalProductosOriginal(),
+            'descuento' => round($this->totalProductosOriginal() - $this->subtotal, 2),
+            'total' => $this->total,
+        ];
+
+        $this->cartItems = $cartItemsReales;
+        $this->subtotal = $subtotalReal;
+        $this->envioGratisPromoActiva = $envioGratisPromoActivaReal;
+        $this->couponDiscount = $couponDiscountReal;
+        $this->total = $totalReal;
+
+        return $resultado;
+    }
+
+    /**
+     * Botón "Actualizar" de las Alertas Estáticas (ver
      * stockIssuesSummaryMessage()): resuelve TODOS los problemas de
      * $stockIssues de una sola vez -- ya no hay Eliminar/Ajustar por fila
      * (reemplaza a los antiguos removeCartItem()/ajustarACantidadDisponible()
@@ -430,6 +548,26 @@ class Checkout extends Component
      */
     public function aceptarNuevoTotal()
     {
+        if (empty($this->stockIssues)) {
+            return;
+        }
+
+        // Re-chequea el stock EN VIVO antes de actuar -- $this->stockIssues
+        // puede venir de un toast que lleva un rato en pantalla (no hay
+        // polling, ver revalidarStock()): el problema pudo haberse resuelto
+        // solo (alguien restockeó, o la reserva de otro cliente venció)
+        // mientras el cliente seguía mirando la pantalla. Bug real
+        // confirmado sin este refresh: el método actuaba sobre el
+        // diagnóstico VIEJO y sacaba del carrito un producto que en ESE
+        // momento ya tenía stock de sobra, solo porque no lo tenía cuando el
+        // toast se disparó por primera vez -- "la alerta se queda pegada" (o
+        // peor, el producto desaparece) aunque el stock ya esté bien.
+        // prepararAceptarNuevoTotal() (llamado desde checkout.blade.php
+        // ANTES de animar) ya hace este mismo refresh -- este de acá es una
+        // segunda red de seguridad por si aceptarNuevoTotal() se llega a
+        // invocar de otra forma en el futuro sin pasar por ese primero.
+        $this->revalidarStock();
+
         if (empty($this->stockIssues)) {
             return;
         }
@@ -483,6 +621,9 @@ class Checkout extends Component
         $this->revalidarStock();
     }
 
+    /** dedupeKey del toast persistente de la Alerta Estática de stock -- ver revalidarStock()/dismissToast(). */
+    private const STOCK_ISSUE_TOAST_KEY = 'stock-issue';
+
     /**
      * Chequeo DURO de stock (ver $stockIssues): recalcula el stock disponible
      * de cada item del carrito contra el punto de venta que realmente se va
@@ -492,6 +633,17 @@ class Checkout extends Component
      * resuelto porque el cliente ya pasó por Entrega. Llena $this->stockIssues
      * y también lo retorna, para poder usarlo directo en el `if` de
      * procesarPedido() sin tener que leer la propiedad aparte.
+     *
+     * Único punto de entrada de $stockIssues -- irAPago(), procesarPedido(),
+     * aceptarNuevoTotal() y removeCartItem() pasan todos por acá, así que
+     * también es el único lugar que necesita disparar/cerrar la Alerta
+     * Estática (ver Toasts::toast()/dismissToast()): un toast PERSISTENTE
+     * (duration: 0, sin X -- dismissible: false) mientras siga habiendo
+     * algún problema, con "Actualizar" como única acción -- y se
+     * cierra solo cuando este mismo método encuentra el carrito ya sin
+     * problemas (dedupeKey 'stock-issue' evita apilar un segundo toast si el
+     * cliente reintenta "Finalizar pedido" con el mismo problema sin
+     * resolver, ver toast-container.blade.php).
      */
     private function revalidarStock(): array
     {
@@ -513,6 +665,34 @@ class Checkout extends Component
         }
 
         $this->stockIssues = $stockService->checkCartStock($items, $pickupPoint, $this->reservationToken());
+
+        if (empty($this->stockIssues)) {
+            $this->dismissToast(self::STOCK_ISSUE_TOAST_KEY);
+        } else {
+            // Str::after($msg, '⚠️ ') es un no-op si el mensaje no arranca con
+            // ese emoji (devuelve el string tal cual) -- defensivo por si
+            // stockIssuesSummaryMessage() vuelve a incluirlo en el futuro: acá
+            // no debe repetirse, el toast ya tiene su propio ícono de
+            // advertencia en el chip (mismo criterio que ya se aplicó para no
+            // repetir .cart-stock-alert-icon en el bloque que este toast
+            // reemplazó).
+            // placement: 'inline' -- este aviso queda ANCLADO justo sobre el
+            // botón "Finalizar pedido" (ver checkout.blade.php), no flotando
+            // arriba del viewport como el resto de los toasts: es la acción
+            // que bloquea, así que tiene que verse pegado a ella, no en un
+            // lugar aparte de la pantalla que el cliente puede no notar.
+            $this->toast(
+                variant: 'warning',
+                title: 'Cambios en tu pedido',
+                description: Str::after($this->stockIssuesSummaryMessage(), '⚠️ '),
+                actionLabel: 'Actualizar',
+                actionEvent: 'confirmar-nuevo-total-stock',
+                duration: 0,
+                dismissible: false,
+                dedupeKey: self::STOCK_ISSUE_TOAST_KEY,
+                placement: 'inline',
+            );
+        }
 
         return $this->stockIssues;
     }
@@ -564,7 +744,7 @@ class Checkout extends Component
      */
     public function totalProductosOriginal(): float
     {
-        return collect($this->cartItems)->sum(fn (array $item) => $item['original_price'] * $item['qty']);
+        return collect($this->cartItems)->sum(fn(array $item) => $item['original_price'] * $item['qty']);
     }
 
     /**
@@ -731,7 +911,7 @@ class Checkout extends Component
             $this->addError('paymentProof', 'Debes subir una captura de pantalla del pago.');
         }
 
-        if ($metodo->verification_code_length && count(array_filter($this->verificationCode, fn ($d) => $d !== '')) < $metodo->verification_code_length) {
+        if ($metodo->verification_code_length && count(array_filter($this->verificationCode, fn($d) => $d !== '')) < $metodo->verification_code_length) {
             $this->addError('verificationCode', "Ingresa el código completo ({$metodo->verification_code_length} dígitos).");
         }
 
@@ -1375,7 +1555,7 @@ class Checkout extends Component
         $mensaje .= "🧾 N° de Pedido: {$order->number}\n\n";
 
         $mensaje .= "*Datos del Cliente:*\n";
-         if (Auth::check() && Auth::user()->doc_number) {
+        if (Auth::check() && Auth::user()->doc_number) {
             $etiquetaDoc = $this->etiquetaDocumento(Auth::user()->doc_type);
             $mensaje .= "🪪 {$etiquetaDoc}: " . Auth::user()->doc_number . "\n";
         }
@@ -1386,7 +1566,7 @@ class Checkout extends Component
         // completaron el onboarding vía Google no tienen este dato, así que la
         // línea se omite en vez de mostrar "DNI: " vacío (mismo criterio que ya
         // usa OrderResource::infolist() en Filament, placeholder "—").
-       
+
         $mensaje .= "📍 Dirección: {$direccion['calle']} {$direccion['numero']}";
         if ($direccion['interior']) $mensaje .= ", {$direccion['interior']}";
         $mensaje .= ", {$direccion['distrito']}, {$direccion['provincia']}, {$direccion['departamento']}\n";

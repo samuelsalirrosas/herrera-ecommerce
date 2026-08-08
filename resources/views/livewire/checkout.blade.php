@@ -333,18 +333,10 @@
             cursor: not-allowed;
         }
 
-        /* Mismo spinner circular que .cart-qty-pill-spinner / .product-card-add-spinner
-           (public/css/style.css, misma animación @keyframes product-card-add-spin) --
-           acá en variante blanca porque va sobre el fondo sólido teal del botón. */
-        .btn-step-advance-spinner {
-            display: inline-block;
-            width: 13px;
-            height: 13px;
-            border-radius: 50%;
-            border: 2px solid rgba(255, 255, 255, 0.35);
-            border-top-color: #fff;
-            animation: product-card-add-spin 0.7s linear infinite;
-        }
+        /* .btn-step-advance-spinner (usado en "Validando"/"Generando pedido" más
+           abajo) vive en public/css/style.css, no acá -- cart-component.blade.php
+           (Step 1, "Cargando") también lo necesita y ese <style> de acá todavía
+           no está en el DOM en ese punto, ver el comentario en style.css. */
 
         /* Botón "Aplicar" del cupón: acción secundaria, no debe competir con
            "Finalizar pedido" (.btn-checkout, verde sólido). Ghost button con el
@@ -1883,7 +1875,7 @@
                          estado inicial normal de todas formas. --}}
                 <div class="mb-4" wire:key="productos-accordion-{{ $stage }}" x-data="{
                         {{-- Abierto de entrada cuando hay Alerta Estática (ver $stockIssues más
-                                 abajo) -- así el fade-out/odómetro que dispara "Aceptar nuevo total"
+                                 abajo) -- así el fade-out/odómetro que dispara "Actualizar"
                                  (ver checkoutAnimarAjusteStock() en el <script> del final) ya son
                                  visibles sin que el cliente tenga que abrir el acordeón él mismo. --}}
                         productosOpen: {{ ! empty($stockIssues) ? 'true' : 'false' }},
@@ -1934,14 +1926,24 @@
                 </div>
 
                 <div class="order-summary-totals">
-                    {{-- "Subtotal" es la suma SIN descuento (totalProductosOriginal()), no
+                    {{-- data-checkout-odometer-subtotal-general / -descuento / -total (acá abajo
+                         y en "Total a Pagar" más adelante en este mismo bloque): mismo Efecto de
+                         Desvanecimiento + Recálculo Post-Animación que ya tenían la cantidad/
+                         precio de CADA fila afectada (ver data-checkout-odometer-qty/-subtotal
+                         más arriba), ahora también en los 3 montos GENERALES del resumen -- al
+                         hacer clic en "Actualizar" (ver checkoutAnimarAjusteStock() en el
+                         <script> del final), estos 3 números también cuentan hacia su valor
+                         final EN PARALELO con el resto de la animación, en vez de saltar de
+                         golpe recién cuando responde aceptarNuevoTotal().
+
+                         "Subtotal" es la suma SIN descuento (totalProductosOriginal()), no
                          $subtotal (que ya viene con el descuento por producto aplicado) --
                          mismo criterio que /carrito (CartComponent::$originalTotal, ver
                          cart-component.blade.php). El descuento se resta aparte en la línea
                          de abajo, para que el usuario vea de dónde sale el ahorro. --}}
                     <div class="d-flex justify-content-between mb-2">
                         <span class="text-muted">Subtotal</span>
-                        <span class="fw-medium text-dark">S/ {{ number_format($this->totalProductosOriginal(), 2) }}</span>
+                        <span class="fw-medium text-dark" data-checkout-odometer-subtotal-general>S/ {{ number_format($this->totalProductosOriginal(), 2) }}</span>
                     </div>
 
                     {{-- Suma de los descuentos por producto (precio original vs. precio con
@@ -1953,7 +1955,7 @@
                     @if($this->totalProductosOriginal() > $subtotal)
                     <div class="d-flex justify-content-between mb-2">
                         <span class="text-muted">Descuento</span>
-                        <span class="fw-medium text-success">-S/ {{ number_format($this->totalProductosOriginal() - $subtotal, 2) }}</span>
+                        <span class="fw-medium text-success" data-checkout-odometer-descuento>-S/ {{ number_format($this->totalProductosOriginal() - $subtotal, 2) }}</span>
                     </div>
                     @endif
 
@@ -1993,7 +1995,7 @@
                     </div>
                     <div class="d-flex justify-content-between mb-4">
                         <span class="fw-semibold text-dark">Total a Pagar</span>
-                        <span class="fw-bold text-dark">S/ {{ number_format($total, 2) }}</span>
+                        <span class="fw-bold text-dark" data-checkout-odometer-total>S/ {{ number_format($total, 2) }}</span>
                     </div>
 
                     @if($stage === 'pago')
@@ -2056,43 +2058,58 @@
                             Al hacer clic en "Finalizar pedido", confirmas que has leído y aceptas los <a href="{{ route('terminos') }}" target="_blank" class="text-nowrap">Términos y Condiciones</a> de Herrera.
                         </p>
 
-                        {{-- Alerta Estática de problema de stock (chequeo DURO, ver
-                                 $stockIssues/revalidarStock(), corre al entrar a este Step -- ver
-                                 irAPago() -- y de nuevo si "Finalizar pedido" falla) -- UN solo
-                                 mensaje fijo según el escenario (stockIssuesSummaryMessage(): un
-                                 producto agotado / varios agotados / uno con stock parcial / varios
-                                 con stock parcial / mixto), no un resumen itemizado fila por fila
-                                 como antes. UN solo botón "Aceptar nuevo total" (aceptarNuevoTotal())
-                                 resuelve TODOS los problemas de una vez, sin importar cuántos sean.
+                        {{-- Alerta Estática de problema de stock: toast persistente (sin
+                                 auto-cierre ni X mientras $stockIssues no esté vacío) que
+                                 dispara Checkout::revalidarStock() (dedupeKey 'stock-issue',
+                                 ver App\Livewire\Concerns\Toasts) -- pero con placement:
+                                 'inline', así que el contenedor GLOBAL (toast-container.blade.php)
+                                 lo ignora a propósito y NO flota arriba del viewport: este aviso
+                                 está atado a una acción puntual de esta pantalla ("Finalizar
+                                 pedido"), así que tiene que quedar anclado justo sobre ese botón,
+                                 no en un lugar aparte que el cliente puede no notar. Reusa
+                                 <x-toast-card /> (mismo look que el resto de los toasts) con su
+                                 propio x-data local en vez de vivir en el stack flotante.
 
-                                 checkoutAnimarAjusteStock() (ver <script> al final del archivo) corre
-                                 ANTES de llamar al servidor: difumina los productos agotados y anima
-                                 la cantidad/precio de los parciales en el acordeón "Productos (N)" de
-                                 arriba (@js(...) les pasa las claves/valores ya calculados en el
-                                 servidor -- $stockIssuesOutOfStockKeys()/$stockIssuesAdjustmentsParaJs()
-                                 -- así el cliente ya sabe hacia dónde animar sin esperar la respuesta).
-                                 El total se recalcula recién cuando esa respuesta llega, después de
-                                 que la animación ya terminó (ver el setTimeout en @click de abajo). --}}
-                        @if(! empty($stockIssues))
-                        <div class="cart-stock-alert-summary mb-3">
-                            {{-- Sin .cart-stock-alert-icon (el circulito con el ícono de
-                                     exclamación que sí usa el resumen itemizado de antes / el de
-                                     /carrito): el mensaje YA arranca con el emoji ⚠️, un segundo
-                                     ícono de advertencia al lado sería redundante acá. --}}
-                            <div class="cart-stock-alert">
-                                <span class="cart-stock-alert-text">{{ $this->stockIssuesSummaryMessage() }}</span>
-                            </div>
-                            <button type="button" class="cart-stock-alert-action"
-                                @click="
-                                    window.checkoutAnimarAjusteStock($el, @js($this->stockIssuesOutOfStockKeys()), @js($this->stockIssuesAdjustmentsParaJs()));
-                                    $el.disabled = true;
-                                    $el.textContent = 'Actualizando…';
-                                    setTimeout(() => $wire.aceptarNuevoTotal(), 520);
-                                ">
-                                Aceptar nuevo total
-                            </button>
+                                 Su botón "Actualizar" dispara el evento de navegador
+                                 "confirmar-nuevo-total-stock" (ver el listener en el <script> del
+                                 final de este archivo), que corre exactamente la misma coreografía
+                                 de antes: difumina los productos agotados / anima cantidad+precio
+                                 de los parciales en el acordeón "Productos (N)" de arriba, y
+                                 RECIÉN DESPUÉS llama a aceptarNuevoTotal() (que es quien de verdad
+                                 recalcula el total). "Finalizar pedido" (@disabled más abajo) y la
+                                 columna de QR/verificación (.checkout-payment-col-locked, ver
+                                 arriba) siguen leyendo $stockIssues directo del servidor -- el
+                                 bloqueo real nunca depende de que el toast siga visible. --}}
+                        <div class="mb-3" x-data="{
+                                toast: null,
+                                // Mismo mapa que toast-container.blade.php -- ahí lo arma
+                                // agregar() antes de apilar el toast; acá el evento de
+                                // navegador solo trae los campos que Checkout::revalidarStock()
+                                // le pasó a Toasts::toast() (sin 'icon'), así que hay que
+                                // resolverlo también en este listener local o el <i> del
+                                // chip se queda sin clase -- ícono invisible aunque el resto
+                                // del toast se vea bien (el bug real que motivó esto).
+                                iconos: {
+                                    neutral: 'fa-circle-info',
+                                    'neutral-blue': 'fa-bell',
+                                    success: 'fa-check-double',
+                                    warning: 'fa-triangle-exclamation',
+                                    error: 'fa-ban',
+                                },
+                                ejecutarAccion(toast) {
+                                    if (toast.actionEvent) { window.dispatchEvent(new CustomEvent(toast.actionEvent)); }
+                                    this.toast = null;
+                                },
+                                quitar() {
+                                    this.toast = null;
+                                },
+                            }"
+                            x-on:toast.window="if ($event.detail.dedupeKey === 'stock-issue') { toast = { ...$event.detail, icon: iconos[$event.detail.variant] || iconos.neutral } }"
+                            x-on:dismiss-toast.window="if ($event.detail.dedupeKey === 'stock-issue') { toast = null }">
+                            <template x-if="toast">
+                                <x-toast-card />
+                            </template>
                         </div>
-                        @endif
 
                         {{-- Habilitado solo cuando la verificación del método de pago activo está
                              completa (requires_proof/verification_code_length por método, ver
@@ -2173,7 +2190,7 @@
      Bug real encontrado así: window.checkoutAnimarAjusteStock() (más abajo)
      quedaba undefined en el flujo (b) -- el ÚNICO que usa un cliente real
      (nadie entra escribiendo /checkout a mano) -- así que el @click de
-     "Aceptar nuevo total" tiraba un TypeError en su primera línea y NINGUNA
+     "Actualizar" tiraba un TypeError en su primera línea y NINGUNA
      de las siguientes corría (ni el fade-out, ni el $wire.aceptarNuevoTotal()
      que de verdad recalcula el total): a los ojos de cualquiera que probara
      el flujo real, el botón "no hacía nada". @script sí corre en AMBOS casos
@@ -2238,32 +2255,92 @@
         }, 100);
     });
 
-    // Alertas Estáticas de stock (Step 3, botón "Aceptar nuevo total" -- ver
-    // Checkout::aceptarNuevoTotal()/stockIssuesOutOfStockKeys()/
-    // stockIssuesAdjustmentsParaJs()): función global (no un método dentro de
-    // un x-data puntual) porque el botón vive en un lugar distinto del árbol
-    // al acordeón "Productos (N)" que tiene que animar (son hermanos lejanos
-    // dentro de .checkout-card, no hay un x-data común entre ambos sin
-    // envolver de más) -- document.querySelector con los data-* de cada fila
-    // del bucle de arriba alcanza para encontrarlas sin necesitar ese
-    // ancestro compartido.
+    // Alertas Estáticas de stock: el "Actualizar" ahora es el botón de
+    // acción del toast global persistente (ver Checkout::revalidarStock(),
+    // dedupeKey 'stock-issue', y App\Livewire\Concerns\Toasts) -- toast-container.blade.php
+    // (genérico, sin nada específico de checkout) se limita a reenviar el clic
+    // como el evento de navegador "confirmar-nuevo-total-stock". Este listener
+    // es quien de verdad sabe qué hacer con eso.
     //
-    // outOfStockKeys/adjustments llegan ya resueltos desde el servidor -- el
-    // atributo "click" del botón de arriba los recalcula en CADA render
-    // (mismo mecanismo de Blade que ya usa el resto del archivo para
-    // embeber datos PHP en un atributo Alpine), así que nunca quedan
-    // desactualizados aunque este bloque de script no se re-ejecute en cada
-    // morph -- esa lectura dinámica vive en el atributo del botón, no acá.
+    // $wire.prepararAceptarNuevoTotal() revalida el stock EN VIVO en el
+    // servidor (no un valor de Blade embebido en un atributo, ni el
+    // $stockIssues que ya traía el toast) ANTES de devolver qué animar --
+    // bug real confirmado sin esto: el toast puede llevar un buen rato en
+    // pantalla (es persistente, no hay polling), así que si el problema se
+    // resolvió solo (alguien restockeó) mientras el cliente lo miraba, el
+    // flujo viejo igual animaba el fade-out y terminaba sacando el producto
+    // del carrito -- con stock de sobra ya disponible. Ahora, si ya no queda
+    // ningún problema, outOfStockKeys/adjustments vuelven vacíos (el toast
+    // ya se cerró solo del lado del servidor) y este listener no anima ni
+    // llama a aceptarNuevoTotal() -- no hay nada que aceptar.
     //
-    // Difumina ('out') / anima cantidad+precio ('partial') EN PARALELO, y solo
-    // dsps de que la duración más larga terminó llama a $wire.aceptarNuevoTotal()
-    // (ver el setTimeout en el propio @click) -- el recálculo del Total a Pagar
-    // llega recién en esa respuesta, después de que el cliente ya vio la
-    // animación completa, nunca antes ("Recálculo Post-Animación").
-    window.checkoutAnimarAjusteStock = function (buttonEl, outOfStockKeys, adjustments) {
+    // Fase 1 (gris, ver .checkout-product-row-graying) + Fase 2 (desvanece +
+    // colapsa alto, ver .checkout-product-row-collapsing) de cada fila 'out' --
+    // ambas en ms, deben coincidir con las transition-duration de esas 2
+    // clases en style.css. GRIS_MS: tiempo que la fila se ve apagada ANTES de
+    // empezar a desaparecer, para que "esto ya no va a estar" realmente se
+    // perciba como su propio paso, no un parpadeo dentro del fade. Con solo
+    // ítems 'partial' (sin ningún 'out'), no hay nada que colapsar -- se
+    // conserva el delay corto de antes (duración del odómetro + margen).
+    const CHECKOUT_GRIS_MS = 350;
+    const CHECKOUT_COLAPSO_MS = 400;
+    const CHECKOUT_ODOMETRO_MS = 520;
+
+    window.addEventListener('confirmar-nuevo-total-stock', async () => {
+        const { outOfStockKeys, adjustments, totales } = await $wire.prepararAceptarNuevoTotal();
+
+        if (outOfStockKeys.length === 0 && Object.keys(adjustments).length === 0) {
+            return;
+        }
+
+        window.checkoutAnimarAjusteStock(outOfStockKeys, adjustments, totales);
+
+        // Recién cuando la animación completa (gris + colapso, o solo el
+        // odómetro si no hay ningún 'out') termina de verse, se llama al
+        // método que de verdad quita/ajusta los items y recalcula el total
+        // ("Recálculo Post-Animación", nunca antes).
+        const delay = outOfStockKeys.length > 0
+            ? (CHECKOUT_GRIS_MS + CHECKOUT_COLAPSO_MS)
+            : CHECKOUT_ODOMETRO_MS;
+        setTimeout(() => $wire.aceptarNuevoTotal(), delay);
+    });
+
+    // document.querySelector con los data-* de cada fila del acordeón
+    // "Productos (N)" (ver el bucle de arriba) alcanza para encontrarlas sin
+    // necesitar ningún x-data compartido con el toast que dispara esto.
+    // Apaga+colapsa ('out') / anima cantidad+precio ('partial') EN PARALELO --
+    // y ahora también Subtotal/Descuento/Total a Pagar GENERALES (ver
+    // "totales", devuelto por Checkout::stockIssuesTotalesParaJs()) con el
+    // mismo odómetro, EN PARALELO con todo lo anterior -- misma duración que
+    // la fase que esté corriendo (duracionGeneral), para que los 3 montos
+    // generales terminen de contar justo cuando termina de verse el
+    // fade-out/colapso o el odómetro por fila, nunca antes ni después.
+    window.checkoutAnimarAjusteStock = function(outOfStockKeys, adjustments, totales) {
+        const duracionGeneral = outOfStockKeys.length > 0
+            ? (CHECKOUT_GRIS_MS + CHECKOUT_COLAPSO_MS)
+            : CHECKOUT_ODOMETRO_MS;
+
         outOfStockKeys.forEach((cartKey) => {
             const fila = document.querySelector(`[data-checkout-product-row="${cartKey}"]`);
-            if (fila) fila.classList.add('checkout-product-row-fading');
+            if (!fila) return;
+
+            // Fase 1: gris (foto en escala de grises, nombre/precio a media
+            // opacidad) -- la fila sigue ocupando su espacio normal.
+            fila.classList.add('checkout-product-row-graying');
+
+            setTimeout(() => {
+                // Fase 2: fija el alto ACTUAL en px (max-height: none no se
+                // puede animar) antes de pedirle al navegador que colapse a 0
+                // -- sin fijarlo primero, no hay "desde" del que partir y la
+                // transición de max-height no se ve. El reflow forzado
+                // (fila.offsetHeight) entre poner el px fijo y agregar la
+                // clase que lo lleva a 0 es necesario para que el navegador
+                // registre ese valor intermedio como su propio frame, no
+                // colapse los dos cambios en uno solo (sin transición visible).
+                fila.style.maxHeight = fila.offsetHeight + 'px';
+                fila.offsetHeight;
+                requestAnimationFrame(() => fila.classList.add('checkout-product-row-collapsing'));
+            }, CHECKOUT_GRIS_MS);
         });
 
         Object.keys(adjustments).forEach((cartKey) => {
@@ -2281,6 +2358,34 @@
                 animarNumeroCheckout(subtotalEl, desde, destino.subtotal, true);
             }
         });
+
+        if (totales) {
+            const subtotalGeneralEl = document.querySelector('[data-checkout-odometer-subtotal-general]');
+            const descuentoEl = document.querySelector('[data-checkout-odometer-descuento]');
+            const totalEl = document.querySelector('[data-checkout-odometer-total]');
+
+            if (subtotalGeneralEl) {
+                const desde = parseFloat(subtotalGeneralEl.textContent.replace(/[^\d.]/g, '')) || 0;
+                animarNumeroCheckout(subtotalGeneralEl, desde, totales.subtotal, true, duracionGeneral);
+            }
+
+            // La fila "Descuento" solo existe en el DOM mientras haya algún
+            // producto con descuento -- si el único con descuento era justo
+            // el que se está quitando, este elemento simplemente no aparece
+            // (condicional del lado de Blade, ver el bloque de arriba en este
+            // mismo archivo) y no hay nada que animar acá; la fila desaparece
+            // sola en el morph posterior, sin salto raro porque ya mostraba
+            // "S/ 0.00".
+            if (descuentoEl) {
+                const desde = parseFloat(descuentoEl.textContent.replace(/[^\d.]/g, '')) || 0;
+                animarNumeroCheckout(descuentoEl, desde, totales.descuento, true, duracionGeneral, '-S/ ');
+            }
+
+            if (totalEl) {
+                const desde = parseFloat(totalEl.textContent.replace(/[^\d.]/g, '')) || 0;
+                animarNumeroCheckout(totalEl, desde, totales.total, true, duracionGeneral);
+            }
+        }
     };
 
     // "Odómetro": interpola el número mostrado entre "desde" y "hasta" cuadro
@@ -2288,9 +2393,13 @@
     // cambia es el TEXTO de un número (cantidad/precio), no una propiedad
     // animable por CSS como opacity/transform. easeOutCubic (arranca rápido,
     // desacelera) se siente menos mecánico que una interpolación lineal para
-    // un conteo tan corto.
-    function animarNumeroCheckout(el, desde, hasta, esMoneda) {
-        const duracion = 500;
+    // un conteo tan corto. duracion parametrizada (antes fija en 500ms) --
+    // los 3 montos generales (Subtotal/Descuento/Total a Pagar) necesitan
+    // poder correr más largo (750ms) para terminar junto con el fade-out +
+    // colapso de una fila 'out', en vez de quedar siempre pegados a la
+    // duración corta del odómetro por fila. prefijo (default 'S/ ') para
+    // "Descuento", que se muestra con un signo menos propio ('-S/ ').
+    function animarNumeroCheckout(el, desde, hasta, esMoneda, duracion = 500, prefijo = 'S/ ') {
         const inicio = performance.now();
 
         function cuadro(ahora) {
@@ -2298,9 +2407,9 @@
             const progreso = 1 - Math.pow(1 - t, 3);
             const valor = desde + (hasta - desde) * progreso;
 
-            el.textContent = esMoneda
-                ? ('S/ ' + valor.toFixed(2))
-                : Math.round(valor).toString();
+            el.textContent = esMoneda ?
+                (prefijo + valor.toFixed(2)) :
+                Math.round(valor).toString();
 
             if (t < 1) requestAnimationFrame(cuadro);
         }

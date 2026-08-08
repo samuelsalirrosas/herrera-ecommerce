@@ -135,8 +135,116 @@ class CheckoutStockValidationTest extends TestCase
         $issues = $test->get('stockIssues');
         $this->assertNotEmpty($issues);
         $this->assertSame('out', $issues[array_key_first($issues)]['status']);
-        $test->assertSee('Cafe Agotado se agotó temporalmente');
-        $test->assertSee('Aceptar nuevo total');
+        // La Alerta Estática ya no se renderiza inline -- ahora es el toast
+        // global persistente que dispara Checkout::revalidarStock() (ver
+        // App\Livewire\Concerns\Toasts).
+        $test->assertDispatched(
+            'toast',
+            variant: 'warning',
+            title: 'Cambios en tu pedido',
+            description: 'El producto Cafe Agotado se agotó temporalmente.',
+            actionLabel: 'Actualizar',
+            actionEvent: 'confirmar-nuevo-total-stock',
+            duration: 0,
+            dismissible: false,
+            dedupeKey: 'stock-issue',
+            // placement: 'inline' -- este toast queda anclado sobre "Finalizar
+            // pedido" (ver checkout.blade.php), no flotando arriba del
+            // viewport como el resto de los toasts (ver Toasts::toast()).
+            placement: 'inline',
+        );
+    }
+
+    /**
+     * Con 2+ presentaciones del MISMO producto en el carrito, el mensaje debe
+     * distinguir cuál de las dos se agotó -- sin la presentación entre
+     * paréntesis, "El producto Cafe se agotó temporalmente" sería ambiguo si
+     * el cliente también tiene la OTRA presentación (con stock) en el mismo
+     * carrito. Mismo criterio que ya usa el mensaje de WhatsApp de
+     * procesarPedido() (ver $varianteText en Checkout.php).
+     */
+    public function test_mensaje_incluye_la_presentacion_cuando_el_producto_tiene_variantes(): void
+    {
+        $this->crearUsuarioConDireccion();
+        $this->crearMetodoPagoSimple();
+
+        $producto = Product::create([
+            'category_id' => null,
+            'name' => 'Cafe Presentaciones',
+            'slug' => 'cafe-presentaciones-' . uniqid(),
+            'brand' => 'Marca',
+            'price' => 30,
+            'variants' => [
+                ['name' => '250g', 'price' => 30],
+                ['name' => '500g', 'price' => 55],
+            ],
+            'is_active' => true,
+        ]);
+        $producto->stocks()->where('variant_name', '250g')->update(['quantity' => 0]);
+        $producto->stocks()->where('variant_name', '500g')->update(['quantity' => 10]);
+
+        session(['cart' => [
+            "{$producto->id}-250g" => ['qty' => 1],
+            "{$producto->id}-500g" => ['qty' => 1],
+        ]]);
+
+        $test = $this->prepararListoParaProcesar();
+        $test->call('procesarPedido');
+
+        $this->assertNull(Order::first());
+        $test->assertDispatched(
+            'toast',
+            description: 'El producto Cafe Presentaciones (250g) se agotó temporalmente.',
+        );
+    }
+
+    /**
+     * Bug real reportado: la Alerta Estática se quedaba "pegada" (o peor,
+     * terminaba sacando el producto del carrito igual) si el stock volvía
+     * MIENTRAS el toast seguía en pantalla -- no hay polling en vivo, así
+     * que $stockIssues podía quedar desactualizado hasta la próxima acción
+     * del cliente. "Actualizar" (aceptarNuevoTotal(), ahora precedido por
+     * prepararAceptarNuevoTotal() -- ver checkout.blade.php) debe re-chequear
+     * el stock EN VIVO antes de decidir qué hacer, no confiar en el
+     * diagnóstico viejo con el que se disparó el toast por primera vez.
+     */
+    public function test_aceptar_nuevo_total_no_quita_el_producto_si_el_stock_volvio_antes_de_hacer_clic(): void
+    {
+        $this->crearUsuarioConDireccion();
+        $this->crearMetodoPagoSimple();
+        $producto = $this->crearProductoConStock(0, 'Cafe Vuelve A Tener Stock');
+
+        session(['cart' => [$producto->id => ['qty' => 1]]]);
+
+        $test = $this->prepararListoParaProcesar();
+        $test->call('procesarPedido');
+
+        // Alerta Estática correctamente disparada -- stock en 0 en ese momento.
+        $this->assertNotEmpty($test->get('stockIssues'));
+
+        // "Alguien restockeó" mientras el cliente seguía mirando el toast.
+        $producto->stocks()->update(['quantity' => 10]);
+
+        // prepararAceptarNuevoTotal() (llamado desde checkout.blade.php ANTES
+        // de animar cualquier fade-out) debe ver el stock YA repuesto y no
+        // marcar nada para animar.
+        $preparado = $test->instance()->prepararAceptarNuevoTotal();
+        $this->assertSame([], $preparado['outOfStockKeys']);
+        $this->assertSame([], $preparado['adjustments']);
+        $this->assertEmpty($test->get('stockIssues'), 'prepararAceptarNuevoTotal() ya debió resolver el problema solo.');
+
+        // aceptarNuevoTotal() (llamado 750ms después desde el cliente) NO debe
+        // sacar el producto del carrito -- ya tiene stock de sobra.
+        $test->call('aceptarNuevoTotal');
+
+        $this->assertCount(1, $test->get('cartItems'), 'El producto NO debe salir del carrito: ya tiene stock disponible.');
+        $this->assertEmpty($test->get('stockIssues'));
+
+        // El pedido ahora sí se puede completar con normalidad.
+        $test->call('procesarPedido');
+        $order = Order::first();
+        $this->assertNotNull($order);
+        $this->assertSame(1, $order->items->first()->quantity);
     }
 
     public function test_stock_parcial_bloquea_hasta_aceptar_nuevo_total_y_luego_permite_crear_pedido(): void
@@ -156,14 +264,27 @@ class CheckoutStockValidationTest extends TestCase
         $cartKey = array_key_first($issues);
         $this->assertSame('partial', $issues[$cartKey]['status']);
         $this->assertSame(2, $issues[$cartKey]['available']);
-        $test->assertSee('Solo hay 2 unidades disponibles de Cafe Parcial');
-        $test->assertSee('Aceptar nuevo total');
+        $test->assertDispatched(
+            'toast',
+            variant: 'warning',
+            title: 'Cambios en tu pedido',
+            description: 'Solo hay 2 unidades disponibles de Cafe Parcial.',
+            actionLabel: 'Actualizar',
+            actionEvent: 'confirmar-nuevo-total-stock',
+            duration: 0,
+            dismissible: false,
+            dedupeKey: 'stock-issue',
+            placement: 'inline',
+        );
 
-        // El cliente hace clic en "Aceptar nuevo total".
+        // El cliente hace clic en "Actualizar" (botón del toast).
         $test->call('aceptarNuevoTotal');
 
         $this->assertEmpty($test->get('stockIssues'), 'El problema debe resolverse solo tras aceptar, sin volver a intentar el submit.');
         $this->assertEquals(2, session('cart')[$cartKey]['qty']);
+        // revalidarStock() (llamada dentro de aceptarNuevoTotal()) cierra el
+        // toast persistente apenas $stockIssues vuelve a estar vacío.
+        $test->assertDispatched('dismiss-toast', dedupeKey: 'stock-issue');
 
         // Ahora sí puede finalizar el pedido.
         $test->call('procesarPedido');

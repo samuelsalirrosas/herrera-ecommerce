@@ -1,6 +1,13 @@
 @props(['product', 'compact' => false])
 
 @php
+    // Stock automático (ver Product::isOutOfStock()/hasLowStock()): resuelve el
+    // badge principal, el grayscale de la foto y el bloqueo del botón circular
+    // "+" de toda la card -- una sola vez acá arriba, reusado por el wrap de
+    // imagen, los badges y <x-product-add-circle> más abajo.
+    $isOutOfStock = $product->isOutOfStock();
+    $hasLowStock = !$isOutOfStock && $product->hasLowStock();
+
     $cardImages = [];
     if (!empty($product->image)) {
         $cardImages[] = asset('storage/' . $product->image);
@@ -15,15 +22,42 @@
     }
 @endphp
 
+{{-- dragMoved (x-data de abajo) se declara SIEMPRE, fuera del bloque
+     condicional del carrusel -- el manejador de clic de este mismo div (ver
+     el atributo click más abajo, gateado a "si no hubo arrastre") lo
+     referencia sin importar cuántas fotos tenga el producto. BUG real
+     encontrado y confirmado en vivo (Playwright: Alpine Expression Error,
+     variable no definida; el manejador entero abortaba sin navegar): con
+     una sola foto (sin carrusel, mismo condicional PHP de más abajo) esa
+     variable nunca se declaraba, y Alpine tira ReferenceError al evaluarla
+     en vez de tratarla como undefined -- el clic quedaba sin efecto en toda
+     la card, no solo en el carrusel.
+
+     ADVERTENCIA para quien edite este archivo: TODO comentario/texto que
+     viva DENTRO del atributo x-data (comillas dobles) de abajo es carne de
+     cañón para dos bugs reales ya encontrados acá mismo, dos veces:
+     1) una comilla doble literal cierra el atributo x-data antes de tiempo
+        para el navegador -- el resto del objeto se pinta como texto suelto
+        encima de la card (exactamente lo que causó este mismo bug al
+        arreglarlo la primera vez, y de nuevo la segunda).
+     2) el símbolo arroba seguido de una palabra (una directiva de Alpine
+        escrita sin querer, ej. el manejador de clic o el condicional de
+        PHP) se compila como una directiva real de Blade -- Blade escanea
+        el archivo entero como texto plano, sin importar que viva dentro de
+        un comentario o de un atributo HTML, y tira un error de sintaxis en
+        el servidor.
+     La explicación larga va ACÁ (comentario Blade, se borra en compilación,
+     nunca llega al navegador) -- dentro del atributo x-data solo debe vivir
+     JS real, sin comillas dobles ni arrobas, ni siquiera en un comentario. --}}
 <div class="card h-100 product-card-ui"
     style="cursor: pointer;"
     x-data="{
             addExpanded: false,
+            dragMoved: false,
             @if(count($cardImages) > 1)
             images: {{ json_encode($cardImages) }},
             current: 0,
             dragging: false,
-            dragMoved: false,
             dragStartX: 0,
             dragOffsetPx: 0,
             velocityLog: [],
@@ -128,7 +162,7 @@
          acción (círculo +/cantidad, flechas del carrusel) usan @click.stop/.prevent.stop
          para no disparar esta navegación. dragMoved solo existe cuando hay carrusel
          (2+ fotos); en el resto de los casos es undefined -> !dragMoved siempre true. --}}
-    <div class="product-card-image-wrap">
+    <div class="product-card-image-wrap {{ $isOutOfStock ? 'product-card-image-out-of-stock' : '' }}">
 
         {{-- Oscurece la foto cuando la pill está expandida O cuando el mouse está sobre
              el círculo "+" (aunque todavía no haya cantidad). addExpanded vive acá (en
@@ -139,15 +173,20 @@
         <div x-show="addExpanded" x-transition.opacity.duration.250ms
             class="product-card-image-overlay" style="display: none;"></div>
 
-        @if($product->principalBadges->isNotEmpty())
+        {{-- principalBadgesParaListado() ya resuelve "Agotado"/"Últimas unidades" contra
+             el stock real -- ver Product::principalBadgesParaListado(). Nunca vacío para
+             un producto sin stock (siempre trae al menos "Agotado"), así que el @if
+             de arriba (antes comparaba $product->principalBadges directo) ya no aplica:
+             isNotEmpty() sigue siendo la guarda correcta, solo cambia la fuente. --}}
+        @if($product->principalBadgesParaListado()->isNotEmpty())
         <x-badge-row class="product-card-badges">
-            @foreach(\App\Models\Badge::sortForDisplay($product->principalBadges)->take(2) as $badge)
+            @foreach($product->principalBadgesParaListado() as $badge)
             <x-badge :badge="$badge" />
             @endforeach
         </x-badge-row>
         @endif
 
-        <x-product-add-circle :product="$product" :compact="$compact" />
+        <x-product-add-circle :product="$product" :compact="$compact" :disabled="$isOutOfStock" />
 
         @if(count($cardImages) > 1)
         <div class="d-block h-100" draggable="false" @dragstart.prevent>
@@ -182,5 +221,5 @@
         @endif
     </div>
 
-    <x-product-info-block :product="$product" :compact="$compact" />
+    <x-product-info-block :product="$product" :compact="$compact" :hide-secundario-badges="$isOutOfStock" />
 </div>

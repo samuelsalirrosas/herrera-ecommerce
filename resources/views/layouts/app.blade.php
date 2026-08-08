@@ -580,11 +580,11 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
     <script>
         document.addEventListener('alpine:init', () => {
             Alpine.store('qrLightbox', { open: false, url: '' });
-            {{-- Mismo motivo que el store de arriba: pendingMetodoPago necesita sobrevivir
-                 al mount del bloque "Método de Pago" (checkout.blade.php), que solo existe una
-                 vez stage === 'pago' -- un x-data local ahí adentro pisaría el mismo bug
-                 documentado arriba. Se usa para elegir la forma del skeleton (QR vs lista de
-                 datos bancarios) mientras la petición que cambia metodoPago está en curso. --}}
+            // Mismo motivo que el store de arriba: pendingMetodoPago necesita sobrevivir
+            // al mount del bloque "Método de Pago" (checkout.blade.php), que solo existe una
+            // vez stage === 'pago' -- un x-data local ahí adentro pisaría el mismo bug
+            // documentado arriba. Se usa para elegir la forma del skeleton (QR vs lista de
+            // datos bancarios) mientras la petición que cambia metodoPago está en curso.
             Alpine.store('checkoutUI', { pendingMetodoPago: null });
         });
     </script>
@@ -597,6 +597,11 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
     <livewire:auth-modal />
     <livewire:variant-picker />
     <livewire:cart-drawer />
+    {{-- Toasts globales (ver app/Livewire/Concerns/Toasts.php) -- una sola instancia
+         para todo el sitio, igual que auth-modal/cart-drawer arriba: vive afuera de
+         cualquier Livewire component puntual para no desmontarse cuando ESE
+         componente se destruye/remonta. --}}
+    <x-toast-container />
 </body>
 
 </html>

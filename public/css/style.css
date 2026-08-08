@@ -2955,6 +2955,34 @@ html.skeleton-loading .custom-navbar {
   border: 1px solid #E5E7EB;
 }
 
+/* 4ta variante de color, fuera de las 3 combinaciones del catálogo Badge (ver
+   Badge::booted() y CLAUDE.md) a propósito: "Agotado" NUNCA es una fila real de
+   la tabla "badges" -- Product::principalBadgesParaListado() arma una instancia
+   de Badge sin persistir con color_variant="agotado" solo para reusar
+   Badge::cssClass()/<x-badge> (ver el comentario largo en ese método sobre por
+   qué). Gris neutro/apagado a propósito -- ni el dorado (default) ni el
+   degradé llamativo (special) tienen sentido semántico para "no se puede
+   comprar", el resto del catálogo está pensado para destacar cualidades
+   positivas del producto. */
+.badge-agotado {
+  background: #37393d;
+  color: #FFFFFF;
+  border: none;
+}
+
+/* 5ta variante de color, misma lógica que .badge-agotado de arriba: "Últimas
+   unidades" tampoco es ya una fila real de la tabla "badges" (ver migración
+   2026_08_08_001710_remove_ultimas_unidades_badge_from_manual_catalog) --
+   Product::principalBadgesParaListado() arma su propia instancia de Badge sin
+   persistir con color_variant="ultimas-unidades". Color pedido a medida
+   (#FF7043 + texto blanco), no uno de los 3 del catálogo -- por eso este
+   badge automático ya no hereda "special" como antes. */
+.badge-ultimas-unidades {
+  background: #FF7043;
+  color: #FFFFFF;
+  border: none;
+}
+
 /* Oscurece la foto mientras la pill de agregar/cantidad está expandida. z-index:1 la
    deja por encima de la imagen (auto/0) pero por debajo de badges (2), flechas (2) y
    el botón circular/pill (3) -- esos siguen viéndose con su contraste normal encima. */
@@ -3000,6 +3028,64 @@ html.skeleton-loading .custom-navbar {
   bottom: 10px;
   right: 10px;
   z-index: 3;
+}
+
+/* Producto sin stock (ver Product::isOutOfStock(), product-add-circle.blade.php
+   -- $disabled): bloquea el círculo entero con un solo pointer-events:none, sin
+   tocar el x-data interno (@click.stop/@mouseenter/@mouseleave del wrapper de
+   arriba nunca llegan a disparar). grayscale, NO opacity -- BUG real encontrado
+   y confirmado en vivo (screenshot): sumarle opacity encima de un elemento que
+   YA es semi-transparente de por sí (ver el fondo glass de .product-card-add-circle
+   más abajo, reemplazado también acá mismo, ver próxima regla) multiplicaba esa
+   transparencia. grayscale(1) desatura el teal de marca a gris sin tocar canal
+   alfa alguno. */
+.product-card-add--disabled {
+  filter: grayscale(1);
+  pointer-events: none;
+}
+
+/* Fondo SÓLIDO en el estado bloqueado -- BUG real encontrado y confirmado en
+   vivo (screenshot): .product-card-add-circle (ver su regla más abajo) usa un
+   fondo glassmorphism a propósito (color-mix(...85%, transparent) +
+   backdrop-filter:blur()) para el estado habilitado, pero ese mismo glass
+   dejaba pasar de más la foto en grises de abajo cuando el producto está sin
+   stock -- el botón se leía "transparente/lavado" en vez de sólido y bloqueado.
+   Acá se pisa el fondo por un color opaco (sin color-mix, sin canal alfa) y se
+   apaga el blur (ya no hay nada semi-transparente detrás que difuminar) -- el
+   grayscale(1) del wrapper de arriba sigue encargándose de desaturar este color
+   a gris, así que el círculo se ve sólido Y apagado al mismo tiempo. */
+.product-card-add--disabled .product-card-add-circle {
+  background-color: var(--add-btn-color);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* cursor:not-allowed acotado EXACTAMENTE al círculo visible, no a todo el
+   wrapper (.product-card-add mide $addPillWidth de ancho -- 100/114px -- para
+   dejarle espacio al pill expandido, bastante más ancho que el círculo real de
+   $favSize -- 38/42px -- que vive pegado a su borde derecho, ver
+   .product-card-add-circle: position absolute; top:0; right:0). BUG real
+   encontrado y confirmado en vivo (screenshot): poner cursor:not-allowed
+   directo en .product-card-add--disabled pintaba el cursor de bloqueado sobre
+   ESE rectángulo entero (incluida el área vacía a la izquierda del círculo),
+   no solo sobre el botón. Un ::after cuadrado (se recorta a círculo con
+   border-radius:50%) del mismo tamaño y posición exacta que
+   .product-card-add-circle (height:100% + aspect-ratio:1/1, en vez de repetir
+   $favSize a mano acá) resuelve esto: pointer-events:auto SOLO en este
+   pseudo-elemento (el wrapper entero sigue en pointer-events:none, ver arriba)
+   reactiva el hit-testing nada más que en esa forma circular exacta -- sin
+   ningún x-on de Alpine enganchado (los pseudo-elementos no pueden tenerlos),
+   así que un clic ahí no dispara nada, solo pinta el cursor. */
+.product-card-add--disabled::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  cursor: not-allowed;
+  pointer-events: auto;
 }
 
 /* Vidrio esmerilado (glassmorphism): blur del fondo + relleno semi-transparente +
@@ -3118,6 +3204,15 @@ html.skeleton-loading .custom-navbar {
   cursor: default;
 }
 
+/* "+" topado en el stock real (ver maxQty/changeQty() en product-add-circle.blade.php)
+   -- a diferencia del disabled genérico de arriba (mientras hay un request en vuelo),
+   acá el tope es permanente hasta que cambie el stock, mismo criterio que
+   .cart-qty-pill-btn--maxed:disabled en /carrito/drawer: cursor "not-allowed" en vez
+   del "default" genérico, para que se note que no es solo "espera un toque". */
+.product-card-add-side--maxed:disabled {
+  cursor: not-allowed;
+}
+
 .product-card-add-qty {
   flex: 1;
   text-align: center;
@@ -3145,6 +3240,25 @@ html.skeleton-loading .custom-navbar {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* Spinner de los botones "Continuar"/"Proceder al Pago" en los 3 steps del
+   checkout (cart-component.blade.php Step 1 "Cargando", checkout.blade.php
+   Entrega "Validando" y Pago "Generando pedido") -- sube acá (antes vivía
+   solo en el <style> inline de checkout.blade.php) porque cart-component.blade.php
+   necesita el MISMO estilo para su propio botón de Step 1, y ese <style> de
+   checkout.blade.php todavía no está en el DOM en ese punto ($step === 1
+   nunca llegó a renderizar <livewire:checkout>, ver el @else de ese archivo)
+   -- reusa la misma animación @keyframes product-card-add-spin de arriba,
+   en blanco porque los 3 botones tienen fondo sólido teal. */
+.btn-step-advance-spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: product-card-add-spin 0.7s linear infinite;
 }
 
 /* =========================================================
@@ -3512,6 +3626,18 @@ html.skeleton-loading .custom-navbar {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Producto sin stock (ver Product::isOutOfStock(), product-card.blade.php) -- mismo
+   patrón ya usado en /carrito (.cart-item-out-of-stock .cart-img-wrap img, ver más
+   abajo en este archivo) y en el Step 3 de checkout (.checkout-product-row-graying
+   img): la foto entera en escala de grises, sin importar su color real. Selector
+   genérico "img" (no ".product-card-image-wrap img" con más especificidad) a
+   propósito -- alcanza tanto la imagen única (sin carrusel) como cada slide del
+   carrusel (.product-card-carousel-slide, 2+ fotos), ambas viven como <img>
+   descendiente directo de este wrap sin importar cuál de los dos markups se use. */
+.product-card-image-out-of-stock img {
+  filter: grayscale(1);
 }
 
 /* Carrusel con drag/inercia (estilo webflow.io): viewport recorta, track es la fila
@@ -4470,6 +4596,17 @@ html.story-viewer-locked body {
   transition: opacity 0.3s ease;
 }
 
+/* Producto sin stock en el detalle (ver ProductDetail::$isOutOfStock/refreshStock())
+   -- mismo criterio grayscale(1) que ya usan /tienda (.product-card-image-out-of-stock
+   img) y /carrito (.cart-item-out-of-stock .cart-img-wrap img). Clase propia (no
+   reusar esas dos) porque acá va directo sobre el <img>, no sobre un div wrap --
+   el detalle nunca tuvo un contenedor de imagen dedicado como esos otros dos
+   contextos (ver comentario en product-detail.blade.php). Solo la imagen
+   PRINCIPAL, no las miniaturas -- pedido explícito, no todo el bloque de galería. */
+.product-gallery-main--out-of-stock {
+  filter: grayscale(1);
+}
+
 .product-thumbnails {
   /* Oculta la barra de scroll en las miniaturas */
   scrollbar-width: none;
@@ -4495,6 +4632,20 @@ html.story-viewer-locked body {
   border-color: var(--color-primary);
   opacity: 1;
   /* Activas al 100% */
+}
+
+/* "Todas sus fotos" en gris cuando la presentación actual está sin stock (ver
+   ProductDetail::$isOutOfStock, product-detail.blade.php) -- no solo la
+   imagen principal (.product-gallery-main--out-of-stock más abajo), también
+   cada miniatura. Clase en el contenedor .product-thumbnails (no una por
+   <img>) + este selector descendiente, así no hay que repetir la condición
+   en la miniatura activa Y en cada una del @foreach. Mismo criterio para
+   .variant-picker-thumbs (modal de vista rápida, variant-picker.blade.php --
+   selectedInfo.outOfStock), que comparte la clase .thumb-img pero vive en su
+   propio contenedor con nombre distinto. */
+.product-thumbnails--out-of-stock .thumb-img,
+.variant-picker-thumbs--out-of-stock .thumb-img {
+  filter: grayscale(1);
 }
 
 /* Wrapper de cada miniatura del PDP -- mismo motivo que ".variant-picker-thumb-wrap"
@@ -4772,6 +4923,40 @@ html.story-viewer-locked body {
   background-color: rgba(var(--color-primary-rgb), 0.06);
 }
 
+/* Variante sin stock (ver $variantOutOfStock/variant.outOfStock en
+   product-buybox-core.blade.php y variant-picker.blade.php) -- recuadro
+   bloqueado, cursor "not-allowed", mismo lenguaje visual que el resto del
+   proyecto para "esto existe pero no se puede tocar ahora"
+   (.product-card-add--disabled en /tienda, .checkout-payment-col-locked en
+   checkout). No pointer-events:none acá -- el bloqueo real ya lo hace el
+   atributo disabled nativo del <button>, así que el cursor SÍ debe poder
+   mostrar "not-allowed" en hover en vez de que el navegador ignore el
+   elemento por completo.
+
+   La opacidad NO va acá (en el <button> completo) -- BUG real encontrado y
+   confirmado en vivo (screenshot): con opacity en el propio botón, el badge
+   "Agotado" (.pd-variant-discount-badge--agotado, hijo/hermano ABSOLUTE
+   dentro de este mismo botón) quedaba difuminado también, cuando pedía
+   verse con su color sólido de siempre -- opacity en un ancestro atenúa
+   TODO su subárbol renderizado, no hay forma de que un hijo "recupere"
+   opacidad completa desde adentro. La solución: la opacidad vive en
+   .pd-variant-card-content (el bloque nombre+precio+radio, ver más abajo),
+   que es HERMANO del badge, no su padre -- así el badge queda 100% nítido y
+   solo el contenido de texto se ve apagado. */
+.pd-variant-card--out-of-stock {
+  cursor: not-allowed;
+  background-color: #f5f3ef;
+}
+
+.pd-variant-card--out-of-stock .pd-variant-card-content {
+  opacity: .55;
+}
+
+.pd-variant-card--out-of-stock:hover {
+  border-color: #e5ded4;
+  /* cancela el hover normal de .pd-variant-card -- no debe insinuar que se puede elegir */
+}
+
 .pd-variant-name {
   font-weight: 600;
   font-size: 0.8rem;
@@ -4836,6 +5021,20 @@ html.story-viewer-locked body {
   z-index: 2;
 }
 
+/* Variante sin stock (ver $variantOutOfStock/variant.outOfStock en
+   product-buybox-core.blade.php y variant-picker.blade.php) -- reemplaza al
+   badge de descuento en el mismo rincón, pero es un badge de ESTADO
+   (Agotado), no de descuento: mismo gris que .badge-agotado (el badge
+   automático de /tienda), para que se lea igual en todo el sitio, y
+   border-radius chico (--radius-sm, como .pd-badge/.badge-agotado) en vez
+   del --radius-full heredado de .pd-variant-discount-badge -- un pill
+   redondeado de punta a punta es la forma reservada para "-X%" (descuento),
+   no corresponde acá. */
+.pd-variant-discount-badge--agotado {
+  background-color: #37393d;
+  border-radius: var(--radius-sm);
+}
+
 /* Cuánto de ESTA presentación puntual ya hay en el carrito -- usado tanto por
    la tarjeta del modal de vista rápida (variant-picker.blade.php, vía
    Product::quickViewPayload()/"qtyInCart") como por el detalle de producto
@@ -4874,11 +5073,21 @@ html.story-viewer-locked body {
    Bootstrap ya lo pinta como círculo vía ".form-check-input"; acá solo se
    pisa el color de :checked/:focus (por defecto sale azul nativo) para que
    combine con el verde de marca, mismo criterio que ".form-check-input:checked"
-   en checkout.blade.php. */
+   en checkout.blade.php.
+
+   pointer-events:none -- pedido explícito: el radio es solo la
+   REPRESENTACIÓN visual de "elegido", nunca un target de clic propio (la
+   selección real la maneja el <button> completo que lo envuelve, ver
+   wire:click/@click en selectVariant()). Sin esto, un clic directo sobre el
+   radio dispara el toggle nativo del navegador ANTES/aparte de esa lógica --
+   con pointer-events:none el clic atraviesa el radio y llega igual al
+   <button>, así que la selección sigue funcionando idéntico, pero el radio
+   en sí ya no es clicable como elemento independiente. cursor ya no hace
+   falta (default, no acepta interacción). */
 .pd-variant-radio {
   margin: 0;
   flex-shrink: 0;
-  cursor: pointer;
+  pointer-events: none;
 }
 
 .pd-variant-radio:checked {
@@ -5164,6 +5373,17 @@ html.story-viewer-locked body {
 .herrera-qty .qty-btn:disabled:hover {
   background-color: transparent;
   color: #d3d3d3;
+}
+
+/* Producto sin stock en el detalle (ver ProductDetail::$isOutOfStock) -- capa
+   extra sobre el :disabled de cada botón (arriba): atenúa la píldora completa
+   y bloquea cualquier interacción residual (ej. foco por tab en el input
+   readonly), mismo criterio "opacity + pointer-events:none" que ya usan
+   .product-card-add--disabled (/tienda) y .checkout-payment-col-locked
+   (Step 3 de checkout) para el mismo tipo de bloqueo total. */
+.herrera-qty--out-of-stock {
+  opacity: .6;
+  pointer-events: none;
 }
 
 @keyframes cartBounce {
@@ -5505,20 +5725,47 @@ html.story-viewer-locked body {
 }
 
 /* Alerta Estática del Step 3 (checkout.blade.php, botón "Aceptar nuevo
-   total") -- .cart-stock-alert (mensaje) y .cart-stock-alert-action (botón,
-   ahora hermano suyo, ya no anidado adentro como en el resumen itemizado que
-   reemplazó) apilados en columna, con el mismo gap que ya usaba el resumen
-   viejo entre filas. align-items: flex-start para que el botón (ancho de
-   contenido, ver .cart-stock-alert-action) no se estire al 100% del summary. */
-.cart-stock-alert-summary {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-}
-
+   total") -- envoltorio simple, ya no necesita layout propio: texto y botón
+   ahora viven juntos, en la MISMA fila, dentro de .cart-stock-alert (ver
+   abajo) -- antes el botón vivía suelto debajo como hermano, apilado en
+   columna con su propio rojo, y se sentía como una segunda alerta en vez de
+   una sola acción. */
 .cart-stock-alert-summary>.cart-stock-alert {
   margin-top: 0;
+}
+
+/* Recolor + layout en fila, SOLO para la Alerta Estática del Step 3 (scoped
+   a .cart-stock-alert-summary, exclusiva de checkout.blade.php -- .cart-stock-alert
+   base se queda roja para /carrito, que no forma parte de este cambio).
+   Motivo: el rojo genérico de peligro (#dc3545, pensado para
+   eliminar/deshacer) no encajaba con el resto de la paleta cálida del
+   checkout, y con el botón "Actualizar" heredando ese mismo rojo
+   debajo se sentía como una segunda alerta en vez de una sola acción clara.
+   Acá se unifica con el mismo ámbar que ya usa .cart-stock-alert--warning /
+   .checkout-reservation-timer ("hay algo del inventario que atender", no
+   "acabas de romper algo") y el botón pasa a ser un mini-CTA en Golden
+   Bronze -- el acento que la paleta ya reserva para CTAs principales -- en
+   vez de un botón de peligro, ahora al lado derecho del mensaje en la misma
+   fila (space-between), no debajo. */
+.cart-stock-alert-summary .cart-stock-alert {
+  background-color: #fff8e6;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cart-stock-alert-summary .cart-stock-alert-text {
+  color: #7a5b00;
+}
+
+.cart-stock-alert-summary .cart-stock-alert-action {
+  border: none;
+  background-color: var(--color-primary-hover);
+  color: var(--color-text-on-accent);
+}
+
+.cart-stock-alert-summary .cart-stock-alert-action:hover {
+  background-color: var(--color-primary-hover-dark);
+  color: var(--color-text-on-accent);
 }
 
 /* Variante "advertencia" de .cart-stock-alert -- SOLO para el caso 'partial'
@@ -5589,6 +5836,70 @@ html.story-viewer-locked body {
   }
 }
 
+/* Efecto de Desvanecimiento (Fade-Out) + Recálculo Post-Animación al hacer
+   clic en el tacho de eliminar de una fila -- mismo criterio que ya usa
+   checkout.blade.php (.checkout-product-row-collapsing) para el producto que
+   se agota, pero sin la Fase 1 gris de ahí: acá es una decisión DELIBERADA
+   del cliente (clic directo en "Eliminar"), no algo que le pasa a su carrito
+   sin haberlo pedido, así que no hace falta el paso extra de "atención, esto
+   va a desaparecer" -- solo fade + colapso, y RECIÉN DESPUÉS (ver
+   animarEliminarFilaCarrito() en cart-component.blade.php/cart-drawer.blade.php)
+   se llama a $wire.removeItem(), para que el Subtotal/Total nunca cambien de
+   golpe a mitad de la animación. overflow:hidden + max-height (no height,
+   varía según el contenido de cada fila) fijado en px por JS ANTES de pedirle
+   al navegador que colapse a 0 -- mismo motivo que en checkout: max-height:
+   none no se puede animar, hace falta un punto de partida concreto.
+
+   !important en max-height: BUG real encontrado y confirmado en vivo (rastro
+   cuadro a cuadro de getBoundingClientRect().top de la fila siguiente,
+   congelado en el mismo valor durante TODA la animación) -- el propio JS que
+   arma esa transición fija un style="max-height: Npx" INLINE en la fila
+   (necesario como punto de partida, ver arriba), y un estilo inline SIEMPRE
+   le gana a una regla de clase normal sin importar el orden/especificidad de
+   la clase. Sin !important acá, "max-height: 0" de esta clase nunca lograba
+   pisar ese inline -- la fila se desvanecía (opacity sí bajaba) pero
+   mantenía su alto completo reservado hasta que Livewire la borraba del DOM
+   de un solo golpe al terminar removeItem(), y ESE era el salto brusco
+   reportado del contenido de abajo.
+
+   !important en opacity/padding/border-bottom-width TAMBIÉN: segundo BUG
+   real encontrado y confirmado (línea divisoria "flotando" un instante,
+   desfasada del resto de la fila, justo antes de que Livewire borre el nodo)
+   -- .cart-item y .cart-drawer-item (border-bottom + padding, ver los
+   bloques <style> propios de cart-component.blade.php/cart-drawer.blade.php)
+   viven en un <style> inline que Blade imprime DENTRO del <body> (donde sea
+   que se incluya <livewire:cart-component>/<livewire:cart-drawer>), siempre
+   DESPUÉS de que <head> ya cargó este archivo (style.css). Misma
+   especificidad (una sola clase en ambos lados) + ese orden de carga =
+   .cart-item/.cart-drawer-item ganan la cascada por venir después, y
+   "opacity/padding/border-bottom-width: 0" de ESTA clase quedaban sin
+   efecto -- la fila colapsaba en alto (max-height sí ganaba, por su propio
+   !important) pero el borde de 1px seguía ahí, pegado al borde inferior de
+   una caja cada vez más chica, hasta que el nodo desaparecía del DOM de
+   golpe. Mismo fix que ya usa .checkout-product-row-collapsing más abajo
+   (ese además pelea contra el !important nativo de la utilidad .border-bottom
+   de Bootstrap, por eso ya tenía las 5 propiedades con !important desde el
+   principio) -- acá se iguala el criterio. */
+.cart-item-row-collapsing {
+  overflow: hidden;
+  transition: max-height 0.4s ease, opacity 0.4s ease, padding 0.4s ease, border-bottom-width 0.4s ease;
+  max-height: 0 !important;
+  opacity: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-bottom-width: 0 !important;
+}
+
+.cart-drawer-item-collapsing {
+  overflow: hidden;
+  transition: max-height 0.4s ease, opacity 0.4s ease, padding 0.4s ease, border-bottom-width 0.4s ease;
+  max-height: 0 !important;
+  opacity: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-bottom-width: 0 !important;
+}
+
 /* Subtítulo que separa los ítems sin stock del resto de la lista (ver
    $firstOutOfStockCartId en CartComponent::loadCart()) -- texto discreto,
    nunca compite con "Carrito de compras" de arriba. border-top: divisor
@@ -5603,6 +5914,42 @@ html.story-viewer-locked body {
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--color-text-muted);
+}
+
+/* Pulso de atención sutil en el tacho de eliminar de una fila 'out' (sin
+   stock, ver CartComponent::$stockIssues) -- scoped a .btn-remove--attention
+   (cart-component.blade.php, solo se agrega esa clase cuando $isOutOfStock),
+   nunca al resto de tachos del carrito. Mismo lenguaje de "guiá la mirada de
+   inmediato" que .animating-cart al agregar un producto, pero glow
+   intermitente en vez de scale/bounce: ese bounce es un pulso de UNA sola
+   vez disparado por una acción del cliente (agregar), acá en cambio el
+   estado ya está ahí apenas se pinta la fila y necesita seguir llamando la
+   atención hasta que el cliente actúe -- de ahí infinite en vez de una
+   corrida sola. box-shadow (no transform/scale): con scale, el ícono se
+   movería contra .btn-remove:hover (que sí cambia color/fondo) y ambas
+   transiciones competirían; el glow deja el layout/tamaño del botón quieto
+   y solo "respira" alrededor, que es lo que pide "sutil". Rojo del mismo
+   tono base que .cart-stock-alert (out): acá SÍ corresponde un acento rojo
+   -- a diferencia del resto de .btn-remove (deliberadamente neutro, ver el
+   comentario del bloque <style> inline de cart-component.blade.php), este
+   tacho puntual es la acción que resuelve un estado bloqueante real. */
+@keyframes trashAttentionPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.35);
+  }
+
+  50% {
+    box-shadow: 0 0 0 7px rgba(220, 53, 69, 0);
+  }
+}
+
+.btn-remove--attention {
+  color: #dc3545;
+  animation: trashAttentionPulse 1.8s ease-in-out infinite;
+}
+
+.btn-remove--attention:hover {
+  animation-play-state: paused;
 }
 
 /* El último producto DISPONIBLE (el que queda justo antes de este subtítulo,
@@ -5771,20 +6118,49 @@ html.story-viewer-locked body {
   pointer-events: none;
 }
 
-/* Fade-out del producto agotado en el acordeón "Productos (N)" al hacer clic
-   en "Aceptar nuevo total" (ver checkoutAnimarAjusteStock() en
-   checkout.blade.php) -- se difumina suavemente ANTES de que la respuesta del
-   servidor lo quite de verdad de la lista (Checkout::aceptarNuevoTotal()), así
-   la desaparición nunca se siente como un salto/parpadeo. translateX sutil
-   (no vertical) para que no compita con el x-collapse del acordeón, que sí
-   anima alto. */
-.checkout-product-row {
-  transition: opacity 0.4s ease, transform 0.4s ease;
+/* Secuencia de 2 fases del producto agotado en el acordeón "Productos (N)" al
+   hacer clic en "Actualizar" (ver checkoutAnimarAjusteStock() en
+   checkout.blade.php), ANTES de que la respuesta del servidor lo quite de
+   verdad de la lista (Checkout::aceptarNuevoTotal()):
+
+   Fase 1 (.checkout-product-row-graying): la fila entera sigue ahí, pero se
+   apaga -- foto en escala de grises, nombre/precio a media opacidad -- mismo
+   tratamiento que .cart-item-out-of-stock (/carrito), para que "esto ya no va
+   a estar disponible" se lea igual en los dos lugares del sitio.
+
+   Fase 2 (.checkout-product-row-collapsing), recién después de que la Fase 1
+   ya se vio: la fila se desvanece Y colapsa su alto (max-height, margin-top,
+   padding-bottom, border) AL MISMO TIEMPO -- mt-3/pb-3/border-bottom de
+   Bootstrap traen !important, por eso esta fase también lo necesita para
+   ganarles. Colapsar el alto ACÁ (con la fila todavía en el DOM, animado por
+   CSS) es lo que evita el salto brusco del contenido de abajo: para cuando
+   Livewire de verdad borra el nodo (tras aceptarNuevoTotal()), esta fila ya
+   ocupa ~0px, así que esa remoción real ya no se nota. max-height (no height)
+   porque el alto real de la fila varía según el contenido (nombre truncado a
+   1 o 2 líneas) -- checkoutAnimarAjusteStock() fija el punto de partida real
+   en px vía JS (fila.offsetHeight) antes de agregar esta clase, para que el
+   navegador tenga algo concreto desde dónde animar a 0. */
+.checkout-product-row-graying {
+  transition: filter 0.3s ease, opacity 0.3s ease;
 }
 
-.checkout-product-row-fading {
-  opacity: 0;
-  transform: translateX(8px);
+.checkout-product-row-graying img {
+  filter: grayscale(1);
+}
+
+.checkout-product-row-graying .checkout-product-name-col,
+.checkout-product-row-graying .checkout-product-price {
+  opacity: 0.5;
+}
+
+.checkout-product-row-collapsing {
+  overflow: hidden;
+  transition: max-height 0.4s ease, opacity 0.4s ease, margin-top 0.4s ease, padding-bottom 0.4s ease, border-bottom-width 0.4s ease;
+  max-height: 0 !important;
+  opacity: 0 !important;
+  margin-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-bottom-width: 0 !important;
 }
 
 /* Nombre del producto y precio final (ya con descuento aplicado) de cada fila
@@ -5800,4 +6176,232 @@ html.story-viewer-locked body {
 .checkout-product-name,
 .checkout-product-price .fw-semibold {
   color: #2b170f;
+}
+
+/* ==========================================================================
+   Toasts globales (ver resources/views/components/toast-container.blade.php
+   y app/Livewire/Concerns/Toasts.php) -- convención para TODOS los toasts del
+   proyecto: centrados horizontalmente arriba del viewport, slide-down suave
+   al entrar, SIN box-shadow en ningún estado (ver memoria del proyecto).
+   ========================================================================== */
+
+/* pointer-events: none acá (y auto de nuevo en .toast-card) para que el
+   contenedor entero -- que ocupa una franja fija arriba de TODA la página,
+   se dispare o no un toast -- nunca bloquee clics sobre lo que hay debajo,
+   excepto sobre el toast mismo. */
+.toast-stack {
+  position: fixed;
+  top: 24px;
+  left: 50%;
+  z-index: 2000;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(420px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.toast-card {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 14px 14px 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid transparent;
+}
+
+/* Chip blanco detrás del ícono -- mismo criterio en los 5 estados, sea cual
+   sea el color de fondo del card, para que el ícono de color siempre
+   contraste igual (ver referencia de diseño: el chip nunca hereda el tono
+   pastel del card, siempre queda un poco más claro/blanco). */
+.toast-icon-chip {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background-color: rgba(255, 255, 255, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+}
+
+.toast-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 1px 1px 0 1px;
+}
+
+.toast-title {
+  display: block;
+  font-weight: 700;
+  font-size: var(--text-sm);
+  color: #1f1f1f;
+  line-height: 1.3;
+}
+
+.toast-description {
+  display: block;
+  font-weight: 400;
+  font-size: var(--text-xs);
+  color: #1f1f1f;
+  line-height: 1.35;
+}
+
+/* Texto subrayado, sin relleno ni borde -- no debe competir visualmente con
+   los botones primarios del resto del sitio (mismo criterio que
+   .btn-continue-shopping/.cart-notify-stock-btn: una acción secundaria dentro
+   de un toast es, por definición, la MENOS importante de la pantalla en ese
+   momento). */
+.toast-action {
+  flex-shrink: 0;
+  align-self: center;
+  background: none;
+  border: none;
+  padding: 4px 2px;
+  font-weight: 600;
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toast-close {
+  flex-shrink: 0;
+  align-self: flex-start;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #1f1f1f;
+  opacity: 0.5;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.toast-close:hover {
+  opacity: 1;
+  background-color: rgba(0, 0, 0, 0.06);
+}
+
+.toast-close svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Estados -- fondo pastel + acento de color en el ícono/acción. warning y
+   error reusan EXACTAMENTE los mismos tonos que .cart-stock-alert/
+   .cart-stock-alert--warning (/carrito, Step 3 del checkout) -- no se suman
+   rojo/ámbar nuevos a la paleta para el mismo significado. */
+.toast-card--neutral {
+  background-color: #f3f4f6;
+  border-color: #e5e7eb;
+}
+
+.toast-icon-chip--neutral,
+.toast-action--neutral {
+  color: #4b5563;
+}
+
+.toast-card--neutral-blue {
+  background-color: #eef2ff;
+  border-color: #dbe4ff;
+}
+
+.toast-icon-chip--neutral-blue,
+.toast-action--neutral-blue {
+  color: #3b5bdb;
+}
+
+.toast-card--success {
+  background-color: #e9f7ef;
+  border-color: #cdeedb;
+}
+
+.toast-icon-chip--success,
+.toast-action--success {
+  color: #16a34a;
+}
+
+.toast-card--warning {
+  background-color: #fff8e6;
+  border-color: #ffe9b8;
+}
+
+.toast-icon-chip--warning {
+  color: #f0ad4e;
+}
+
+.toast-action--warning {
+  color: #7a5b00;
+}
+
+.toast-card--error {
+  background-color: #fff0f0;
+  border-color: #ffd9d9;
+}
+
+.toast-icon-chip--error,
+.toast-action--error {
+  color: #dc3545;
+}
+
+/* Entrada: slide-down suave con leve rebote (mismo criterio que ya usaba el
+   toast ad-hoc de mis-pedidos.blade.php) -- la opacidad usa su propia curva
+   de salida (sin overshoot, un overshoot en opacity se ve como un corte raro
+   al llegar a 1) mientras el transform sí reboca levemente para sentirse
+   menos mecánico. */
+.toast-card-enter {
+  transition: opacity 0.28s ease-out, transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.toast-card-enter-start {
+  opacity: 0;
+  transform: translateY(-16px);
+}
+
+.toast-card-enter-end {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Salida: misma dirección que la entrada (hacia arriba), curva de
+   desaceleración estándar sin rebote -- un rebote al desaparecer se sentiría
+   raro. */
+.toast-card-leave {
+  transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.toast-card-leave-start {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.toast-card-leave-end {
+  opacity: 0;
+  transform: translateY(-16px);
+}
+
+@media (max-width: 575.98px) {
+  .toast-card {
+    padding: 12px;
+  }
+
+  .toast-title,
+  .toast-description {
+    font-size: var(--text-xs);
+  }
 }

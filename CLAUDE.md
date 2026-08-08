@@ -98,5 +98,19 @@ routes/web.php        → todas las rutas públicas + admin.reclamos
 **Style**
 No debes tener codigo css dentro del html.
 
+## Comentarios: usar la sintaxis del contexto en el que estás, nunca la de otro
+
+Bug real, encontrado repetidas veces en este proyecto (rompe compilación/runtime en algunos casos, dispara falsos positivos de linter/IDE en otros). Blade, HTML y JS tienen 3 sintaxis de comentario distintas (`{{-- --}}`, `<!-- -->`, `//`/`/* */`) y **mezclarlas causa problemas reales**, no solo cosméticos:
+
+1. **Nunca escribas texto con forma de directiva Blade (`@foreach(...)`, `@js(...)`, etc.) o de componente Blade (`<x-nombre-componente>`) dentro de un comentario `//` de JS, aunque sea dentro de un `<script>`.** El compilador de Blade hace matching por texto sobre TODO el archivo, sin saber que está "dentro de un comentario JS" — lo compila como si fuera código real. Ya pasó 3+ veces: `@foreach` en un comentario rompió la compilación ("Malformed @foreach statement"), `@js(...)` se compiló a `Js::from(...)->toHtml()` y tronó en runtime (PHP 8.1 interpretó `...` como first-class-callable), y `<x-toast-card />` en un comentario se expandió de verdad dentro de un atributo `x-data`, rompiéndolo. Si necesitás mencionar una de estas cosas en un comentario, reformulá para no escribir el patrón literal (ej. "el componente toast-card" en vez de `<x-toast-card />`).
+
+2. **Nunca uses un comentario Blade `{{-- --}}` dentro del cuerpo de un `<script>`.** Blade lo compila y lo quita del HTML antes de llegar al navegador, así que en runtime no rompe nada -- pero cualquier herramienta consciente de JS (el propio editor, un linter) parsea el contenido de `<script>...</script>` como JavaScript real, y `{{-- texto --}}` no es sintaxis JS válida ahí -- dispara "Unexpected keyword or identifier" u otros errores marcados en rojo, de forma consistente, no intermitente. Dentro de un `<script>` (esté envuelto en `@script`/`@endscript` o no) usá siempre `//` o `/* */`.
+
+3. **Un `"` (comilla doble) suelto dentro de un comentario `//` que vive DENTRO de un atributo HTML (`x-data="..."`, `x-on:evento="..."`, etc.) rompe el HTML**, aunque sea válido como comentario JS. El parser HTML del navegador no entiende comentarios JS, solo busca la siguiente comilla sin escapar para cerrar el atributo -- así que ese `"` corta el atributo ahí mismo y todo lo que sigue se renderiza como texto suelto en la página. Si necesitás una frase entre comillas dentro de un comentario que vive en uno de estos atributos, usá comillas simples (`'así'`), nunca dobles.
+
+4. Los comentarios `{{-- --}}` (fuera de un `<script>`) y los comentarios `//`/`/* */` (dentro de uno) SÍ son seguros con cualquier contenido -- incluyendo `@directivas`, `<x-componentes>`, o comillas dobles -- porque cada uno vive en el contexto que sabe ignorarlo (Blade los stripea antes de compilar; el navegador nunca ve el contenido de `<script>` como HTML). El problema es siempre mezclar la sintaxis de un contexto dentro de otro.
+
+**Antes de dar por "falso positivo del IDE" un error marcado en rojo sobre un comentario: revisá primero si ese comentario cae en alguno de los 3 casos de arriba** (especialmente el 2, que es el único de los tres que el propio IDE detecta de forma consistente en vez de intermitente) antes de asumir que es ruido del language server.
+
 ---
 **Nota para Claude:** antes de asumir que un flujo está "completo" (especialmente pedidos/pagos), revisa el código real — varias piezas del dominio (Order, Sanctum, is_featured) están presentes pero no necesariamente conectadas al flujo público.

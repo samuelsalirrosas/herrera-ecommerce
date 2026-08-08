@@ -1,4 +1,4 @@
-@props(['product', 'compact' => false])
+@props(['product', 'compact' => false, 'disabled' => false])
 
 @php
     $favSize = $compact ? '38px' : '42px';
@@ -58,6 +58,16 @@
     // no tiene 2+ variantes -- ese caso nunca abre el modal (ver
     // openVariantPicker() de abajo), no vale la pena computarlo.
     $quickViewPayload = $hasMultipleVariants ? $product->quickViewPayload() : null;
+
+    // Tope real del stepper del círculo -- mismo criterio informativo que el
+    // resto de /tienda (ver Product::stockParaListado(): suma cruda de todos
+    // los puntos de venta/variantes, sin descontar reservas activas, no es el
+    // chequeo duro de /carrito y Checkout). Solo importa para el stepper
+    // (qty>0, sin hasMultipleVariants) -- con 2+ variantes este círculo nunca
+    // muestra +/- propios, abre el modal de VariantPicker en su lugar (ver
+    // openVariantPicker() más abajo), que maneja su propio stock por
+    // variante aparte.
+    $maxQty = $product->stockParaListado();
 @endphp
 
 {{-- Botón circular flotante de agregar/cantidad -- componente compartido: cualquier
@@ -68,13 +78,24 @@
      en vez de eso, el propio número se reemplaza por un "+" en hover
      (circleHover, ya trackeado por el botón interno) mientras el círculo
      sigue siendo el único elemento visible, del mismo tamaño de siempre. --}}
-<div class="product-card-add" style="width: {{ $addPillWidth }}; height: {{ $favSize }};"
+{{-- $disabled (ver product-card.blade.php -- Product::isOutOfStock()): bloquea TODO
+     el círculo con un solo pointer-events:none en el wrapper (ver
+     .product-card-add--disabled en style.css) en vez de tocar el x-data de abajo --
+     ni el @click.stop del wrapper ni el @mouseenter/@mouseleave llegan a disparar
+     mientras está deshabilitado, así que no hace falta un @disabled/:disabled por
+     botón interno ni duplicar el guard en cada acción de Alpine (addFirstTime/reopen/
+     changeQty). El cursor:not-allowed en hover SÍ necesita su propio hit-testing (ver
+     el ::after dedicado, acotado al círculo exacto, en la misma regla de style.css) --
+     ese pseudo-elemento no tiene ningún x-on enganchado, así que reactivar su
+     pointer-events no reabre ninguna interacción real. --}}
+<div class="product-card-add {{ $disabled ? 'product-card-add--disabled' : '' }}" style="width: {{ $addPillWidth }}; height: {{ $favSize }};"
     @click.stop
     @mouseenter="if (qty > 0 && !hasMultipleVariants) { expanded = true; pendingCollapse = false }"
     @mouseleave="if (qty > 0 && !hasMultipleVariants) { if (loading) { pendingCollapse = true } else { expanded = false } }"
     x-data="{
     qty: {{ $initialQty }},
     hasQty: {{ $initialQty > 0 ? 'true' : 'false' }},
+    maxQty: {{ $maxQty }},
     expanded: false,
     loading: false,
     pendingCollapse: false,
@@ -147,6 +168,18 @@
     },
 
     changeQty(amount) {
+        // Tope real (ver maxQty arriba, Product::stockParaListado()): el botón
+        // de incrementar no debe pedir más de lo que hay -- respaldo del
+        // :disabled nativo (ver el markup más abajo), por si igual llega el
+        // click (estado de Alpine desfasado, DevTools). OJO al editar este
+        // comentario: todo este objeto x-data vive dentro de un atributo HTML
+        // entre comillas dobles, así que ninguna comilla doble literal puede
+        // aparecer acá adentro (ni en código ni en comentarios) -- cierra ese
+        // atributo antes de tiempo para el parser del navegador. BUG real ya
+        // encontrado y confirmado en vivo (screenshot: el resto del objeto
+        // x-data se pintaba como texto suelto encima de la card).
+        if (amount > 0 && this.qty >= this.maxQty) return;
+
         const next = this.qty + amount;
         clearTimeout(this.timer);
 
@@ -284,8 +317,14 @@
         <span x-show="!loading" x-text="qty" class="product-card-add-qty" style="font-size: {{ $addQtyFontSize }};"></span>
         <span x-show="loading" x-cloak class="product-card-add-spinner"></span>
 
-        <button type="button" class="product-card-add-side" style="width: {{ $addSideSize }}; height: {{ $addSideSize }};"
-            :disabled="loading" @click.prevent.stop="changeQty(1)">
+        {{-- :disabled="loading || qty >= maxQty": tope real (ver maxQty arriba) --
+             mismo criterio que .cart-qty-pill-btn--maxed en /carrito/drawer, con su
+             propia clase (--maxed) para diferenciar "tope real, permanente hasta que
+             cambie el stock" (cursor not-allowed) del disabled transitorio de arriba
+             mientras el request está en vuelo (cursor default, ver .product-card-add-side:disabled). --}}
+        <button type="button" class="product-card-add-side" :class="{ 'product-card-add-side--maxed': qty >= maxQty }"
+            style="width: {{ $addSideSize }}; height: {{ $addSideSize }};"
+            :disabled="loading || qty >= maxQty" @click.prevent.stop="changeQty(1)">
             <i class="fas fa-plus" style="{{ $favIconSize }}"></i>
         </button>
     </div>

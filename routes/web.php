@@ -7,6 +7,7 @@ use App\Models\HomeSlide;
 use App\Models\Category;
 use App\Models\PickupPoint;
 use App\Models\Story;
+use App\Models\Testimonial;
 use App\Livewire\ProductDetail;
 use App\Livewire\Checkout;
 use App\Http\Controllers\ReclamoController;
@@ -31,7 +32,8 @@ Route::prefix('{locale}')->middleware('setlocale')->group(function () {
         $homeSlides = HomeSlide::where('is_active', true)->orderBy('sort_order')->get();
         $homeCategories = Category::where('is_active', true)->where('is_featured_home', true)->orderBy('sort_order')->get();
         $stories = Story::where('is_active', true)->with('items.media')->orderBy('sort_order')->get();
-        return view('welcome', compact('products', 'homeSlides', 'homeCategories', 'stories'));
+        $testimonials = Testimonial::where('is_active', true)->with('media')->orderBy('sort_order')->get();
+        return view('welcome', compact('products', 'homeSlides', 'homeCategories', 'stories', 'testimonials'));
     })->name('home');
 
     // Un solo slug en español por ruta, reutilizado bajo /es y /en — solo el

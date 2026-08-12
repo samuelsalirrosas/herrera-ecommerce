@@ -54,30 +54,6 @@ return [
     'testimonials_subtitle' => 'Lo que dicen los expertos',
     'testimonials_title' => 'Recomendaciones',
     'testimonial_aria_label' => 'Testimonio :n',
-    'testimonials' => [
-        [
-            'quote' => 'Su modelo de gestión es un referente. La perfecta trazabilidad desde la finca hasta el empaque garantiza una calidad excepcional en su café y cacao, apoyando el comercio justo.',
-            'img' => 'experto1.png',
-            'name' => 'Christian Peñaloza',
-            'role' => 'Agronegocios, UNALM',
-        ],
-        [
-            'quote' => 'En la mesa de cata, el Café Herrera destaca por su asombrosa limpieza y acidez brillante. Sus notas frutales y cuerpo sedoso demuestran un tostado magistral. De especialidad indiscutible.',
-            'img' => 'experto4.png',
-            'name' => 'Keyns Valdez',
-            'role' => 'Catador Q Grader',
-        ],
-        [
-            'quote' => 'El manejo agronómico de sus parcelas es impecable. El uso de prácticas sostenibles y la selección genética en sus cacaotales se refleja directamente en la pureza superior de sus derivados.',
-            'img' => 'experto2.png',
-            'name' => 'Carolina Ibarra',
-            'role' => 'Esp. Agrícola, INIA',
-        ],
-        [
-            'quote' => 'Evaluar estos lotes es un deleite. Mantienen una consistencia notable cosecha tras cosecha. El balance de sabores y la intensidad de sus perfiles aromáticos rozan la perfección.',
-            'img' => 'experto3.png',
-            'name' => 'Jefer Guzmán',
-            'role' => 'Catador Q Grader',
-        ],
-    ],
+    // El listado de recomendaciones ya no vive acá -- ahora es administrable
+    // desde el panel (Contenido > Recomendaciones, App\Models\Testimonial).
 ];

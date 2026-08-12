@@ -387,6 +387,7 @@
     </div>
 </section>
 
+@if($testimonials->isNotEmpty())
 <section class="testimonials-section">
     <div class="container">
         <div class="text-center mb-5">
@@ -398,7 +399,7 @@
 
             <div class="row g-4 testimonials-slider" id="testimonialsSlider">
 
-                @foreach(__('home.testimonials') as $testimonial)
+                @foreach($testimonials as $testimonial)
                 <div class="col-12 col-md-6 col-lg-3 card-item">
                     <div class="testimonial-card">
                         <div class="testimonial-stars">
@@ -408,12 +409,12 @@
                             <span class="material-symbols-outlined">star</span>
                             <span class="material-symbols-outlined">star</span>
                         </div>
-                        <p class="testimonial-text">"{{ $testimonial['quote'] }}"</p>
+                        <p class="testimonial-text">"{{ $testimonial->quote }}"</p>
                         <div class="testimonial-author">
-                            <img src="{{ asset('images/' . $testimonial['img']) }}" alt="{{ $testimonial['name'] }}" class="author-img" loading="lazy">
+                            <img src="{{ $testimonial->photoUrl() }}" alt="{{ $testimonial->name }}" class="author-img" loading="lazy">
                             <div class="author-info">
-                                <h4 class="author-name">{{ $testimonial['name'] }}</h4>
-                                <p class="author-role">{{ $testimonial['role'] }}</p>
+                                <h4 class="author-name">{{ $testimonial->name }}</h4>
+                                <p class="author-role">{{ $testimonial->role }}</p>
                             </div>
                         </div>
                     </div>
@@ -423,7 +424,7 @@
             </div>
 
             <div class="custom-indicators d-md-none mt-4">
-                @foreach(__('home.testimonials') as $i => $testimonial)
+                @foreach($testimonials as $i => $testimonial)
                 <button type="button" class="indicator-dot {{ $i === 0 ? 'active' : '' }}" data-index="{{ $i }}" aria-label="{{ __('home.testimonial_aria_label', ['n' => $i + 1]) }}"></button>
                 @endforeach
             </div>
@@ -431,6 +432,7 @@
         </div>
     </div>
 </section>
+@endif
 
 </div>
 @endsection

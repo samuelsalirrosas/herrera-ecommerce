@@ -29,8 +29,8 @@ class AdminPanelProvider extends PanelProvider
         return $panel
             ->default()
             ->id('admin')
-            ->path('')
-            ->domain('admin.localhost')
+            ->path('/admin')
+            //->domain('admin.localhost')
             ->login()
             ->authGuard('admin')
             ->colors([

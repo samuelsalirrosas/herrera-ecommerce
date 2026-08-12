@@ -54,30 +54,6 @@ return [
     'testimonials_subtitle' => 'What the experts say',
     'testimonials_title' => 'Recommendations',
     'testimonial_aria_label' => 'Testimonial :n',
-    'testimonials' => [
-        [
-            'quote' => 'Their management model is a benchmark. Perfect traceability from farm to package guarantees exceptional quality in their coffee and cacao, supporting fair trade.',
-            'img' => 'experto1.png',
-            'name' => 'Christian Peñaloza',
-            'role' => 'Agribusiness, UNALM',
-        ],
-        [
-            'quote' => 'At the cupping table, Herrera Coffee stands out for its remarkable clarity and bright acidity. Its fruity notes and silky body show masterful roasting. Undeniably specialty grade.',
-            'img' => 'experto4.png',
-            'name' => 'Keyns Valdez',
-            'role' => 'Q Grader Cupper',
-        ],
-        [
-            'quote' => "Their plots' agronomic management is impeccable. The use of sustainable practices and genetic selection in their cacao groves is directly reflected in the superior purity of their by-products.",
-            'img' => 'experto2.png',
-            'name' => 'Carolina Ibarra',
-            'role' => 'Agricultural Specialist, INIA',
-        ],
-        [
-            'quote' => 'Evaluating these lots is a delight. They maintain remarkable consistency harvest after harvest. The flavor balance and intensity of their aromatic profiles border on perfection.',
-            'img' => 'experto3.png',
-            'name' => 'Jefer Guzmán',
-            'role' => 'Q Grader Cupper',
-        ],
-    ],
+    // The testimonials list no longer lives here -- it's now managed from
+    // the admin panel (Contenido > Recomendaciones, App\Models\Testimonial).
 ];

@@ -4518,8 +4518,26 @@ html.story-viewer-locked body {
       url('https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?q=80&w=2070&auto=format&fit=crop');
   }
 
+  /* Más respiro vertical dentro de la tarjeta -- en desktop el padding lo
+     da el p-4/p-md-5 del HTML, pero en mobile el título ocupa 2 líneas
+     (ver .highlight-box abajo) y con el padding original se sentía apretado. */
+  .match-banner-wrapper .content-side {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+  }
+
   .match-banner-wrapper h2 {
     font-size: 1.5rem;
+  }
+
+  /* La frase resaltada baja siempre a su propia línea en vez de partirse
+     a la mitad entre el final de la línea 1 y el inicio de la línea 2
+     (se veía cortada). width: fit-content evita que el borde se estire
+     todo el ancho de la tarjeta. */
+  .match-banner-wrapper h2 .highlight-box {
+    display: block;
+    width: fit-content;
+    margin-top: 8px;
   }
 }
 

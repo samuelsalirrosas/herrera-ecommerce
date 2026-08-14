@@ -1,4 +1,4 @@
-<div>
+﻿<div>
     <style>
         body {
             background-color: #fdfaf4;
@@ -17,15 +17,18 @@
             border-color: var(--color-primary);
         }
 
-        /* Pedido explícito: la card de "Método de Pago" (.checkout-payment-card, ver
-           checkout.blade.php más abajo) NO debe resaltar su borde en verde cuando el
-           radio de una opción gana foco (elegir Yape/Plin/BCP/BBVA) -- vuelve a pisar el
-           border-color por defecto de .checkout-card de arriba. Selector con la MISMA
-           especificidad que .checkout-card:focus-within (una clase + :focus-within) --
-           el orden en la hoja de estilos (esta regla va DESPUÉS) es lo que la hace ganar,
-           no especificidad extra; si el orden llegara a cambiar algún día, agregar
-           especificidad explícita en vez de asumir que el orden solo ya alcanza. */
-        .checkout-payment-card:focus-within {
+        /* Pedido explícito: la card de "Método de Pago" (.checkout-payment-card) y la de
+           "Opciones de entrega" (.checkout-delivery-card, ver ambas más abajo en este
+           archivo) NO deben resaltar su borde en verde cuando el radio de una opción
+           gana foco (elegir Yape/Plin/BCP/BBVA, o un punto de retiro/horario) -- vuelve
+           a pisar el border-color por defecto de .checkout-card de arriba. Selector con
+           la MISMA especificidad que .checkout-card:focus-within (una clase +
+           :focus-within) -- el orden en la hoja de estilos (esta regla va DESPUÉS) es lo
+           que la hace ganar, no especificidad extra; si el orden llegara a cambiar algún
+           día, agregar especificidad explícita en vez de asumir que el orden solo ya
+           alcanza. */
+        .checkout-payment-card:focus-within,
+        .checkout-delivery-card:focus-within {
             border-color: #eee;
         }
 
@@ -1177,7 +1180,7 @@
                 width: 42px;
                 height: 4px;
                 border-radius: 2px;
-                background-color: #e0d5c1;
+                background-color: #d6dadd;
                 margin: 0 auto 1rem;
                 padding: 10px 40px;
                 background-clip: content-box;
@@ -1548,7 +1551,11 @@
                 </div>
 
                 @if($addressConfirmed)
-                <div class="checkout-card p-4">
+                {{-- checkout-delivery-card: mismo motivo que checkout-payment-card (ver
+                         :focus-within más arriba en el <style>) -- elegir un punto de retiro/
+                         horario (el radio de adentro gana foco al hacer click/tap) no debe
+                         resaltar el borde de TODA la card completa. --}}
+                <div class="checkout-card checkout-delivery-card p-4">
                     <div class="checkout-subblock">
                         <h6 class="fw-semibold mb-4" style="color: #2b170f;">Opciones de entrega</h6>
                         <div class="d-flex flex-column gap-3">

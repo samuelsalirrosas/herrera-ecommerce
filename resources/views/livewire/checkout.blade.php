@@ -817,6 +817,32 @@
             transform: rotate(180deg);
         }
 
+        /* Compresión suave del picker de puntos de retiro (ver el div
+           ".pickup-point-picker" en checkout.blade.php, dentro de "Opciones de
+           entrega") -- pedido explícito: que al elegir un punto se comprima "suave,
+           con un toque premium", no de golpe. Técnica de max-height (no display:none
+           ni un condicional del lado del servidor): un nodo que Livewire inserta/quita
+           del DOM de golpe en el morph no se puede animar -- este div queda SIEMPRE montado,
+           solo cambia la clase .is-open (server-side), así que el morph solo toca un
+           atributo class y el navegador sí puede transicionar max-height/opacity con
+           normalidad. 1000px de tope: bien por encima de lo que ocupan incluso 8-10
+           puntos de retiro en la grilla de 2 columnas (col-md-6) -- solo es el techo
+           de la animación, el contenido real nunca se recorta porque siempre entra
+           antes de llegar a ese tope. cubic-bezier(0.16, 1, 0.3, 1) ("ease-out-expo"):
+           arranca rápido y frena suave, la sensación "premium" pedida, en vez del
+           ease lineal por defecto. */
+        .pickup-point-picker {
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+            transition: max-height 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+        }
+
+        .pickup-point-picker.is-open {
+            max-height: 1000px;
+            opacity: 1;
+        }
+
         /* Nombre del producto en el acordeón "Productos (X)": máximo 2 líneas con
            ellipsis, sin reservar el alto de una 2da línea cuando el nombre entra
            en 1 sola -- a diferencia de .product-card-name (usado en /tienda), que
@@ -1581,22 +1607,35 @@
                                             <span class="btn-change-selection-text">Elegir otro punto de retiro</span>
                                             <span class="material-symbols-rounded material-symbols-filled btn-change-selection-icon {{ $showPickupPointPicker ? 'is-open' : '' }}">keyboard_arrow_down</span>
                                         </button>
-                                        @if($showPickupPointPicker)
-                                        <div class="row g-2 mt-1" onclick="event.stopPropagation()">
-                                            @foreach(\App\Models\PickupPoint::where('active', true)->get() as $point)
-                                            <div class="col-md-6">
-                                                <label class="delivery-option pickup-point-card d-block m-0 h-100"
-                                                    @if($selectedPickupPointKey==$point->id) style="border-color: var(--color-primary); background-color: #fffdf9;" @endif
-                                                    :style="$wire.selectedPickupPointKey == {{ $point->id }} ? 'border-color: var(--color-primary); background-color: #fffdf9;' : ''">
-                                                    <input type="radio" wire:model.live="selectedPickupPointKey" value="{{ $point->id }}" class="form-check-input mt-0 me-2 flex-shrink-0">
-                                                    <span class="d-block fw-semibold text-dark">{{ $point->name }}</span>
-                                                    <small class="text-muted d-block">{{ $point->address }}</small>
-                                                    <small class="text-muted d-block">{{ $point->schedule_text }}</small>
-                                                </label>
+                                        {{-- SIEMPRE en el DOM (ya no @if($showPickupPointPicker)/@endif) --
+                                                 pedido explícito: que se comprima "suave, con un toque premium"
+                                                 al elegir un punto (updatedSelectedPickupPointKey() en
+                                                 Checkout.php cierra showPickupPointPicker apenas se selecciona
+                                                 uno). Con @if, Livewire insertaba/quitaba el nodo ENTERO del DOM
+                                                 en el morph -- sin nodo no hay nada que animar, por eso se sentía
+                                                 de golpe. Acá la caja queda siempre montada y es la clase
+                                                 .is-open (server-side, ver $showPickupPointPicker abajo) la que
+                                                 dispara la transición CSS de .pickup-point-picker (ver <style> al
+                                                 inicio del archivo) -- funciona igual tanto si se abre/cierra con
+                                                 el botón de arriba como si se cierra solo al elegir un punto,
+                                                 porque en ambos casos es el MISMO morph de una clase, nunca un
+                                                 nodo que aparece/desaparece. --}}
+                                        <div class="pickup-point-picker {{ $showPickupPointPicker ? 'is-open' : '' }}" onclick="event.stopPropagation()">
+                                            <div class="row g-2 mt-1">
+                                                @foreach(\App\Models\PickupPoint::where('active', true)->get() as $point)
+                                                <div class="col-md-6">
+                                                    <label class="delivery-option pickup-point-card d-block m-0 h-100"
+                                                        @if($selectedPickupPointKey==$point->id) style="border-color: var(--color-primary); background-color: #fffdf9;" @endif
+                                                        :style="$wire.selectedPickupPointKey == {{ $point->id }} ? 'border-color: var(--color-primary); background-color: #fffdf9;' : ''">
+                                                        <input type="radio" wire:model.live="selectedPickupPointKey" value="{{ $point->id }}" class="form-check-input mt-0 me-2 flex-shrink-0">
+                                                        <span class="d-block fw-semibold text-dark">{{ $point->name }}</span>
+                                                        <small class="text-muted d-block">{{ $point->address }}</small>
+                                                        <small class="text-muted d-block">{{ $point->schedule_text }}</small>
+                                                    </label>
+                                                </div>
+                                                @endforeach
                                             </div>
-                                            @endforeach
                                         </div>
-                                        @endif
                                     </div>
                                 </div>
                                 <span class="fw-semibold text-nowrap text-success">Gratis</span>

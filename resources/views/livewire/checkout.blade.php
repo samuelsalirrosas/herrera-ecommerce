@@ -1,4 +1,4 @@
-﻿<div>
+<div>
     <style>
         body {
             background-color: #fdfaf4;

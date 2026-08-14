@@ -177,9 +177,14 @@ class Checkout extends Component
             return redirect()->route('cart.index');
         }
 
-        $primerMetodo = $this->metodosPago()->first();
-        $this->metodoPago = $primerMetodo?->code;
-        $this->verificationCode = $this->arrayVerificacionVacio($primerMetodo);
+        // Pedido explícito: NINGÚN método de pago debe venir marcado por defecto al
+        // llegar al Step 3 -- antes se preseleccionaba el primero de metodosPago()
+        // (normalmente Yape). arrayVerificacionVacio(null) ya es null-safe (devuelve
+        // []) -- updatedMetodoPago() (más abajo) redimensiona esto solo, la primera
+        // vez real que el cliente elige un método (wire:model.live dispara el hook
+        // igual en la transición de null -> un code).
+        $this->metodoPago = null;
+        $this->verificationCode = $this->arrayVerificacionVacio(null);
 
         if (Auth::check()) {
             $this->correo = $this->correo ?: Auth::user()->email;

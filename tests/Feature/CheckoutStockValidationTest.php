@@ -115,6 +115,14 @@ class CheckoutStockValidationTest extends TestCase
         $test->set('apellidos', 'Perez');
         $test->set('correo', 'juan@example.com');
         $test->set('stage', 'pago');
+        // Checkout::mount() ya NO preselecciona ningún método de pago (pedido
+        // explícito -- antes tomaba el primero de metodosPago() automáticamente).
+        // Este helper es sobre validación de STOCK, no sobre la selección de
+        // método en sí, así que simula acá el tap que el cliente SÍ haría en la
+        // UI real antes de "Finalizar pedido" -- sin esto, procesarPedido()
+        // bloquea con "Selecciona un método de pago" y ningún test de este
+        // archivo llega a probar lo que en realidad quiere probar.
+        $test->set('metodoPago', PaymentMethod::first()?->code);
 
         return $test;
     }

@@ -17,6 +17,18 @@
             border-color: var(--color-primary);
         }
 
+        /* Pedido explícito: la card de "Método de Pago" (.checkout-payment-card, ver
+           checkout.blade.php más abajo) NO debe resaltar su borde en verde cuando el
+           radio de una opción gana foco (elegir Yape/Plin/BCP/BBVA) -- vuelve a pisar el
+           border-color por defecto de .checkout-card de arriba. Selector con la MISMA
+           especificidad que .checkout-card:focus-within (una clase + :focus-within) --
+           el orden en la hoja de estilos (esta regla va DESPUÉS) es lo que la hace ganar,
+           no especificidad extra; si el orden llegara a cambiar algún día, agregar
+           especificidad explícita en vez de asumir que el orden solo ya alcanza. */
+        .checkout-payment-card:focus-within {
+            border-color: #eee;
+        }
+
         .step-badge {
             background-color: #2b170f;
             color: #fff;
@@ -1107,6 +1119,11 @@
                 right: 0;
                 bottom: 0;
                 z-index: 1061;
+                /* max-height (NO height fija): el sheet crece/se achica según el
+                   contenido real de cada método (Yape con QR es más alto que BCP,
+                   solo datos bancarios) -- 85vh es únicamente el tope antes de que
+                   entre en juego el scroll interno de la línea de abajo (overflow-y),
+                   nunca un alto que el sheet deba llenar siempre. */
                 max-height: 85vh;
                 overflow-y: auto;
                 background-color: var(--color-modal-bg, #fff);
@@ -1114,19 +1131,46 @@
                 box-shadow: 0 -10px 40px rgba(0, 0, 0, .18);
                 transform: translateY(100%);
                 transition: transform .3s ease;
+                /* Padding explícito (pedido: 16px a los lados, 24px abajo) -- pisa el
+                   padding que .col-md-8 (Bootstrap, .row.g-4) trae por defecto, que
+                   acá ya no aplica: el sheet dejó de ser una columna dentro de la fila,
+                   es su propia caja position:fixed. 12px arriba, no 16px: dale aire al
+                   handle (.checkout-payment-sheet-handle, más abajo) sin quedar tan
+                   pegado al borde superior redondeado. */
                 margin-top: 0;
+                padding: 12px 16px 24px;
             }
 
             .checkout-payment-info.is-sheet-open {
                 transform: translateY(0);
             }
 
+            /* padding vertical (no cambia el ancho/alto visual de la barra, solo agranda
+               el área real de agarre -- el div sigue centrado por margin:auto, el
+               padding solo lo hace más alto/ancho para mouse/touch sin tocar cómo se ve,
+               ver background-clip abajo) + cursor grab/grabbing (:active, mientras el
+               mouse está presionado) + touch-action:none (el navegador NO debe
+               interpretar el primer touchmove como scroll de la página -- CSS puro, no
+               depende de que preventDefault() en JS llegue a tiempo, que en listeners
+               .window puede ir passive por default). */
             .checkout-payment-sheet-handle {
+                /* box-sizing: content-box, no border-box (que es el reset global de
+                   Bootstrap) -- si no, el padding de abajo se comería el width/height
+                   fijos hasta dejarlos en 0 en vez de agrandar la caja hacia afuera. */
+                box-sizing: content-box;
                 width: 42px;
                 height: 4px;
                 border-radius: 2px;
                 background-color: #e0d5c1;
                 margin: 0 auto 1rem;
+                padding: 10px 40px;
+                background-clip: content-box;
+                cursor: grab;
+                touch-action: none;
+            }
+
+            .checkout-payment-sheet-handle:active {
+                cursor: grabbing;
             }
         }
     </style>
@@ -1581,18 +1625,26 @@
             @endif
 
             @if($stage === 'pago')
-            {{-- x-init: abre el bottom sheet de mobile (.checkout-payment-info, ver
-                     :class más abajo) apenas se monta este bloque -- así el método ya
-                     preseleccionado por defecto ($primerMetodo en Checkout::mount(), sin
-                     tocar) se ve igual que en desktop (donde el panel siempre está
-                     visible) en vez de arrancar oculto y obligar a un tap extra para
-                     algo que ya está seleccionado. En desktop no tiene efecto: el CSS
-                     de .is-sheet-open solo existe dentro del @media mobile de más
-                     arriba. No requiere x-data propio en este div -- $store es global
-                     (Alpine.store('checkoutUI', ...), ver layouts/app.blade.php), y
-                     x-init no necesita una raíz Alpine local para correr. --}}
-            <div wire:key="checkout-col7-pago" x-init="$store.checkoutUI.paymentSheetOpen = true">
-                <div class="checkout-card p-4">
+            {{-- SIN x-init acá a propósito: el bottom sheet de mobile (.checkout-payment-info,
+                     ver :class más abajo) solo se abre por una interacción real del cliente
+                     (x-on:click de cada .payment-option, más abajo) -- $store.checkoutUI.
+                     paymentSheetOpen arranca en false (ver layouts/app.blade.php). Además,
+                     ya NO hay ningún método preseleccionado al llegar acá (pedido explícito
+                     -- ver Checkout::mount(), $this->metodoPago arranca en null), así que
+                     tampoco habría nada que mostrar todavía aunque se abriera solo. En
+                     desktop el CSS de .is-sheet-open no aplica de todos modos -- solo existe
+                     dentro del @media mobile de más arriba -- pero ahí el panel muestra un
+                     placeholder ("Selecciona un método de pago...") hasta que el cliente
+                     elija uno, ver el @else de $metodoActivo más abajo. --}}
+            <div wire:key="checkout-col7-pago">
+                {{-- checkout-payment-card (encima de checkout-card): apaga puntualmente el
+                         borde verde de :focus-within (ver regla de .checkout-card arriba, cerca
+                         del inicio del <style>) para ESTA card -- pedido explícito: elegir un
+                         método de pago (el radio adentro gana foco al hacer click/tap) no debe
+                         resaltar el borde de TODA la card completa como si fuera un estado de
+                         validación. El resto de checkout-card (dirección, entrega, etc.) NO se
+                         toca -- ahí :focus-within sigue igual que antes. --}}
+                <div class="checkout-card checkout-payment-card p-4">
                     {{-- Overlay del bottom sheet (mobile) -- fuera de .checkout-payment-row
                              a propósito, para que su position:fixed no herede ningún stacking
                              context raro de la fila; se queda siempre en el DOM (nunca
@@ -1692,14 +1744,31 @@
                                  método matchea -- no debería pasar con datos reales, pero
                                  $metodosPagoList podría estar vacía) cae en 999, al final de todo,
                                  mismo criterio defensivo que tenía el fallback var(...,999) del CSS. --}}
-                        <div class="col-md-8 checkout-payment-info {{ ! empty($stockIssues) ? 'checkout-payment-col-locked' : '' }}"
+                        {{-- .bottom-sheet-panel: clase común (ver también .variant-picker-sheet)
+                                 que "bottomSheetDragHandle" (layouts/app.blade.php) usa para ubicar,
+                                 vía closest(), el panel que debe trasladar mientras se arrastra el
+                                 handle de acá abajo -- sin acoplar ese Alpine.data al nombre concreto
+                                 de cada sheet del sitio. --}}
+                        <div class="col-md-8 checkout-payment-info bottom-sheet-panel {{ ! empty($stockIssues) ? 'checkout-payment-col-locked' : '' }}"
                             style="--payment-info-order: {{ $metodoPagoIndex === null ? 999 : ($metodoPagoIndex * 2 + 2) }};"
                             :class="{ 'is-sheet-open': $store.checkoutUI.paymentSheetOpen }">
                             {{-- Handle + botón cerrar: SOLO decorativos/de interacción del bottom
                                      sheet mobile (d-md-none), no tocan nada del contenido real de abajo.
                                      El botón usa .icon-close-btn (mismo que el modal de variant-picker/
-                                     auth-modal) para no sumar una clase de botón nueva. --}}
-                            <div class="checkout-payment-sheet-handle d-md-none"></div>
+                                     auth-modal) para no sumar una clase de botón nueva.
+
+                                     El handle es arrastrable (mouse Y touch, ver "bottomSheetDragHandle"
+                                     en layouts/app.blade.php): un arrastre hacia abajo que supere el
+                                     umbral cierra el sheet, uno corto rebota de vuelta. x-data va DIRECTO
+                                     en este <div>, no en .checkout-payment-info (ver comentario de
+                                     bottomSheetDragHandle sobre por qué). El cierre real (qué significa
+                                     "cerrar" acá) se resuelve en el listener del evento, no dentro del
+                                     Alpine.data compartido. --}}
+                            <div class="checkout-payment-sheet-handle d-md-none" x-data="bottomSheetDragHandle" x-init="dragInit()"
+                                @mousedown="dragStart($event)" @touchstart="dragStart($event)"
+                                @mousemove.window="dragMove($event)" @touchmove.window="dragMove($event)"
+                                @mouseup.window="dragEnd()" @touchend.window="dragEnd()" @touchcancel.window="dragEnd()"
+                                @bottom-sheet-dismiss="$store.checkoutUI.paymentSheetOpen = false"></div>
                             <button type="button" class="icon-close-btn position-absolute d-md-none" style="top: 0.75rem; right: 0.75rem; z-index: 1;"
                                 @click="$store.checkoutUI.paymentSheetOpen = false" aria-label="Cerrar">
                                 <x-icon-close aria-hidden="true" />
@@ -1832,9 +1901,25 @@
                                         @endif
                                     </ul>
                                 </div>
+                                @else
+                                {{-- Ya no hay método preseleccionado por defecto (mount() en
+                                         Checkout.php arranca $metodoPago en null, pedido explícito) --
+                                         este placeholder cubre el hueco mientras el cliente no elige
+                                         ninguno todavía. En mobile no se llega a ver en la práctica (el
+                                         bottom sheet recién se abre AL elegir, wire:model.live ya deja
+                                         $metodoActivo resuelto para ese primer render) -- esto es
+                                         principalmente para desktop, donde el panel es visible siempre. --}}
+                                <div class="py-4 text-center">
+                                    <p class="text-muted small mb-0" style="font-size: 14px;">Selecciona un método de pago para ver los datos.</p>
+                                </div>
                                 @endif
                             </div>
 
+                            {{-- "Confirma tu operación" (código de verificación + subida de captura)
+                                     solo tiene sentido con un método ya elegido -- sin eso no se sabe ni
+                                     el largo del código a pedir ni a qué cuenta corresponde la captura.
+                                     Mismo criterio que el placeholder de arriba. --}}
+                            @if($metodoActivo)
                             {{-- Verificación del pago: código de dígitos y/o captura de pantalla,
                                      según lo que pida el método activo (requires_proof/
                                      verification_code_length en PaymentMethod) -- se guardan junto con
@@ -1926,6 +2011,7 @@
                                     @error('paymentProof') <span class="text-danger small d-block mt-1">{{ $message }}</span> @enderror
                                 </div>
                             </div>
+                            @endif
                         </div>
                     </div>
                 </div>

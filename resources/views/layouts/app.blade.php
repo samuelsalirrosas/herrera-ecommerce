@@ -675,6 +675,75 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
                 document.body.classList.toggle('modal-scroll-lock', Alpine.store('checkoutUI').paymentSheetOpen);
             });
 
+            // Handle arrastrable (mouse Y touch) de TODOS los bottom sheets del sitio --
+            // hoy: .checkout-payment-info (checkout.blade.php) y .variant-picker-sheet
+            // (variant-picker.blade.php). Registrado acá una sola vez, mismo criterio que
+            // "pdDragScroll"/"cartSwipeToDelete" (no duplicar la lógica de arrastre en
+            // cada blade). x-data se pone directo en el <div> del handle (NO en el panel
+            // grande que sí tiene wire:loading/morphs de Livewire debajo -- ver "OJO 2" en
+            // checkout.blade.php sobre x-data montándose a mitad de un morph): el handle
+            // es una hoja estática, siempre presente, así que montar un x-data ahí no
+            // corre ese riesgo. dragInit() resuelve UNA vez, al montar, el panel real a
+            // trasladar -- ".bottom-sheet-panel" es la clase común que ambos sheets
+            // agregan a su contenedor position:fixed (ver checkout-payment-info/
+            // variant-picker-sheet), así este handle no necesita saber el nombre concreto
+            // de cada sheet.
+            //
+            // Por qué "translateY(dy)px" en línea (this.panel.style.transform) y NO una
+            // variable reactiva de Alpine (:style="..."): el arrastre dispara decenas de
+            // eventos mousemove/touchmove por segundo -- pasar por el ciclo reactivo de
+            // Alpine en cada uno (que reevalúa expresiones y hace diffing) es más lento y
+            // menos fluido que escribir el estilo directo al DOM, mismo criterio que
+            // ".cart-swipe-row" en cart-component.blade.php (ver cartSwipeToDelete).
+            //
+            // Umbral de cierre (90px): igual que threshold suave de swipe-to-delete --
+            // un arrastre corto (el usuario solo estaba tanteando el handle) rebota de
+            // vuelta arriba en vez de cerrar; solo un arrastre real hacia abajo dispara
+            // el cierre. Se dispara vía evento custom "bottom-sheet-dismiss" (bubbles
+            // por default) en vez de una función pasada como parámetro -- cada sheet
+            // define SU PROPIO cierre (store global en checkout, "close()" local en
+            // variant-picker), y este componente no necesita conocer cuál es.
+            Alpine.data('bottomSheetDragHandle', () => ({
+                dragging: false,
+                dy: 0,
+                startY: 0,
+                panel: null,
+
+                dragInit() {
+                    this.panel = this.$el.closest('.bottom-sheet-panel');
+                },
+
+                dragStart(e) {
+                    if (e.type === 'mousedown' && e.button !== 0) return;
+                    this.dragging = true;
+                    this.dy = 0;
+                    this.startY = e.touches ? e.touches[0].clientY : e.clientY;
+                    if (this.panel) this.panel.style.transition = 'none';
+                },
+
+                dragMove(e) {
+                    if (!this.dragging) return;
+                    const y = e.touches ? e.touches[0].clientY : e.clientY;
+                    // Nunca negativo -- el handle solo arrastra hacia ABAJO (a cerrar),
+                    // igual que swipe-to-delete solo admite un sentido.
+                    this.dy = Math.max(0, y - this.startY);
+                    if (this.panel) this.panel.style.transform = `translateY(${this.dy}px)`;
+                    if (this.dy > 0 && e.cancelable) e.preventDefault();
+                },
+
+                dragEnd() {
+                    if (!this.dragging) return;
+                    this.dragging = false;
+                    if (this.panel) {
+                        this.panel.style.transition = '';
+                        this.panel.style.transform = '';
+                    }
+                    const shouldDismiss = this.dy > 90;
+                    this.dy = 0;
+                    if (shouldDismiss) this.$dispatch('bottom-sheet-dismiss');
+                },
+            }));
+
             // Swipe-to-delete (mobile) de las filas de /carrito y del drawer -- ver
             // cart-component.blade.php/cart-drawer.blade.php (fila envuelta en
             // ".cart-swipe-row", x-data="cartSwipeToDelete(autoDemo)"). Registrado acá

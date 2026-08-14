@@ -113,9 +113,21 @@
         transform: translateY(0);
     }
 
+    /* box-sizing: content-box + background-clip: content-box, mismo motivo que
+       .checkout-payment-sheet-handle en checkout.blade.php: agranda el área real de
+       arrastre (mouse y touch) sin cambiar el tamaño visual de la barra -- si se
+       dejara el box-sizing:border-box global de Bootstrap, el padding de abajo se
+       comería el width/height fijos en vez de agrandar la caja hacia afuera.
+       touch-action:none evita que el navegador interprete el primer touchmove como
+       scroll de la página (ver bottomSheetDragHandle en layouts/app.blade.php). */
     .variant-picker-handle {
+        box-sizing: content-box;
         width: 42px;
         height: 4px;
+        padding: 10px 40px;
+        background-clip: content-box;
+        cursor: grab;
+        touch-action: none;
         border-radius: 2px;
         background-color: #e0d5c1;
         margin: 0 auto 1rem;
@@ -355,11 +367,22 @@
 
     <div class="variant-picker-overlay" :class="{ 'is-open': show }" @click="close()"></div>
 
-    {{-- MOBILE: bottom sheet --}}
-    <div class="variant-picker-sheet d-md-none" :class="{ 'is-open': show }">
+    {{-- MOBILE: bottom sheet -- bottom-sheet-panel: ver bottomSheetDragHandle en
+         layouts/app.blade.php, misma clase que .checkout-payment-info (checkout.blade.php)
+         para que el handle de abajo pueda ubicar este panel vía closest() sin acoplarse al
+         nombre concreto de cada sheet. --}}
+    <div class="variant-picker-sheet bottom-sheet-panel d-md-none" :class="{ 'is-open': show }">
         <template x-if="product">
             <div>
-                <div class="variant-picker-handle"></div>
+                {{-- Handle arrastrable (mouse y touch, ver bottomSheetDragHandle en
+                         layouts/app.blade.php): un arrastre hacia abajo que supere el umbral
+                         cierra el sheet (close(), definido en el x-data raíz de este
+                         componente, arriba), uno corto rebota de vuelta. --}}
+                <div class="variant-picker-handle" x-data="bottomSheetDragHandle" x-init="dragInit()"
+                    @mousedown="dragStart($event)" @touchstart="dragStart($event)"
+                    @mousemove.window="dragMove($event)" @touchmove.window="dragMove($event)"
+                    @mouseup.window="dragEnd()" @touchend.window="dragEnd()" @touchcancel.window="dragEnd()"
+                    @bottom-sheet-dismiss="close()"></div>
 
                 <p class="mb-1 text-uppercase fw-medium" style="font-size:0.68rem;letter-spacing:2px;color:var(--color-primary);" x-text="product.brand"></p>
                 <h6 class="fw-semibold mb-3" style="color: #2b170f;" x-text="product.name"></h6>

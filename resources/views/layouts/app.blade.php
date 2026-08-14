@@ -662,7 +662,18 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
             // vez stage === 'pago' -- un x-data local ahí adentro pisaría el mismo bug
             // documentado arriba. Se usa para elegir la forma del skeleton (QR vs lista de
             // datos bancarios) mientras la petición que cambia metodoPago está en curso.
-            Alpine.store('checkoutUI', { pendingMetodoPago: null });
+            Alpine.store('checkoutUI', { pendingMetodoPago: null, paymentSheetOpen: false });
+
+            // paymentSheetOpen: bottom sheet de método de pago en mobile
+            // (checkout.blade.php, paso "Método de Pago") -- vive en este mismo
+            // store, mismo motivo que pendingMetodoPago de arriba (el bloque que lo
+            // usa solo se monta al llegar a stage 'pago'). Alpine.effect (no un
+            // $watch de componente, este store no tiene uno) aplica el mismo
+            // "modal-scroll-lock" (public/css/style.css) que ya usan
+            // variant-picker/auth-modal mientras el sheet está abierto.
+            Alpine.effect(() => {
+                document.body.classList.toggle('modal-scroll-lock', Alpine.store('checkoutUI').paymentSheetOpen);
+            });
 
             // Swipe-to-delete (mobile) de las filas de /carrito y del drawer -- ver
             // cart-component.blade.php/cart-drawer.blade.php (fila envuelta en

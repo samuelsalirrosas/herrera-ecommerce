@@ -1067,75 +1067,66 @@
             text-underline-offset: 3px;
         }
 
-        /* Acordeón de método de pago en mobile (pedido explícito, ver screenshot):
-           el panel de QR/datos bancarios (.checkout-payment-info, antes siempre al
-           final, después de los 4 botones) pasa a aparecer pegado DEBAJO del botón
-           de método activo, empujando al resto de las opciones hacia abajo. SOLO
-           mobile -- en desktop (>=768px, donde .col-md-4/.col-md-8 SÍ se reparten
-           en 2 columnas lado a lado) este media query no existe, layout intacto.
+        /* Bottom sheet de método de pago en mobile (reemplaza al acordeón anterior
+           basado en "order"/display:contents -- mismo objetivo: el panel de
+           QR/datos bancarios queda asociado al método activo en vez de fijo al
+           final, pero ahora como hoja que sube desde abajo en vez de reordenar la
+           lista). SOLO mobile -- en desktop (>=768px) este media query no existe,
+           .checkout-payment-info sigue siendo la columna .col-md-8 normal, visible
+           siempre debajo de la lista, layout intacto.
 
-           Mecanismo: .checkout-payment-methods-col (.col-md-4) y su lista interna
-           pasan a display:contents, así que cada <label class="payment-option">
-           (antes nieto de .row.g-4) queda como hijo DIRECTO de esa fila, al mismo
-           nivel que .checkout-payment-info (.col-md-8, que se queda como caja
-           normal -- es el panel completo el que se reposiciona como UN solo
-           bloque, sin duplicar su contenido). "order" hace el resto: cada botón
-           tiene un order fijo, impar, según su posición real (--payment-btn-order,
-           calculado en el blade con $loop->index) y el panel toma un order PAR
-           calculado en vivo por Alpine (--payment-info-order, ver x-data/x-effect
-           en el blade) según cuál método esté activo -- así el panel siempre cae
-           justo entre el botón activo y el siguiente, sin importar cuál sea.
-
-           margin-left/right:0 en .checkout-payment-row: cancela el margin negativo
-           que ".row" (Bootstrap, g-4) le da a la fila para compensar el padding de
-           sus columnas -- con .col-md-4 en display:contents esa compensación ya no
-           tiene sentido (sin caja propia no aporta el padding que se supone que
-           cancelaba). padding-left/right:0 en .checkout-payment-info por el mismo
-           motivo, del otro lado: sin la columna vecina para repartir el gutter,
-           ese padding quedaba como inset "fantasma" solo en el panel, desalineado
-           contra los botones (que nunca tuvieron padding propio, son <label>, no
-           columnas). margin-bottom en vez de gap: el "gap: 0.75rem" original vivía
-           en .checkout-payment-methods-list, que ahora también es display:contents
-           (un elemento sin caja no puede aplicar gap) -- se reemplaza por un
-           margin-bottom parejo en cada pieza (botones Y panel) para no perder esa
-           separación. */
+           Mecanismo: .checkout-payment-info (el MISMO bloque que ya renderiza el
+           servidor para desktop, sin duplicar contenido) pasa a position:fixed
+           pegado al borde inferior, oculto por defecto (translateY(100%)) y
+           revelado con la clase .is-sheet-open -- ver :class en el propio div y
+           x-on:click en cada .payment-option (checkout.blade.php). Las
+           --payment-btn-order/--payment-info-order que el PHP sigue calculando
+           más abajo (para $metodoPagoIndex) quedan sin efecto visual en mobile
+           acá abajo a propósito -- no se tocó ese cálculo (no es parte de este
+           cambio), simplemente el mecanismo de posicionamiento mobile ya no lo
+           usa. */
         @media (max-width: 767.98px) {
-            .checkout-payment-row {
-                display: flex;
-                flex-direction: column;
-                margin-left: 0;
-                margin-right: 0;
+            .checkout-payment-sheet-overlay {
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, .6);
+                z-index: 1060;
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity .25s ease;
             }
 
-            .checkout-payment-methods-col,
-            .checkout-payment-methods-list {
-                display: contents;
-            }
-
-            .payment-option {
-                order: var(--payment-btn-order, 0);
-                margin-bottom: 1rem;
-            }
-
-            /* Espec del acordeón: la opción activa (la que tiene el panel de
-               info pegado debajo, ver .checkout-payment-info) gana 16px de
-               padding-top de más, para que no quede pegada al borde superior
-               de la card -- se lee como el "header" del panel que se abrió
-               debajo, no como un botón más de la lista. calc(15px + 16px), no
-               un valor fijo: 15px es el padding base de .payment-option (ver
-               arriba) -- si ese valor cambia algún día, este lo sigue solo.
-               Anima suave por el transition ya agregado a .payment-option
-               (ver arriba, con padding-top en la lista). */
-            .payment-option:has(.payment-input:checked) {
-                padding-top: 15px;
+            .checkout-payment-sheet-overlay.is-open {
+                opacity: 1;
+                pointer-events: auto;
             }
 
             .checkout-payment-info {
-                order: var(--payment-info-order, 999);
-                padding-left: 0;
-                padding-right: 0;
+                position: fixed;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                z-index: 1061;
+                max-height: 85vh;
+                overflow-y: auto;
+                background-color: var(--color-modal-bg, #fff);
+                border-radius: var(--radius-xl, 20px) var(--radius-xl, 20px) 0 0;
+                box-shadow: 0 -10px 40px rgba(0, 0, 0, .18);
+                transform: translateY(100%);
+                transition: transform .3s ease;
                 margin-top: 0;
-                margin-bottom: 1rem;
+            }
+
+            .checkout-payment-info.is-sheet-open {
+                transform: translateY(0);
+            }
+
+            .checkout-payment-sheet-handle {
+                width: 42px;
+                height: 4px;
+                border-radius: 2px;
+                background-color: #e0d5c1;
+                margin: 0 auto 1rem;
             }
         }
     </style>
@@ -1590,8 +1581,24 @@
             @endif
 
             @if($stage === 'pago')
-            <div wire:key="checkout-col7-pago">
+            {{-- x-init: abre el bottom sheet de mobile (.checkout-payment-info, ver
+                     :class más abajo) apenas se monta este bloque -- así el método ya
+                     preseleccionado por defecto ($primerMetodo en Checkout::mount(), sin
+                     tocar) se ve igual que en desktop (donde el panel siempre está
+                     visible) en vez de arrancar oculto y obligar a un tap extra para
+                     algo que ya está seleccionado. En desktop no tiene efecto: el CSS
+                     de .is-sheet-open solo existe dentro del @media mobile de más
+                     arriba. No requiere x-data propio en este div -- $store es global
+                     (Alpine.store('checkoutUI', ...), ver layouts/app.blade.php), y
+                     x-init no necesita una raíz Alpine local para correr. --}}
+            <div wire:key="checkout-col7-pago" x-init="$store.checkoutUI.paymentSheetOpen = true">
                 <div class="checkout-card p-4">
+                    {{-- Overlay del bottom sheet (mobile) -- fuera de .checkout-payment-row
+                             a propósito, para que su position:fixed no herede ningún stacking
+                             context raro de la fila; se queda siempre en el DOM (nunca
+                             condicional) para que la opacidad pueda animar en vez de aparecer
+                             de golpe, mismo criterio que .variant-picker-overlay. --}}
+                    <div class="checkout-payment-sheet-overlay d-md-none" :class="{ 'is-open': $store.checkoutUI.paymentSheetOpen }" @click="$store.checkoutUI.paymentSheetOpen = false"></div>
                     @php
                         // Fuente única para el forelse de abajo Y para el cálculo de
                         // --payment-info-order -- antes se llamaba $this->metodosPago() por
@@ -1647,7 +1654,7 @@
                                 <label for="pay-{{ $metodo->code }}"
                                     class="payment-option d-flex align-items-center justify-content-between gap-3 m-0 {{ ! empty($stockIssues) ? 'checkout-payment-col-locked' : '' }}"
                                     style="--payment-btn-order: {{ $loop->index * 2 + 1 }};"
-                                    x-on:click="$store.checkoutUI.pendingMetodoPago = '{{ $metodo->code }}'">
+                                    x-on:click="$store.checkoutUI.pendingMetodoPago = '{{ $metodo->code }}'; $store.checkoutUI.paymentSheetOpen = true">
                                     <span class="d-flex align-items-center gap-3">
                                         @if($metodo->logo)
                                         <img src="{{ $metodo->logoUrl() }}" alt="Logo {{ $metodo->name }}" height="30">
@@ -1686,7 +1693,17 @@
                                  $metodosPagoList podría estar vacía) cae en 999, al final de todo,
                                  mismo criterio defensivo que tenía el fallback var(...,999) del CSS. --}}
                         <div class="col-md-8 checkout-payment-info {{ ! empty($stockIssues) ? 'checkout-payment-col-locked' : '' }}"
-                            style="--payment-info-order: {{ $metodoPagoIndex === null ? 999 : ($metodoPagoIndex * 2 + 2) }};">
+                            style="--payment-info-order: {{ $metodoPagoIndex === null ? 999 : ($metodoPagoIndex * 2 + 2) }};"
+                            :class="{ 'is-sheet-open': $store.checkoutUI.paymentSheetOpen }">
+                            {{-- Handle + botón cerrar: SOLO decorativos/de interacción del bottom
+                                     sheet mobile (d-md-none), no tocan nada del contenido real de abajo.
+                                     El botón usa .icon-close-btn (mismo que el modal de variant-picker/
+                                     auth-modal) para no sumar una clase de botón nueva. --}}
+                            <div class="checkout-payment-sheet-handle d-md-none"></div>
+                            <button type="button" class="icon-close-btn position-absolute d-md-none" style="top: 0.75rem; right: 0.75rem; z-index: 1;"
+                                @click="$store.checkoutUI.paymentSheetOpen = false" aria-label="Cerrar">
+                                <x-icon-close aria-hidden="true" />
+                            </button>
                             {{-- Skeleton: se muestra solo mientras la petición que cambia el método
                                  de pago está en curso (wire:target scoped a metodoPago, no a
                                  cualquier acción del componente -- ver criterio en tienda.blade.php

@@ -29,6 +29,22 @@
             border-color: #eee;
         }
 
+        /* Placeholder de "ningún método elegido todavía" (ver .checkout-payment-info,
+           más abajo en este archivo) -- padding propio (no solo py-4 de Bootstrap) para
+           que el ícono + 2 líneas de texto no queden pegados a los bordes del panel. */
+        .checkout-payment-placeholder {
+            padding: 2.5rem 1rem;
+        }
+
+        .checkout-payment-placeholder-icon {
+            font-size: 40px;
+            /* Mismo tono que .variant-picker-handle/.checkout-payment-sheet-handle --
+               neutro y cálido (no gris frío de Bootstrap), consistente con el resto de
+               la paleta del sitio. */
+            color: #e0d5c1;
+            margin-bottom: 0.5rem;
+        }
+
         .step-badge {
             background-color: #2b170f;
             color: #fff;
@@ -1908,9 +1924,15 @@
                                          ninguno todavía. En mobile no se llega a ver en la práctica (el
                                          bottom sheet recién se abre AL elegir, wire:model.live ya deja
                                          $metodoActivo resuelto para ese primer render) -- esto es
-                                         principalmente para desktop, donde el panel es visible siempre. --}}
-                                <div class="py-4 text-center">
-                                    <p class="text-muted small mb-0" style="font-size: 14px;">Selecciona un método de pago para ver los datos.</p>
+                                         principalmente para desktop, donde el panel es visible siempre.
+                                         Ícono + microcopy de confianza (en vez de un solo texto plano)
+                                         para que el hueco no se sienta frío -- mismo ícono de Material
+                                         Symbols ya cargado en el layout (ver "encrypted", coherente con
+                                         que acá es justo donde se piden datos de pago/comprobante). --}}
+                                <div class="checkout-payment-placeholder d-flex flex-column align-items-center justify-content-center text-center">
+                                    <span class="material-symbols-rounded checkout-payment-placeholder-icon" aria-hidden="true">encrypted</span>
+                                    <p class="fw-semibold mb-1" style="color: #2b170f; font-size: 15px;">Selecciona un método de pago</p>
+                                    <p class="text-muted small mb-0" style="max-width: 260px;">Tus datos están protegidos y encriptados de extremo a extremo.</p>
                                 </div>
                                 @endif
                             </div>

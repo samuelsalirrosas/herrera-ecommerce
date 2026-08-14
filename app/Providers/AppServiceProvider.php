@@ -9,6 +9,9 @@ use App\Models\Category;
 use App\Models\Order;
 use App\Observers\OrderObserver;
 use App\Services\ProductService;
+use Filament\Infolists\Infolist;
+use Filament\Tables\Table;
+use Livewire\Livewire;
 use Spatie\Translatable\Translatable;
 
 class AppServiceProvider extends ServiceProvider
@@ -54,5 +57,34 @@ class AppServiceProvider extends ServiceProvider
         // ver Checkout::guardarPedido() (StockService::sellForOrder llamado ahí
         // mismo, dentro de la misma transacción que crea el Order).
         Order::observe(OrderObserver::class);
+
+        // "defer" en el <script> de @livewireScripts (layouts/app.blade.php) --
+        // mismo motivo que el resto de scripts del layout que ya lo llevan: sin
+        // esto, livewire.js bloqueaba el parser hasta terminar de descargarse
+        // (síncrono, al final del body), y en una conexión lenta wire:click no
+        // respondía todavía cuando el usuario ya podía ver e interactuar con la
+        // página. Con "defer" se descarga en paralelo con el resto de assets y
+        // se ejecuta justo antes de DOMContentLoaded -- Livewire ya está pensado
+        // para arrancar en ese momento, no hace falta que sea el primer script
+        // síncrono del documento.
+        Livewire::useScriptTagAttributes(['defer' => true]);
+
+        // Las columnas ->money()/->numeric() de las tablas de Filament formatean
+        // usando el locale de la app (config('app.locale') = 'es') cuando no se
+        // pasa un $locale explícito -- con locale "es", "1234.5" se muestra como
+        // "1.234,50 PEN" (coma decimal, sin símbolo S/). El negocio pidió punto
+        // decimal siempre (10.50, no 10,50). Probé "en" primero, pero ese locale
+        // tampoco conoce el símbolo de soles y muestra el código "PEN" en vez de
+        // "S/" (typo doble con el ->prefix('S/ ') manual que ya tenía la columna
+        // de precio de ProductResource). "es_PE" (español de Perú) es el único
+        // que da los tres a la vez: punto decimal, coma de miles y símbolo S/
+        // correcto. No se toca config('app.locale') (afectaría traducciones de
+        // la UI, un alcance mayor); se pisa solo el locale de formato numérico
+        // de Filament con este default estático. Table y Infolist tienen cada
+        // uno su propio static ->money()/->numeric() (ProductResource/ShippingZone
+        // usan columnas de tabla; el detalle de un pedido en OrderResource usa
+        // TextEntry de infolist) -- hay que pisar los dos.
+        Table::$defaultNumberLocale = 'es_PE';
+        Infolist::$defaultNumberLocale = 'es_PE';
     }
 }

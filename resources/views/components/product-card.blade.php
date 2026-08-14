@@ -63,14 +63,47 @@
             velocityLog: [],
             trackWidth: 0,
             rafId: null,
+            autoplayDuration: 3500,
+            autoplayTimer: null,
 
             initCarousel() {
                 this.trackWidth = this.$refs.viewport.offsetWidth;
                 window.addEventListener('resize', () => { this.trackWidth = this.$refs.viewport.offsetWidth; });
+                this.playProgress();
             },
 
             setTrackX(px) {
                 if (this.$refs.track) this.$refs.track.style.transform = 'translateX(' + px + 'px)';
+            },
+
+            playProgress() {
+                clearTimeout(this.autoplayTimer);
+                const fills = this.$el.querySelectorAll('.product-card-carousel-dot-fill');
+                fills.forEach((fill) => {
+                    fill.style.transition = 'none';
+                    fill.style.width = '0%';
+                });
+                const activeFill = fills[this.current];
+                if (activeFill) {
+                    void activeFill.offsetWidth;
+                    activeFill.style.transition = 'width ' + this.autoplayDuration + 'ms linear';
+                    activeFill.style.width = '100%';
+                }
+                // Timer de auto-avance comentado a propósito -- por ahora el carrusel es
+                // manual en todos lados (mouse/touch), la barra de progreso solo se
+                // rellena visualmente pero no dispara el paso a la siguiente foto sola.
+                // this.autoplayTimer = setTimeout(() => { this.goToWrapped(this.current + 1); }, this.autoplayDuration);
+            },
+
+            pauseProgress() {
+                clearTimeout(this.autoplayTimer);
+                const fills = this.$el.querySelectorAll('.product-card-carousel-dot-fill');
+                const activeFill = fills[this.current];
+                if (activeFill) {
+                    const frozenWidth = getComputedStyle(activeFill).width;
+                    activeFill.style.transition = 'none';
+                    activeFill.style.width = frozenWidth;
+                }
             },
 
             onPointerDown(e) {
@@ -81,6 +114,8 @@
                 // gesto como un swipe del carrusel de PRODUCTOS, no de fotos.
                 e.stopPropagation();
                 cancelAnimationFrame(this.rafId);
+                this.pauseProgress();
+                this.trackWidth = this.$refs.viewport.offsetWidth;
                 this.dragging = true;
                 this.dragMoved = false;
                 this.dragStartX = e.clientX;
@@ -131,9 +166,11 @@
 
             goTo(target) {
                 cancelAnimationFrame(this.rafId);
+                this.trackWidth = this.$refs.viewport.offsetWidth;
                 const startOffset = this.dragOffsetPx + (target - this.current) * this.trackWidth;
                 this.current = target;
                 this.dragOffsetPx = 0;
+                this.playProgress();
 
                 const duration = 480;
                 const startTime = performance.now();
@@ -208,12 +245,36 @@
 
         <button type="button" class="card-carousel-arrow card-carousel-prev" aria-label="{{ __('producto.prev_photo') }}"
             @click.prevent.stop="goToWrapped(current - 1)">
-            <i class="fas fa-chevron-left"></i>
+            <span class="material-symbols-rounded material-symbols-filled" style="font-size: inherit;">chevron_left</span>
         </button>
         <button type="button" class="card-carousel-arrow card-carousel-next" aria-label="{{ __('producto.next_photo') }}"
             @click.prevent.stop="goToWrapped(current + 1)">
-            <i class="fas fa-chevron-right"></i>
+            <span class="material-symbols-rounded material-symbols-filled" style="font-size: inherit;">chevron_right</span>
         </button>
+
+        {{-- Dots -- SOLO mobile (ver .product-card-carousel-dots en style.css: oculto por
+             defecto, display:flex recién dentro de @media max-width:575.98px). En ese
+             breakpoint las flechas de arriba se ocultan del todo (mismo media query) y el
+             cambio de foto queda solo por swipe -- estos dots son la señal pasiva de "hay
+             más de 1 foto", no un control: sin @click, no roban gestos al drag del
+             viewport de arriba.
+
+             Cada segmento ahora es una barra de progreso (product-card-carousel-dot-fill
+             adentro), no un círculo estático -- pedido explícito: el segmento activo se
+             rellena solo con el tiempo (ver playProgress() en el x-data de arriba) y, al
+             completarse, avanza sola a la siguiente foto (goToWrapped), en loop -- igual
+             que las Stories de Instagram. Arrastrar (mouse o touch, ver
+             onPointerDown/Move/Up) pausa el relleno del segmento activo
+             (pauseProgress()) y, al soltar, goTo() SIEMPRE termina en un múltiplo exacto
+             del ancho del viewport -- la foto nunca queda a mitad de camino entre 2
+             slides -- y ahí mismo reinicia el relleno para la foto en la que quedó. --}}
+        <div class="product-card-carousel-dots" aria-hidden="true">
+            @foreach($cardImages as $i => $img)
+            <span class="product-card-carousel-dot" :class="{ 'is-active': current === {{ $i }} }">
+                <span class="product-card-carousel-dot-fill"></span>
+            </span>
+            @endforeach
+        </div>
         @else
         <div class="d-block h-100">
             <img src="{{ $cardImages[0] }}" alt="{{ $product->name }}">

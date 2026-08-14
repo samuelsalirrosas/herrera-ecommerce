@@ -33,7 +33,7 @@
         @if($isLastUnit)
             <x-icon-trash />
         @else
-            <i class="fas fa-minus"></i>
+            <span class="material-symbols-rounded material-symbols-filled" style="font-size: inherit;">remove</span>
         @endif
     </button>
 
@@ -57,6 +57,6 @@
         wire:loading.attr="disabled" wire:target="{{ $targets }}"
         @disabled($disableIncrease)
         title="{{ $disableIncrease ? __('carrito.max_qty_reached') : __('carrito.increase_qty') }}">
-        <i class="fas fa-plus"></i>
+        <span class="material-symbols-rounded material-symbols-filled" style="font-size: inherit;">add</span>
     </button>
 </div>

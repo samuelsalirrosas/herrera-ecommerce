@@ -3,7 +3,7 @@
 @section('content')
 <div class="container py-5" style="max-width: 480px;">
     <div class="text-center mb-4">
-        <i class="fas fa-key fs-1 mb-3" style="color: var(--color-primary);"></i>
+        <span class="material-symbols-rounded material-symbols-filled fs-1 mb-3" style="color: var(--color-primary);">key</span>
         <h1 class="fw-bold" style="color: #2b170f;">Recupera tu contraseña</h1>
         <p class="text-muted">Ingresa tu correo y te enviaremos un enlace para restablecerla.</p>
     </div>
@@ -12,7 +12,7 @@
 
         @if(session('status'))
         <div class="alert alert-success text-center mb-4">
-            <i class="fas fa-check-circle me-2"></i> {{ session('status') }}
+            <span class="material-symbols-rounded material-symbols-filled me-2">check_circle</span> {{ session('status') }}
         </div>
         @endif
 

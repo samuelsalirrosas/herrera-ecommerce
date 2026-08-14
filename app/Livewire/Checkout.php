@@ -649,6 +649,10 @@ class Checkout extends Component
     {
         $stockService = app(StockService::class);
         $pickupPoint = $stockService->resolveLocation($this->deliveryOption, $this->selectedPickupPointKey);
+        // Retiro en una sucursal sin stock propio completa con la sede
+        // central (ver StockService::resolveFallbackLocation()) -- null para
+        // "domicilio" o cuando la sucursal elegida YA ES la sede.
+        $fallbackPickupPoint = $stockService->resolveFallbackLocation($this->deliveryOption, $pickupPoint);
 
         $items = [];
         foreach ($this->cartItems as $item) {
@@ -664,7 +668,7 @@ class Checkout extends Component
             }
         }
 
-        $this->stockIssues = $stockService->checkCartStock($items, $pickupPoint, $this->reservationToken());
+        $this->stockIssues = $stockService->checkCartStock($items, $pickupPoint, $this->reservationToken(), $fallbackPickupPoint);
 
         if (empty($this->stockIssues)) {
             $this->dismissToast(self::STOCK_ISSUE_TOAST_KEY);
@@ -1420,17 +1424,19 @@ class Checkout extends Component
     }
 
     /**
-     * Aparta (o renueva) el hold de 10 min de TODO el carrito actual en el
-     * punto de venta ya resuelto (mismo StockService::resolveLocation() que
+     * Re-arma el hold de TODO el carrito actual en el punto de venta ya
+     * resuelto (mismo StockService::resolveLocation() que
      * revalidarStock()/sellForOrder() -- el punto de entrega/retiro ya se
      * conoce en este momento, el cliente ya pasó por Entrega). Reemplaza a la
      * reserva inicial de /carrito (mismo reservationToken() -- ver
      * StockService::reserveCart(), borra cualquier fila previa del mismo
      * token antes de crear las nuevas), ahora con el punto de venta real en
-     * vez del de relleno con el que se creó allá. Sin punto de venta
-     * resoluble (instalación sin ninguna sede marcada), no reserva nada en
-     * vez de bloquear el avance -- misma tolerancia que ya tiene
-     * sellForOrder() para ese mismo caso de configuración incompleta.
+     * vez del de relleno con el que se creó allá -- PERO el cronómetro NO se
+     * reinicia (keepExistingExpiry: true): sigue siendo el mismo hold de 10
+     * min que arrancó en /carrito, solo se refrescan las filas/cantidades.
+     * Sin punto de venta resoluble (instalación sin ninguna sede marcada), no
+     * reserva nada en vez de bloquear el avance -- misma tolerancia que ya
+     * tiene sellForOrder() para ese mismo caso de configuración incompleta.
      */
     private function activarReservaTemporal(): void
     {
@@ -1440,6 +1446,12 @@ class Checkout extends Component
         if (! $pickupPoint) {
             return;
         }
+
+        // Retiro en una sucursal sin stock propio completa con la sede
+        // central -- mismo criterio que revalidarStock(), así el hold
+        // refleja exactamente lo que sellForOrder() va a descontar de cada
+        // punto al confirmar (ver StockService::resolveFallbackLocation()).
+        $fallbackPickupPoint = $stockService->resolveFallbackLocation($this->deliveryOption, $pickupPoint);
 
         $items = [];
         foreach ($this->cartItems as $item) {
@@ -1454,7 +1466,10 @@ class Checkout extends Component
             }
         }
 
-        $stockService->reserveCart($this->reservationToken(), $items, $pickupPoint, StockService::RESERVATION_MINUTES);
+        // keepExistingExpiry: true -- Entrega -> Pago renueva el CONTENIDO
+        // del hold (punto de retiro real ya resuelto) pero no debe reiniciar
+        // el cronómetro que el cliente ya viene viendo desde /carrito.
+        $stockService->reserveCart($this->reservationToken(), $items, $pickupPoint, StockService::RESERVATION_MINUTES, $fallbackPickupPoint, keepExistingExpiry: true);
     }
 
     // Se dispara desde volverAEntrega() y también al hacer clic en el nodo

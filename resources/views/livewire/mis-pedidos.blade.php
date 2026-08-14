@@ -7,6 +7,60 @@
           cart-drawer.blade.php) + pequeño margen, así el toast sale recién cuando
           el drawer ya terminó de abrirse y los productos están a la vista. --}}
      x-on:mostrar-toast.window="const mensaje = $event.detail.mensaje; setTimeout(() => { toastMessage = mensaje; showToast = true; setTimeout(() => showToast = false, 3000); }, 380)">
+
+    {{-- Skeleton de página completa: tapa el contenido real (ya renderizado debajo,
+         sin JS) hasta que 'load' confirma que imágenes/assets terminaron -- mismo
+         mecanismo que "#home-skeleton" en welcome.blade.php, generalizado vía la
+         clase compartida ".page-skeleton" (ver style.css y la sección "1.6" de
+         app.js). Filas con la misma forma que ".mis-pedidos-order-item" (avatar
+         circular + 2 líneas de texto + badge de estado), no una réplica exacta
+         pixel a pixel -- alcanza para transmitir "esto es la lista de pedidos".
+
+         "wire:ignore" OBLIGATORIO -- mismo motivo que "#tienda-skeleton" en
+         tienda.blade.php (ver el comentario completo ahí): este div vive dentro
+         de la plantilla del propio componente Livewire, así que sin
+         "wire:ignore" cualquier wire:click de esta pantalla vuelve a mandar la
+         versión SIN "--hidden" (esa clase la agrega JS del lado del cliente, no
+         el server) y el morph la pisa, volviendo a tapar toda la pantalla. --}}
+    <div id="orders-skeleton" class="page-skeleton" aria-hidden="true" wire:ignore>
+        <div class="skeleton-navbar">
+            <div class="container h-100 d-flex align-items-center justify-content-between">
+                <div class="skeleton" style="height: 24px; width: 110px; border-radius: 6px;"></div>
+                <div class="d-none d-md-flex align-items-center gap-3">
+                    <div class="skeleton" style="height: 32px; width: 180px; border-radius: 50px;"></div>
+                    <div class="skeleton" style="height: 32px; width: 32px; border-radius: 50%;"></div>
+                    <div class="skeleton" style="height: 32px; width: 32px; border-radius: 50%;"></div>
+                </div>
+                <div class="d-md-none">
+                    <div class="skeleton" style="height: 32px; width: 32px; border-radius: 6px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="container py-5">
+            <div class="skeleton mb-4" style="height: 28px; width: 160px;"></div>
+
+            <div class="d-flex gap-2 mb-4" style="overflow: hidden;">
+                @for ($i = 0; $i < 4; $i++)
+                <div class="skeleton flex-shrink-0" style="height: 32px; width: 90px; border-radius: 50px;"></div>
+                @endfor
+            </div>
+
+            <div class="d-flex flex-column gap-3" style="max-width: 700px;">
+                @for ($i = 0; $i < 4; $i++)
+                <div class="d-flex align-items-center gap-3 p-3" style="border: 2px solid var(--color-border-subtle); border-radius: var(--radius-lg);">
+                    <div class="skeleton flex-shrink-0" style="width: 40px; height: 40px; border-radius: 50%;"></div>
+                    <div class="flex-grow-1">
+                        <div class="skeleton mb-2" style="height: 12px; width: 55%;"></div>
+                        <div class="skeleton" style="height: 10px; width: 35%;"></div>
+                    </div>
+                    <div class="skeleton flex-shrink-0" style="height: 22px; width: 70px; border-radius: 50px;"></div>
+                </div>
+                @endfor
+            </div>
+        </div>
+    </div>
+
     <style>
         .mis-pedidos-card {
             background: #fff;
@@ -602,7 +656,7 @@
             <h2 class="fw-bold" style="color: #2b170f;">Mis pedidos</h2>
         </div>
         <div class="mis-pedidos-card p-5 text-center mx-auto" style="max-width: 500px;">
-            <i class="fas fa-inbox fs-1 mb-3 text-muted"></i>
+            <span class="material-symbols-rounded material-symbols-filled fs-1 mb-3 text-muted">inbox</span>
             <p class="text-muted mb-0">Todavía no tienes pedidos registrados.</p>
         </div>
         @else
@@ -669,7 +723,7 @@
                                     <span class="fw-semibold" style="color: #2b170f;">S/ {{ number_format($order->total_price, 2) }}</span>
                                 </div>
                             </div>
-                            <i class="fas fa-chevron-right ms-2 align-self-center mis-pedidos-item-arrow"></i>
+                            <span class="material-symbols-rounded material-symbols-filled ms-2 align-self-center mis-pedidos-item-arrow">chevron_right</span>
                         </div>
                     </button>
                     @endforeach
@@ -731,19 +785,19 @@
                 @endphp
 
                 <button type="button" wire:click="volverALista" class="mis-pedidos-back-btn d-lg-none mb-3">
-                    <i class="fas fa-arrow-left me-2"></i> Volver a mis pedidos
+                    <span class="material-symbols-rounded material-symbols-filled me-2">arrow_back</span> Volver a mis pedidos
                 </button>
 
                 <div class="mis-pedidos-card mis-pedidos-detail-align p-4 p-md-5">
                     <div class="d-flex justify-content-between align-items-start mb-4 gap-2">
                         <div class="d-flex align-items-center gap-3">
-                            <span class="mis-pedidos-header-icon"><i class="fas fa-box"></i></span>
+                            <span class="mis-pedidos-header-icon"><span class="material-symbols-rounded material-symbols-filled">inventory_2</span></span>
                             <div>
                                 <div class="d-flex align-items-center gap-2" x-data="{ copied: false }">
                                     <h5 class="fw-bold mb-0" style="color: #2b170f;">{{ $order->number }}</h5>
                                     <button type="button" class="mis-pedidos-copy-btn" aria-label="Copiar código del pedido"
                                         @click="navigator.clipboard.writeText('{{ $order->number }}'); copied = true; setTimeout(() => copied = false, 1500)">
-                                        <i class="fas fa-check" x-show="copied" x-cloak></i>
+                                        <span class="material-symbols-rounded material-symbols-filled" x-show="copied" x-cloak>check</span>
                                         <x-icon-copy x-show="!copied" />
                                     </button>
                                 </div>
@@ -877,7 +931,7 @@
                         <button type="button" wire:click="volverAComprar" wire:loading.attr="disabled" wire:target="volverAComprar" class="mis-pedidos-btn-outline">
                             <span wire:loading.remove wire:target="volverAComprar">Volver a comprar</span>
                             <span wire:loading.flex wire:target="volverAComprar" class="align-items-center gap-2">
-                                <i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Agregando
+                                <span class="material-symbols-rounded icon-spin" aria-hidden="true">progress_activity</span> Agregando
                             </span>
                         </button>
                         <a href="https://wa.me/51993648437?text={{ urlencode('Hola, necesito ayuda con mi pedido #' . $order->number) }}" target="_blank" rel="noopener noreferrer" class="mis-pedidos-contact-link">¿Necesitas ayuda con este pedido? Contáctanos</a>
@@ -901,7 +955,7 @@
              x-transition:leave="mis-pedidos-toast-leave"
              x-transition:leave-start="mis-pedidos-toast-leave-start"
              x-transition:leave-end="mis-pedidos-toast-leave-end">
-            <i class="fas fa-check-circle" aria-hidden="true"></i>
+            <span class="material-symbols-rounded material-symbols-filled" aria-hidden="true">check_circle</span>
             <span x-text="toastMessage"></span>
         </div>
     </div>

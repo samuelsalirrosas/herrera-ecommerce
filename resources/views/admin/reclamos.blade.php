@@ -25,8 +25,8 @@
                         <td>{{ $reclamo->created_at->format('d/m/Y H:i') }}</td>
                         <td>
                             <div class="fw-bold" style="color: #2b170f;">{{ $reclamo->nombres }}</div>
-                            <div class="text-muted small"><i class="fas fa-envelope me-1"></i>{{ $reclamo->email }}</div>
-                            <div class="text-muted small"><i class="fas fa-phone me-1"></i>{{ $reclamo->celular }}</div>
+                            <div class="text-muted small"><span class="material-symbols-rounded material-symbols-filled me-1" style="font-size: inherit; vertical-align: text-bottom;">mail</span>{{ $reclamo->email }}</div>
+                            <div class="text-muted small"><span class="material-symbols-rounded material-symbols-filled me-1" style="font-size: inherit; vertical-align: text-bottom;">call</span>{{ $reclamo->celular }}</div>
                         </td>
                         <td>
                             @if($reclamo->tipo == 'reclamo')
@@ -73,7 +73,7 @@
                     @empty
                     <tr>
                         <td colspan="6" class="text-center py-5 text-muted">
-                            <i class="fas fa-check-circle fs-1 text-success mb-3 d-block"></i>
+                            <span class="material-symbols-rounded material-symbols-filled fs-1 text-success mb-3 d-block">check_circle</span>
                             ¡Excelente! No tienes reclamos ni quejas registrados.
                         </td>
                     </tr>

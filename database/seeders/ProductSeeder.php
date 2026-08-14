@@ -5,16 +5,16 @@ namespace Database\Seeders;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class ProductSeeder extends Seeder
 {
     /**
-     * Paleta por categoría, usada solo para generar las fotos placeholder
-     * (SVG) de este seeder -- no hay fotografía real que restaurar, así que
-     * se genera un marcador visual consistente por categoría en vez de dejar
-     * el catálogo sin imagen.
+     * Paleta por categoría, usada solo para el placeholder (SVG) de
+     * respaldo cuando no hay internet (ver downloadRealImage()) -- con
+     * conexión, cada producto lleva una foto real descargada en su lugar.
      */
     private array $palette = [
         'cafe' => ['bg' => '#6F4E37', 'fg' => '#F5E9DA'],
@@ -98,7 +98,12 @@ class ProductSeeder extends Seeder
                 'description' => 'Pasta de cacao 100% pura, sin aditivos, lista para chocolate casero o repostería.',
                 'features' => ['Pureza' => '100% cacao', 'Origen' => 'Chanchamayo, Junín'],
                 'variants' => [['name' => '250gr', 'price' => 14, 'discount_type' => 'percentage', 'discount_value' => 10]],
-                'principal' => ['Últimas unidades', 'Lanzamiento'],
+                // "Últimas unidades" ya no es asignable a mano (pasó a ser 100%
+                // automático por stock bajo, ver migración
+                // 2026_08_08_001710_remove_ultimas_unidades_badge_from_manual_catalog
+                // y Product::principalBadgesParaListado()) -- se reemplaza acá por
+                // otro badge real del catálogo en vez de dejar una referencia muerta.
+                'principal' => ['Lanzamiento', 'Edición Limitada'],
                 'secundario' => ['Envío gratis', 'Llega hoy'],
             ],
             [
@@ -122,6 +127,12 @@ class ProductSeeder extends Seeder
                 'features' => ['Presentación' => 'A granel', 'Tueste' => 'Medio'],
                 'variants' => [],
                 'price' => 22,
+                // Descuento general de MONTO FIJO -- variedad de tipo frente al resto
+                // del catálogo, que solo usa porcentual (ver minApplicablePrice() en
+                // ProductResource: 22 - 5 = 17, muy por debajo del tope permitido).
+                'discount_type' => 'fixed',
+                'discount_value' => 5,
+                'discount_scope' => 'base',
                 'principal' => [],
                 'secundario' => ['Vegano', '100% Natural'],
             ],
@@ -147,7 +158,7 @@ class ProductSeeder extends Seeder
                 'description' => 'Bebida probiótica fermentada a base de café, camu camu y yuca. Refrescante y funcional.',
                 'features' => ['Probióticos' => 'Cultivos vivos', 'Sabor' => 'Café y camu camu'],
                 'variants' => [['name' => '330 ml', 'price' => 10, 'discount_type' => 'percentage', 'discount_value' => 15]],
-                'principal' => ['Últimas unidades', 'Favorito'],
+                'principal' => ['Favorito', 'Recomendado'], // Ver nota de "Últimas unidades" en Pasta de Cacao, arriba.
                 'secundario' => ['Envío gratis', 'Retiro en tienda'],
             ],
             [
@@ -190,18 +201,21 @@ class ProductSeeder extends Seeder
                 'category' => 'miel-y-derivados',
                 'name' => 'Miel con Panal',
                 'brand' => 'Herrera',
-                'description' => 'Miel de abeja silvestre con trozo de panal natural incluido.',
+                // Descripción deliberadamente corta -- contraste frente a las demás
+                // (varias líneas) para probar el layout con texto mínimo.
+                'description' => 'Miel con panal natural.',
                 'features' => ['Presentación' => 'Frasco de vidrio'],
                 'variants' => [],
                 'price' => 30,
+                // Sin NINGÚN badge (ni principal ni secundario) -- caso explícito para
+                // probar que la card/detalle no rompan cuando no hay ninguno.
                 'principal' => [],
-                'secundario' => ['Artesanal'],
+                'secundario' => [],
             ],
         ];
 
         foreach ($products as $data) {
             $category = $categories[$data['category']];
-            $colors = $this->palette[$data['category']];
             $slug = Str::slug($data['name']);
 
             $product = Product::updateOrCreate(
@@ -218,90 +232,96 @@ class ProductSeeder extends Seeder
                     'discount_type' => $data['discount_type'] ?? null,
                     'discount_value' => $data['discount_value'] ?? null,
                     'discount_scope' => $data['discount_scope'] ?? null,
-                    'image' => $this->placeholderImage($slug . '-main', $data['name'], $data['brand'], $colors),
+                    'image' => $this->downloadRealImage($slug, $data['category']),
                     'images' => [
-                        $this->placeholderImage($slug . '-gallery-1', $data['name'], $data['brand'], $colors),
+                        $this->downloadRealImage($slug . '-galeria-1', $data['category']),
                     ],
                 ]
             );
 
-            if (! empty($data['principal'])) {
-                $ids = \App\Models\Badge::where('group', 'principal')->whereIn('name', $data['principal'])->pluck('id');
-                $product->principalBadges()->sync($ids);
-            }
-
-            if (! empty($data['secundario'])) {
-                $ids = \App\Models\Badge::where('group', 'secundario')->whereIn('name', $data['secundario'])->pluck('id');
-                $product->secundarioBadges()->sync($ids);
-            }
+            $product->principalBadges()->sync($this->resolveBadgeIds('principal', $data['principal'] ?? []));
+            $product->secundarioBadges()->sync($this->resolveBadgeIds('secundario', $data['secundario'] ?? []));
         }
     }
 
     /**
-     * Genera una foto placeholder (SVG) con el nombre del producto -- no hay
-     * GD/Imagick disponible en este entorno y no hay fotografía real que
-     * restaurar, así que esto deja el catálogo con una imagen consistente
-     * por categoría en vez de un ícono roto.
+     * IDs de badges por nombre en español, dentro de un grupo -- "name" es
+     * JSON traducible ({"es": "..."}), así que un whereIn('name', [...])
+     * plano compara contra el texto crudo del JSON y nunca matchea nada
+     * (bug real que tenía este método antes: los badges de este seeder nunca
+     * llegaban a sincronizarse). Se resuelve en PHP filtrando por el
+     * accessor traducible en vez de un where() SQL sobre la columna --
+     * mismo criterio que ya usa la migración
+     * 2026_08_08_001710_remove_ultimas_unidades_badge_from_manual_catalog
+     * (evita depender de cómo cada motor serializa/compara JSON), y son
+     * pocas filas (~10-15 por grupo) así que cargarlas todas es barato.
      */
-    private function placeholderImage(string $filename, string $title, string $subtitle, array $colors): string
+    private function resolveBadgeIds(string $group, array $names): \Illuminate\Support\Collection
     {
-        $lines = $this->wrapText($title, 20);
-        $tspans = '';
-        $startDy = -((count($lines) - 1) * 23);
-
-        foreach ($lines as $i => $line) {
-            $dy = $i === 0 ? $startDy : 46;
-            $tspans .= sprintf(
-                '<tspan x="400" dy="%d">%s</tspan>',
-                $dy,
-                htmlspecialchars($line, ENT_XML1)
-            );
+        if (empty($names)) {
+            return collect();
         }
 
-        $bg = $colors['bg'];
-        $fg = $colors['fg'];
-        $subtitleUpper = htmlspecialchars(mb_strtoupper($subtitle), ENT_XML1);
+        return \App\Models\Badge::where('group', $group)
+            ->get()
+            ->filter(fn (\App\Models\Badge $badge) => in_array($badge->getTranslation('name', 'es'), $names, true))
+            ->pluck('id');
+    }
 
-        $svg = <<<SVG
+    /**
+     * Foto real de prueba para el catálogo, descargada desde Lorem Picsum
+     * (el mismo servicio que usa internamente Faker::imageUrl() -- Unsplash
+     * Source quedó deprecada en 2023) con una seed determinística por
+     * producto, así correr el seeder de nuevo no vuelve a descargar ni
+     * duplica archivos. Sin internet, cae a un placeholder SVG con la
+     * paleta de la categoría (ver $palette) -- el seeder nunca debe fallar
+     * por falta de red.
+     */
+    private function downloadRealImage(string $seed, string $categorySlug): string
+    {
+        $path = "products/{$seed}.jpg";
+
+        if (Storage::disk('public')->exists($path)) {
+            return $path;
+        }
+
+        try {
+            $response = Http::timeout(8)->get("https://picsum.photos/seed/{$seed}/800/800");
+
+            if ($response->successful() && str_starts_with((string) $response->header('Content-Type'), 'image/')) {
+                Storage::disk('public')->put($path, $response->body());
+
+                return $path;
+            }
+        } catch (\Throwable $e) {
+            // Sin internet o Picsum caído -- seguimos al placeholder de abajo.
+        }
+
+        return $this->fallbackPlaceholder($seed, $categorySlug);
+    }
+
+    /**
+     * Placeholder SVG con la paleta de la categoría -- solo para cuando
+     * downloadRealImage() no tiene internet disponible.
+     */
+    private function fallbackPlaceholder(string $seed, string $categorySlug): string
+    {
+        $path = "products/{$seed}-placeholder.svg";
+
+        if (! Storage::disk('public')->exists($path)) {
+            $colors = $this->palette[$categorySlug] ?? ['bg' => '#6F4E37', 'fg' => '#F5E9DA'];
+
+            $svg = <<<SVG
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
-  <rect width="800" height="800" fill="{$bg}"/>
-  <circle cx="400" cy="400" r="270" fill="none" stroke="{$fg}" stroke-opacity="0.22" stroke-width="2"/>
-  <circle cx="400" cy="400" r="210" fill="none" stroke="{$fg}" stroke-opacity="0.14" stroke-width="2"/>
-  <text x="400" y="400" font-family="Georgia, 'Times New Roman', serif" font-size="38" fill="{$fg}" text-anchor="middle">{$tspans}</text>
-  <text x="400" y="470" font-family="Arial, sans-serif" font-size="18" letter-spacing="4" fill="{$fg}" fill-opacity="0.85" text-anchor="middle">{$subtitleUpper}</text>
+  <rect width="800" height="800" fill="{$colors['bg']}"/>
+  <circle cx="400" cy="400" r="270" fill="none" stroke="{$colors['fg']}" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="400" y="400" font-family="Arial, sans-serif" font-size="24" fill="{$colors['fg']}" text-anchor="middle" dominant-baseline="middle">Herrera</text>
+  <text x="400" y="440" font-family="Arial, sans-serif" font-size="16" fill="{$colors['fg']}" fill-opacity="0.85" text-anchor="middle">sin conexión a internet</text>
 </svg>
 SVG;
-
-        $path = 'products/' . $filename . '.svg';
-        Storage::disk('public')->put($path, $svg);
+            Storage::disk('public')->put($path, $svg);
+        }
 
         return $path;
-    }
-
-    /**
-     * Envuelve texto en máximo 3 líneas por ancho aproximado de caracteres,
-     * cortando por palabra completa.
-     */
-    private function wrapText(string $text, int $maxChars): array
-    {
-        $words = explode(' ', $text);
-        $lines = [];
-        $current = '';
-
-        foreach ($words as $word) {
-            $candidate = trim($current . ' ' . $word);
-            if (mb_strlen($candidate) > $maxChars && $current !== '') {
-                $lines[] = $current;
-                $current = $word;
-            } else {
-                $current = $candidate;
-            }
-        }
-
-        if ($current !== '') {
-            $lines[] = $current;
-        }
-
-        return array_slice($lines, 0, 3);
     }
 }

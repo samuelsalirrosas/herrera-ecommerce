@@ -16,4 +16,6 @@ return [
     'sort_newest' => 'Más recientes',
     'empty_title' => 'No hay productos disponibles',
     'empty_desc' => 'Pronto agregaremos más productos a esta categoría.',
+    'load_more' => 'Cargar más productos',
+    'load_more_loading' => 'Cargando',
 ];

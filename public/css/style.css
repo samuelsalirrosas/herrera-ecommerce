@@ -16,6 +16,7 @@
   /* Stormy Teal — marca/dominante: navbar, botones principales, textos destacados */
   --color-primary-rgb: 10, 90, 87;
   --color-primary-dark: #094D4A;
+  --color-primary-selected: #cbe1e0;
   /* Teal oscurecido — solo para feedback de :active/presión en elementos cuyo fondo ya es Stormy Teal */
   --color-primary-light: #17948C;
   /* Teal claro — variante clara de la marca para elementos chicos sobre fondos oscuros/foto (ej. botón circular flotante), donde Stormy Teal sólido se pierde */
@@ -163,10 +164,55 @@
   /* favoritos, íconos estándar */
   --icon-lg: 1.4rem;
   /* íconos de navbar/destacados */
+
+  /* --- Bottom Navigation Bar mobile: píldora flotante (ver .mobile-bottom-nav
+     más abajo y resources/views/components/bottom-nav.blade.php) --- */
+  --bottom-nav-height: 56px;
+  /* Alto real de la píldora. */
+  --bottom-nav-offset: var(--spacing-lg);
+  /* 24px -- suficiente aire para que la píldora quede claramente separada de
+     los bordes del viewport, no pegada/"chocando" contra ellos. Separación
+     entre la píldora y el borde inferior del viewport. Mismo valor se
+     reutiliza como "aire" entre la píldora y el contenido/footer de arriba --
+     ver el padding-bottom del body más abajo: fuente única de verdad, si
+     cambia acá cambia en los dos lugares a la vez. */
+  --bottom-nav-vv-offset: 0px;
+  /* Cuánto compensar en Y para que la píldora no se mueva ni un px durante
+     el scroll aunque la toolbar del navegador mobile se colapse/reaparezca
+     -- 0px acá es solo el default estático; JS la actualiza en tiempo real
+     vía Visual Viewport API (ver sección "7." de public/js/app.js) en los
+     navegadores que la soportan. Consumida en el "transform" de
+     .mobile-bottom-nav, más abajo. */
+}
+
+/* overflow-x en los DOS (html Y body, no solo uno) -- por spec, el
+   overflow del <body> "propaga" al viewport solo cuando <html> no trae uno
+   propio, pero esa propagación es justo la parte menos consistente entre
+   navegadores mobile. Repetirlo acá es la forma robusta de evitar que
+   cualquier elemento que se pase unos px del ancho real (ej. el full-bleed
+   de ".product-slider-section .slider-wrapper" con width:100vw, ver esa
+   regla más abajo) deje scroll horizontal / una franja en blanco a la
+   derecha en mobile -- sin esto, el body solo no bastaba para contenerlo.
+
+   "clip" y no "hidden": BUG real, encontrado y confirmado en vivo (medido
+   con getBoundingClientRect() contra el scroll real) -- cualquier valor de
+   overflow-x/-y distinto de "visible" en un ancestro (acá, html Y body)
+   convierte a ese ancestro en scroll container y ROMPE "position: sticky"
+   de sus descendientes en la mayoría de navegadores (el navbar, sticky-top,
+   dejaba de pegarse arriba y se iba con el scroll como un elemento normal
+   -- justo el bug reportado: "subo el scroll y el navbar no vuelve a
+   aparecer"). "overflow: clip" recorta el contenido exactamente igual que
+   "hidden" (misma franja blanca resuelta, mismo scroll horizontal
+   bloqueado) pero NO entra en la lista de valores que disparan ese
+   comportamiento de "scroll container" del spec, así que no interfiere con
+   ningún sticky descendiente. Soportado en todos los navegadores modernos
+   (Chrome/Edge 90+, Firefox 97+, Safari 16+), no hace falta fallback. */
+html {
+  overflow-x: clip;
 }
 
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
   position: relative;
 }
 
@@ -187,6 +233,160 @@ body {
 
 .fw-semibold {
   font-weight: 600 !important;
+}
+
+/* =========================================
+   Material Symbols Rounded -- utilidades compartidas (ver la nota completa en
+   resources/views/components/bottom-nav.blade.php sobre la migración de
+   Font Awesome/SVG propios a esta fuente de íconos única para todo el sitio).
+   ========================================= */
+
+/* El CSS que sirve Google para esta fuente trae "font-size: 24px" fijo por
+   default en ".material-symbols-rounded" -- un tamaño ABSOLUTO, no relativo.
+   Todos los <i class="fas fa-*"> que este ícono reemplaza en el sitio (y los
+   SVG propios de antes, con width/height:1em) escalaban con el font-size del
+   contenedor -- sin este override, cada ícono migrado se vería salvo que se
+   le agregue un "font-size" explícito uno por uno, con el riesgo real de
+   olvidar alguno en un barrido de este tamaño. "inherit" acá, una sola vez,
+   devuelve a TODOS los usos el mismo comportamiento de antes -- cualquier
+   spot puntual que necesite un tamaño fijo (fs-1/fs-2/fs-5 de Bootstrap, un
+   font-size inline propio) lo sigue pisando sin problema, por especificidad
+   normal de CSS. */
+.material-symbols-rounded {
+  font-size: inherit;
+}
+
+/* La inmensa mayoría de los íconos migrados desde Font Awesome venían en su
+   peso "solid" (fas/fab) -- esta clase los deja con el mismo peso visual
+   (FILL 1) sin tener que repetir "font-variation-settings" en cada uno. Sin
+   ella, ".material-symbols-rounded" se ve en su variante de trazo (FILL 0,
+   default de la fuente) -- que es justo lo que SÍ queremos en los íconos que
+   vienen de un SVG "de trazo delgado" de antes (ver icon-close.blade.php y
+   hermanos), por eso esto es una clase aparte y no el default de
+   ".material-symbols-rounded" en general. */
+.material-symbols-filled {
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+/* Reemplaza a ".fa-spin" de Font Awesome (que dejó de aplicarse -- ya no
+   queda ningún <i class="fas fa-spinner fa-spin"> en el sitio) para los
+   spinners migrados a Material Symbols ("progress_activity", el ícono que
+   Google diseñó específicamente para animarse así). display:inline-block
+   -- una animación de "transform: rotate()" no anima nada sobre un elemento
+   inline puro (necesita una caja propia con box model). */
+.icon-spin {
+  display: inline-block;
+  animation: icon-spin 1s linear infinite;
+}
+
+@keyframes icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-spin {
+    animation: none;
+  }
+}
+
+/* Padding lateral de página en mobile: 16px, no los 12px que trae Bootstrap
+   por defecto (".container", padding-left/right: calc(var(--bs-gutter-x) * .5)
+   con --bs-gutter-x:1.5rem = 12px cada lado). ".container" es el wrapper de
+   TODO el contenido del sitio (navbar, footer, home, /tienda, detalle de
+   producto, nosotros, términos...), así que esta única regla ya cubre "todo
+   el proyecto" sin tener que tocar cada vista. Se pisa el padding directo
+   del contenedor, NO --bs-gutter-x -- esa variable también controla el gutter
+   ENTRE columnas de un .row (vía el margin negativo del .row + el padding de
+   cada .col-*), que acá no se toca a propósito: es el espacio ENTRE
+   elementos de una grilla (ej. separación entre cards de /tienda), no el
+   margen contra el borde de la pantalla que pidió este cambio. Con
+   --bs-gutter-x sin tocar, el margin negativo del .row (-12px) y el padding
+   positivo de cada .col-* (+12px) se siguen cancelando exactamente entre sí
+   como siempre -- lo único que cambia es el padding propio de .container,
+   que es el que de verdad define la distancia al borde de la pantalla. */
+@media (max-width: 575.98px) {
+  .container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  /* /carrito: la base ".cart-container { padding-top: 3rem; padding-bottom:
+     5rem; }" (48px/80px) vive en el <style> inline de cart-component.blade.php
+     -- pensada para desktop, deja demasiado aire arriba/abajo en mobile. Acá
+     se baja a 16px en los dos. ".cart-container.container" (2 clases, el
+     elemento real trae ambas -- ver <div class="cart-container container">)
+     y no ".cart-container" sola a propósito: ese <style> inline se imprime
+     DENTRO del <body> (siempre después de que <head> ya cargó este archivo),
+     así que a igual especificidad ganaría el inline por venir después en el
+     documento -- 2 clases le gana la pelea sin necesitar !important. */
+  .cart-container.container {
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+
+  /* Timeline de las 3 etapas (Carrito/Entrega/Pago, ver
+     cart-component.blade.php): en mobile solo lleva 8px de padding-bottom,
+     nada de padding en los otros 3 lados y sin el margin-bottom que trae de
+     fábrica -- .checkout-timeline.mb-5 (2 clases) + !important porque el
+     margin-bottom de la utilidad ".mb-5" de Bootstrap ya viene con
+     !important (ver bootstrap.min.css) -- solo otro !important le gana esa
+     pelea, la especificidad extra no alcanza sola. */
+  .checkout-timeline.mb-5 {
+    margin-bottom: 0 !important;
+    padding-bottom: var(--spacing-sm);
+  }
+
+  /* /carrito: .cart-card trae la utilidad Bootstrap ".p-4" (1.5rem/24px en
+     los 4 lados, !important -- ver bootstrap.min.css) tanto en la card de la
+     lista de ítems como en la del resumen (ver cart-component.blade.php) --
+     en mobile queda en 24px parejo (pedido explícito -- antes se bajaba a
+     16px acá mismo). ".cart-card.p-4" (2 clases) + !important por el mismo
+     motivo que .checkout-timeline.mb-5 de arriba: la utilidad ya trae
+     !important, hace falta otro para ganarle -- aunque el valor termine
+     coincidiendo con el de la propia utilidad ".p-4" (24px), esta regla
+     scoped a mobile sigue haciendo falta: sin ella no hay forma de bajar SOLO
+     acá si el negocio pide otro número más adelante sin volver a tocar la
+     utilidad de Bootstrap global. */
+  .cart-card.p-4 {
+    padding: 24px !important;
+  }
+
+  /* Primer/último ítem de /carrito (ver .cart-item en el <style> inline de
+     cart-component.blade.php): el propio .cart-card ya trae su padding (p-4,
+     ver arriba) contra los bordes de la card -- sin esto, ese padding se
+     sumaba al "padding: 1rem 0" propio de .cart-item y quedaba doble aire
+     antes del primer producto y después del último. SOLO mobile (pedido
+     explícito) -- en desktop .cart-item vuelve a su padding-top/bottom
+     normal en el primero/último, como estaba antes de este ajuste. Los
+     ítems del medio no se tocan en ningún breakpoint (son ellos los que
+     separan una fila de la siguiente). */
+  .cart-item:first-child {
+    padding-top: 0;
+  }
+
+  .cart-item:last-child {
+    padding-bottom: 0;
+  }
+}
+
+/* checkout.blade.php (Entrega/Pago, steps 2 y 3): ese .container
+   (wire:key="checkout-flujo") vive ANIDADO dentro de .cart-container.container
+   (cart-component.blade.php -- wrapper compartido de las 3 etapas), y
+   ".container" ya le da su propio padding lateral a .cart-container por
+   fuera (16px por debajo de 575.98px vía la regla de arriba; el default de
+   Bootstrap, 12px/0.75rem, del resto de anchos hacia arriba) -- este de acá
+   adentro volvía a sumar el suyo propio encima en CUALQUIER ancho (bug
+   confirmado tanto en mobile como en web), así que a diferencia del resto de
+   ajustes de /carrito de esta sesión (esos si van solo en mobile, pedido
+   explícito) este va sin media query, parejo en los dos. [wire\:key=
+   "checkout-flujo"] apunta único a este container anidado en particular --
+   no toca ningún otro ".container" del sitio ni el .cart-container.container
+   de afuera. */
+[wire\:key="checkout-flujo"].container {
+  padding-left: 0;
+  padding-right: 0;
 }
 
 a {
@@ -537,7 +737,8 @@ a.more {
   background-color: #dee2e6;
 }
 
-.icon-close-btn i {
+.icon-close-btn i,
+.icon-close-btn .material-symbols-rounded {
   font-size: 16px;
   width: 16px;
   height: 16px;
@@ -1396,6 +1597,47 @@ textarea {
   width: 100%;
 }
 
+/* Banner del home en mobile: altura fija de 256px (no el calc(100vh - 75px)
+   de desktop, pensado para un hero a pantalla completa) -- el ancho sigue
+   en 100% (ya lo era arriba), acá solo se repite por claridad ya que este
+   bloque es el que rige en mobile. #heroCarousel no vive dentro de
+   ".container" (es hermano directo de @yield('content'), ver
+   welcome.blade.php), así que 100% ya es el ancho completo de la pantalla
+   sin necesitar el truco de full-bleed (100vw + margin-left:-50vw) que sí
+   hace falta en los sliders de producto que cuelgan de un .container.
+
+   border-radius + padding acá adentro (no en ".hero"/".hero.carousel" base,
+   arriba) a propósito -- pedido explícito de que la card redondeada con aire
+   alrededor sea SOLO para mobile; en desktop el hero se queda a pantalla
+   completa sin recortar, como antes.
+
+   El radio va en ".carousel-inner", NO en ".hero" -- error real de una
+   iteración anterior de esta regla: ".hero.carousel" tiene
+   "background: transparent !important" (ver arriba), así que redondear SU
+   propio border-box no recorta nada visible -- no hay ningún fondo pintado
+   ahí para cortar en las esquinas. Lo que se ve (.bg-zoom-effect,
+   .hero-overlay) vive dentro de ".carousel-item" > ".carousel-inner", que
+   por flujo normal ya queda inset por el padding de acá abajo -- pero sigue
+   siendo un rectángulo de esquinas cuadradas ahí adentro, flotando dentro
+   del box transparente de ".hero", a menos que ESE contenedor (el que
+   realmente pinta la foto) sea el que se redondea. ".carousel-inner" ya
+   trae "overflow: hidden" por defecto (Bootstrap, lo necesita para el
+   slide del carrusel), así que agregarle el border-radius alcanza: ese
+   overflow:hidden ya existente recorta .carousel-item/.bg-zoom-effect/
+   .hero-overlay contra la nueva forma redondeada, sin tocar esos hijos. */
+@media (max-width: 767.98px) {
+  .carousel-inner {
+    border-radius: var(--radius-md);
+  }
+
+  .hero.carousel {
+    height: 256px;
+    min-height: 256px;
+    width: 100%;
+    padding: var(--spacing-md) var(--spacing-md) !important;
+  }
+}
+
 .carousel-inner,
 .carousel-item {
   height: 100%;
@@ -1792,7 +2034,8 @@ textarea {
     min-width: 200px;
   }
 
-  .user-dropdown-menu .locale-dropdown-item i {
+  .user-dropdown-menu .locale-dropdown-item i,
+  .user-dropdown-menu .locale-dropdown-item .material-symbols-rounded {
     width: 16px;
     margin-right: 10px;
     text-align: center;
@@ -2417,7 +2660,8 @@ textarea {
   transition: background-color .15s ease, color .15s ease, border-color .15s ease;
 }
 
-.mobile-drawer-nav a i {
+.mobile-drawer-nav a i,
+.mobile-drawer-nav a .material-symbols-rounded {
   width: 20px;
   flex-shrink: 0;
   font-size: var(--icon-sm);
@@ -2441,7 +2685,8 @@ textarea {
   font-weight: 700;
 }
 
-.mobile-drawer-nav li.is-active a i {
+.mobile-drawer-nav li.is-active a i,
+.mobile-drawer-nav li.is-active a .material-symbols-rounded {
   color: var(--color-primary);
 }
 
@@ -2595,36 +2840,12 @@ a.category-hover-item.text-white:hover {
   opacity: 1;
 }
 
-/* Tarjetas de "Favoritos de la semana": mismo blanco puro + borde sutil que
-   ya usan las tarjetas de /tienda (.product-card-ui), para que se distingan
-   del fondo Snow del panel aunque ambos sean claros. */
-.mega-menu-fav-card {
-  background-color: var(--color-card-bg);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-xl);
-  overflow: hidden;
-  transition: border-color 0.2s ease;
-}
-
-.mega-menu-fav-card:hover {
-  border-color: var(--color-primary-hover);
-}
-
-/* La imagen no llega al borde inferior de la tarjeta (debajo va el card-body),
-   así que el overflow:hidden de .mega-menu-fav-card solo redondea sus 2 esquinas
-   superiores -- las 2 inferiores necesitan el radio puesto acá explícitamente. */
-.mega-menu-fav-card-image {
-  border-radius: var(--radius-xl);
-}
-
-/* Un pequeño efecto para que las imágenes de los productos hagan zoom al pasar el mouse */
-.transition-scale {
-  transition: transform 0.3s ease;
-}
-
-.card:hover .transition-scale {
-  transform: scale(1.05);
-}
+/* "Favoritos de la semana" del mega menú ahora usa <x-product-card> (ver
+   layouts/app.blade.php), la misma card de /tienda, sliders y detalle de
+   producto -- ya no tiene reglas propias acá (.mega-menu-fav-card /
+   .mega-menu-fav-card-image / .transition-scale se borraron con la card a
+   mano que reemplazaron; el look "blanco puro + borde sutil + hover Golden
+   Bronze" ahora sale de .product-card-ui). */
 
 /* Ajustes finos para los botones dentro del mega menú */
 .custom-dropdown-brown .btn-warning {
@@ -2773,6 +2994,173 @@ html.skeleton-loading .custom-navbar {
   #home-skeleton {
     transition: none;
   }
+}
+
+/* =========================================
+   Skeleton de página completa -- Tienda / Pedidos / Perfil
+   (versión genérica de "#home-skeleton" de arriba, para las otras 3
+   pantallas del bottom nav mobile). Mismas reglas de posicionamiento, pero
+   como CLASE compartida (no un id por página) para no repetir el bloque 3
+   veces -- "#home-skeleton" se deja tal cual, sin tocar, para no arriesgar
+   nada de lo que ya funciona en home. Ver "#tienda-skeleton"/
+   "#orders-skeleton"/"#profile-skeleton" en sus respectivas vistas
+   (tienda.blade.php, mis-pedidos.blade.php, profile.blade.php) y la sección
+   "1.6" de app.js, que las oculta al "load" igual que hace con el home.
+   ========================================= */
+.page-skeleton {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 15;
+  overflow: hidden;
+  background-color: var(--color-bg-cream);
+  transition: opacity 0.4s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-skeleton.page-skeleton--hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-skeleton {
+    transition: none;
+  }
+}
+
+/* =========================================
+   Pantalla /tienda — sidebar de filtros + heading
+   (movido acá desde un <style> que vivía dentro de
+   tienda.blade.php -- ver CLAUDE.md sobre no mezclar CSS en el HTML)
+   ========================================= */
+.filter-sidebar {
+  background-color: #fffdf9;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-subtle);
+}
+
+/* clamp() en vez de un 0.9rem fijo: en mobile, la sidebar de categorías pasa a
+   ocupar el ancho completo (col-lg-3 se apila arriba de col-lg-9) justo al lado
+   de una card de producto con texto mucho más chico -- sin achicarse un poco acá
+   también, el título de la sidebar se lee desproporcionadamente grande al lado
+   del resto de la pantalla. line-height explícito (no el 28px heredado de body,
+   ver ese comentario en style.css) -- mismo bug ya documentado en
+   .product-card-name un poco más abajo en este archivo. */
+.filter-title {
+  color: #2b170f;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: clamp(0.75rem, 3.2vw, 0.9rem);
+  line-height: 1.3;
+  letter-spacing: 1px;
+  margin-bottom: clamp(0.6rem, 2.4vw, 1rem);
+  padding-bottom: clamp(0.35rem, 1.4vw, 0.5rem);
+  border-bottom: 2px solid var(--color-primary);
+  display: inline-block;
+}
+
+/* Mismo motivo que .filter-title de arriba: line-height explícito (pisa el 28px
+   heredado de body) + font-size con clamp() en vez del tamaño del body sin tocar
+   (14px, pero con ese line-height de 28px cada fila se veía mucho más alta/grande
+   de lo que su propio texto necesita). */
+.category-link {
+  color: #555;
+  text-decoration: none;
+  display: block;
+  font-size: clamp(0.8rem, 3.4vw, 0.95rem);
+  line-height: 1.4;
+  padding: clamp(6px, 2vw, 8px) clamp(10px, 3vw, 12px);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--spacing-sm);
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.category-link:last-child {
+  margin-bottom: 0;
+}
+
+button.category-link {
+  border: none;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.category-link:hover,
+.category-link.active {
+  color: var(--color-primary);
+  font-weight: 600;
+  background-color: rgba(var(--color-primary-rgb), 0.07);
+}
+
+/* Conteo de resultados ("N resultados") arriba de la grilla -- reemplaza al
+   heading h5 (nombre de categoría/búsqueda) que había antes en esa fila, ver
+   tienda.blade.php. Gris suave a propósito: es metadata secundaria, no un
+   título -- por eso NO usa var(--color-text-main)/#2b170f como el resto de
+   textos "fuertes" de la pantalla. */
+.tienda-results-count {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+/* =========================================
+   Componente reusable: fila de categorías tipo "pill" con arrastre
+   (components/category-pills.blade.php) -- pensada para pantallas donde
+   se necesite un filtro de categorías horizontal (ej. mobile) en vez de la
+   sidebar vertical de arriba (.category-link). Ver ese Blade para el
+   porqué de "pdDragScroll" y por qué esta fila NO lleva scroll-snap.
+   ========================================= */
+.category-pill-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  /* Sin padding-right extra a propósito: ese aire "completaría" visualmente
+     el último pill contra el borde del contenedor en vez de dejarlo cortado
+     a la mitad -- la pista de "hay más categorías" depende de que el corte
+     quede pegado al borde real, no separado de él. */
+  padding: 0.25rem 0.25rem 0.5rem 0;
+  cursor: grab;
+}
+
+/* Mismo estado que ".pd-variant-grid--carousel.is-dragging" (buy box):
+   activo SOLO mientras se arrastra con el mouse -- ver "pdDragScroll" en
+   variant-picker.blade.php. */
+.category-pill-row.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* flex: 0 0 auto es lo que hace posible el corte del punto 2 de arriba --
+   sin esto, un flex row por default encoge los pills para que todos entren
+   en el ancho disponible, y nunca habría overflow que cortar. */
+.category-pill {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  color: #555;
+  background-color: rgba(var(--color-primary-rgb), 0.06);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  padding: 0.45rem 1.1rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.category-pill:hover,
+.category-pill.active {
+  color: #fff;
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
 }
 
 /* =========================================
@@ -3309,7 +3697,6 @@ html.skeleton-loading .custom-navbar {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: .68rem;
   cursor: pointer;
   flex-shrink: 0;
   transition: opacity 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
@@ -3706,10 +4093,471 @@ html.skeleton-loading .custom-navbar {
   right: 8px;
 }
 
-/* Dispositivos sin hover (touch): las flechas quedan siempre visibles */
+/* Dispositivos sin hover (touch): las flechas quedan siempre visibles.
+   Sigue aplicando tal cual en desktop/tablet con pantalla táctil (>=576px) --
+   el @media (max-width: 575.98px) de más abajo, que SÍ oculta las flechas del
+   todo en mobile (swipe-only, ver .product-card-carousel-dots), viene después
+   en el archivo y gana el empate de especificidad ahí donde ambos aplican a
+   la vez (un teléfono real: angosto Y sin hover). */
 @media (hover: none) {
   .card-carousel-arrow {
     opacity: 1;
+  }
+}
+
+/* Dots del carrusel de fotos -- señal pasiva de "hay más de 1 foto" para
+   mobile (swipe-only, sin flechas ahí, ver el @media más abajo). Ocultos acá
+   por default: en desktop/tablet el carrusel sigue navegándose con las
+   flechas de siempre, sin dots. */
+.product-card-carousel-dots {
+  display: none;
+}
+
+/* Círculo chico por default (como antes, pedido explícito) -- SOLO el
+   segmento activo (.is-active, justo abajo) se convierte en barra de
+   progreso, el resto se queda como círculo simple/estático, sin relleno
+   visible. position:relative + overflow:hidden: ancla y recorta el relleno
+   (.product-card-carousel-dot-fill, más abajo) sin que se salga del
+   segmento -- inofensivo en el círculo (el relleno mide lo mismo que él,
+   nunca se nota) y necesario en la barra. Regla única, SIN scope de contexto
+   (a diferencia de display:none->flex de arriba/abajo, que sí varía por
+   dónde se usa la card -- /tienda, sliders del home) -- la FORMA del
+   segmento es la misma en cualquier lugar donde termine mostrándose.
+   transition en width/height/border-radius: la animación de "círculo ->
+   barra" al activarse (y viceversa al desactivarse) es pareja, no un salto
+   brusco. */
+.product-card-carousel-dot {
+  position: relative;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.55);
+  overflow: hidden;
+  flex-shrink: 0;
+  transition: width 0.2s ease, height 0.2s ease, border-radius 0.2s ease;
+}
+
+/* Recién ACÁ se convierte en barra -- se rellena sola con el tiempo y avanza
+   a la siguiente foto al completarse, igual que las Stories de Instagram
+   (ver playProgress() en product-card.blade.php). El resto de los círculos
+   (antes/después del activo) no lleva esta clase, así que se quedan tal
+   cual -- ningún concepto de "ya visto" acá, mismo criterio simple que la
+   versión anterior (solo importa CUÁL está activo, no cuáles ya se vieron). */
+.product-card-carousel-dot.is-active {
+  width: 16px;
+  height: 3px;
+  border-radius: var(--radius-full);
+}
+
+/* Ancho 100% manejado por JS (playProgress()/pauseProgress(), ver
+   product-card.blade.php) -- "width" y "transition" se pisan ahí mismo con
+   estilo inline en cada frame relevante, acá solo el estado de arranque
+   antes de que Alpine termine de montar. Sobre un círculo (segmento NO
+   activo) este relleno mide lo mismo que el propio círculo -- invisible en
+   la práctica, no hace falta ocultarlo aparte. */
+.product-card-carousel-dot-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0%;
+  background-color: #fff;
+  border-radius: inherit;
+}
+
+/* =========================================================
+   Tarjeta de producto — layout HORIZONTAL en mobile chico,
+   scopeado a ".tienda-product-grid" (ver selectores abajo).
+
+   OJO: a pedido, /tienda ya NO usa esta clase (ver
+   tienda.blade.php) -- la grilla real de /tienda quedó con la
+   card VERTICAL de siempre en cualquier ancho, igual que el
+   resto de lugares que reusan <x-product-card> (slider
+   "Descubre lo nuevo" del home, "más opciones similares" del
+   detalle, mega menú). Este bloque se dejó tal cual (sin
+   borrar) por si hace falta este layout horizontal en otra
+   pantalla más adelante -- basta con agregarle la clase
+   "tienda-product-grid" al contenedor de esa grilla para que
+   vuelva a aplicar. Todo selector de acá abajo arranca con
+   ".tienda-product-grid " a propósito, ni uno suelto -- eso es
+   lo que mantiene el scope.
+
+   576px = mismo corte donde /tienda pasa de "col-12" (1 columna,
+   ancho completo) a "col-sm-6" (ver tienda.blade.php) -- por
+   debajo de ese corte la card ya ocupa el ancho completo angosto
+   del teléfono, que es exactamente el caso que pide layout
+   horizontal en vez de vertical. Desktop/tablet (>=576px) no toca
+   ninguna regla de acá, sigue con el layout vertical de siempre.
+
+   Ancho: sin max-width -- la card es 100% fluida al contenedor (el
+   propio w-100 que ya trae ".card" de Bootstrap alcanza), toma el
+   ancho real de la columna (col-12 de /tienda), sin techo propio.
+   --mobile-card-size sí usa clamp() (no un px fijo): controla el
+   LADO cuadrado de la imagen y, con él, el alto entero de la card
+   (ambos van atados al mismo valor porque la imagen es 1:1 y define
+   la altura de toda la fila) -- crece un poco entre 320px y ~490px de
+   viewport y se aplana en los extremos.
+
+   Todo lo que pisa un tamaño puesto inline por PHP (nameRowHeight,
+   product-price ya forzado con !important en su regla base) repite
+   !important acá para ganarle -- mismo patrón que la regla base de
+   .product-card-name un poco más arriba en este archivo. Los
+   selectores compuestos (ej. ".tienda-product-grid .product-card-row-price
+   .pd-discount-badge-m") no lo necesitan: ya le ganan en especificidad
+   a la clase sola.
+   ========================================================= */
+@media (max-width: 575.98px) {
+  .tienda-product-grid .product-card-ui {
+    /* +8px de piso (antes 130/158, ahora 138/166) -- el espacio de más que
+       le hizo falta a la fila "Desde" que se restauró más abajo
+       (.product-card-row-fromlabel), para productos con 2+ variantes de
+       precio distinto. Mismo criterio clamp() que antes, solo con el piso
+       corrido. */
+    --mobile-card-size: clamp(138px, calc(20vw + 68px), 166px);
+    flex-direction: row;
+    height: var(--mobile-card-size);
+    /* --radius-xl (24px, el de la vertical) se ve desproporcionado en una
+       card de ~138-166px de alto -- --radius-lg (16px) es el radio pensado
+       para superficies más chicas (mismo token que .filter-sidebar). */
+    border-radius: var(--radius-lg);
+  }
+
+  /* width/height explícitos (no flex-basis solo) -- así no dependemos de que
+     aspect-ratio:1/1 + stretch se resuelvan bien juntos en todos los
+     navegadores. Los 4 bordes redondeados (sin pisar nada acá salvo el
+     tamaño del radio, --radius-lg en vez del --radius-xl de la regla base --
+     ver el comentario de .product-card-ui de arriba, tienen que coincidir:
+     overflow:hidden de la card recorta CON su propio radio, así que si acá
+     quedara uno distinto se notaría un doble contorno en la esquina). */
+  .tienda-product-grid .product-card-image-wrap {
+    flex: 0 0 auto;
+    width: var(--mobile-card-size);
+    height: var(--mobile-card-size);
+    border-radius: var(--radius-lg);
+  }
+
+  .tienda-product-grid .product-card-badges {
+    top: clamp(5px, 1.6vw, 8px);
+    left: clamp(5px, 1.6vw, 8px);
+    right: clamp(5px, 1.6vw, 8px);
+  }
+
+  /* --mobile-add-inset: el MISMO valor para bottom y right (y, por construcción,
+     también para el margen izquierdo del pill expandido -- ver la cuenta abajo),
+     en vez de un 6px fijo copiado en las 2 propiedades. .product-card-add-circle
+     y .product-card-add-pill (adentro, ver style.css más arriba) son ambos
+     "position:absolute; top:0; right:0" DENTRO de este wrapper, del mismo ancho
+     que el pill (--pill-w, expuesto como variable inline en
+     product-add-circle.blade.php) -- así que el margen del pill contra el borde
+     IZQUIERDO de la imagen termina siendo "tamaño de imagen - right - pill-w".
+     Para que ese margen izquierdo salga IGUAL al de la derecha/abajo (pedido
+     explícito: mismo espacio a la derecha, abajo e izquierda cuando está
+     expandido), el inset tiene que ser exactamente la mitad del sobrante:
+     (tamaño de imagen - ancho del pill) / 2 -- no un número fijo adivinado,
+     porque el tamaño de imagen ya es responsivo (clamp de arriba). */
+  .tienda-product-grid .product-card-add {
+    --mobile-add-inset: calc((var(--mobile-card-size) - var(--pill-w)) / 2);
+    bottom: var(--mobile-add-inset);
+    right: var(--mobile-add-inset);
+  }
+
+  /* Mobile es swipe-only -- sin flechas, ni siquiera con touch (pisa el
+     opacity:1 de @media(hover:none) de más arriba: display:none no depende
+     de opacity, así que no hace falta !important, gana por venir después en
+     el archivo). El indicador de "hay más fotos" pasa a ser .product-card-carousel-dots
+     de acá abajo. */
+  .tienda-product-grid .card-carousel-arrow {
+    display: none;
+  }
+
+  /* display:flex acá (oculto por defecto en la regla base, fuera de este
+     media query) -- solo mobile tiene dots. Pegados al borde inferior de la
+     imagen: el botón "+"/pill ya reserva --mobile-add-inset de aire libre
+     justo ahí (ver .product-card-add arriba), así que los dots caben en esa
+     franja sin pisarlo. filter:drop-shadow en vez de un fondo propio detrás
+     de la fila -- sostiene el contraste contra cualquier foto (clara u
+     oscura) sin agregar una franja opaca sobre la imagen. pointer-events:none:
+     son una señal pasiva, no un control -- no deben robarle el gesto de
+     swipe al viewport que tienen debajo. */
+  .tienda-product-grid .product-card-carousel-dots {
+    display: flex;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 5px;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    z-index: 2;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+  }
+
+  /* Forma/tamaño del segmento (.product-card-carousel-dot/-fill) NO se repite
+     acá -- es una regla única, sin scope de contexto, ver más arriba (justo
+     después de ".product-card-carousel-dots {display:none}" base). Acá solo
+     el show/hide + posicionamiento del RIEL completo (.product-card-carousel-dots),
+     que sí varía por contexto. */
+
+  /* Mismo criterio que ".tienda-product-grid .card-carousel-arrow" de arriba
+     -- mobile es swipe-only, sin flechas -- pero acá para las cards
+     VERTICALES de los sliders "Descubre lo nuevo" (<x-slider>) y "Te podría
+     interesar" (<x-slider-recommended>, ver slider.blade.php/
+     slider-recommended.blade.php): ninguna de las 2 usa ".tienda-product-grid"
+     ni ".tienda-mobile-2col" (esas son la card horizontal de /tienda, que hoy
+     ni siquiera está en uso -- ver el comentario grande más arriba), así que
+     sin este bloque las flechas se quedaban visibles en mobile en estas 2
+     secciones (bug reportado) mientras que en /tienda ya se ocultaban.
+     ".slider-item" es el wrapper que ambos componentes ponen alrededor de
+     cada <x-product-card> (mismo nombre de clase en los 2 archivos), así que
+     un solo selector cubre las 2 secciones sin duplicar la regla. */
+  .slider-item .card-carousel-arrow {
+    display: none;
+  }
+
+  .slider-item .product-card-carousel-dots {
+    display: flex;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 5px;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    z-index: 2;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+  }
+
+  /* Mismo criterio que la nota de ".tienda-product-grid" más arriba: forma/
+     tamaño del segmento ya está resuelto en la regla única, sin scope. */
+
+  /* min-width:0 -- sin esto un hijo flex no se achica por debajo del ancho
+     de su contenido (un nombre largo empujaría la card más allá del ancho
+     real de su columna). justify-content:center reparte cualquier aire
+     sobrante entre los 3 bloques en vez de dejarlo pegado abajo, para que
+     no se vea "flotando" arriba de la fila cuando el producto no tiene
+     precio tachado. */
+  .tienda-product-grid .product-card-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+    gap: clamp(4px, 1.6vw, 7px);
+    padding: clamp(8px, 2.6vw, 12px) clamp(10px, 3.2vw, 14px) !important;
+    overflow: hidden;
+  }
+
+  .tienda-product-grid .product-card-row-brand {
+    height: clamp(12px, 3vw, 14px) !important;
+  }
+
+  .tienda-product-grid .product-card-brand {
+    font-size: clamp(0.6rem, 2.6vw, 0.68rem) !important;
+    letter-spacing: 0.6px;
+  }
+
+  /* 2 líneas (igual que la vertical). height calculado para 2 líneas al
+     font-size de acá (clamp * 1.25 de line-height * 2 líneas), no el
+     nameRowHeight que llega inline desde PHP (pensado para el font-size
+     más grande de la vertical). */
+  .tienda-product-grid .product-card-name {
+    font-size: clamp(0.78rem, 3.4vw, 0.88rem) !important;
+    height: clamp(32px, 9vw, 38px) !important;
+    line-height: 1.25;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  /* "Desde" (productos con 2+ variantes de precio distinto, ver
+     Product::catalogPriceInfo() -- $priceInfo['from']) -- igual que la
+     vertical. Sin tocar el Blade no hay forma de ocultar SOLO la fila
+     vacía (el &nbsp; de product-info-block.blade.php) -- reserva la misma
+     altura chica en TODAS las cards, con o sin "Desde" real, igual que ya
+     hace la vertical (ver el comentario de product-info-block.blade.php
+     sobre por qué el &nbsp; se mantiene: evita que la fila de precio salte
+     de alto entre cards con/sin el label). El +8px de piso de
+     --mobile-card-size (ver .product-card-ui arriba) es justo el espacio
+     que esta fila necesita. */
+  .tienda-product-grid .product-card-row-fromlabel {
+    height: clamp(11px, 2.8vw, 13px);
+  }
+
+  .tienda-product-grid .product-card-from-label {
+    font-size: clamp(0.6rem, 2.4vw, 0.68rem);
+    line-height: 1.3;
+  }
+
+  .tienda-product-grid .product-price {
+    font-size: clamp(0.9rem, 3.8vw, 1.05rem) !important;
+  }
+
+  .tienda-product-grid .product-card-row-price .pd-discount-badge-m {
+    height: clamp(16px, 4vw, 19px);
+    padding: 0 clamp(5px, 1.6vw, 7px);
+    font-size: clamp(0.58rem, 2.2vw, 0.65rem);
+  }
+
+  .tienda-product-grid .product-card-row-oldprice {
+    height: clamp(13px, 3.2vw, 15px) !important;
+  }
+
+  .tienda-product-grid .product-card-old-price {
+    font-size: clamp(0.62rem, 2.4vw, 0.7rem);
+  }
+
+  .tienda-product-grid .product-card-row-infobadges {
+    min-height: clamp(16px, 4vw, 19px);
+  }
+
+  .tienda-product-grid .product-card-row-infobadges .pd-badge {
+    height: clamp(15px, 3.6vw, 18px);
+    padding: 0 clamp(5px, 1.6vw, 7px);
+    font-size: clamp(0.58rem, 2.2vw, 0.65rem);
+  }
+}
+
+/* =========================================================
+   Tarjeta de producto — 2 por fila en mobile chico, SOLO dentro
+   de la grilla de /tienda (.tienda-mobile-2col, ver
+   tienda.blade.php). Sigue siendo la card VERTICAL de siempre
+   (mismo <x-product-card>, mismo markup) -- este scope es
+   DISTINTO al de ".tienda-product-grid" de arriba (ese es el
+   layout HORIZONTAL que se dejó sin usar, no confundir los dos:
+   nombres a propósito sin ningún prefijo en común). Acá solo se
+   afinan tamaños (radios, padding, fuentes, badges) para que la
+   card se vea equilibrada en la columna angosta que le toca
+   cuando hay 2 por fila en vez de 1 en un teléfono chico -- no
+   se toca flex-direction ni el tamaño de la imagen: la imagen
+   sigue fluida al 100% de su columna (aspect-ratio:1/1 de la
+   regla base ya alcanza), no necesita un --mobile-card-size
+   fijo como el layout horizontal (ese sí lo necesitaba: ahí la
+   imagen es un cuadrado DENTRO de una fila, acá la imagen ES la
+   fila de arriba, mismo comportamiento fluido de siempre).
+
+   576px = mismo corte que el resto de /tienda: por debajo, la
+   columna pasa a ser "col-6" desde el arranque (antes recién a
+   partir de 576px, vía "col-sm-6") -- ese es justo el rango
+   donde la card queda más angosta (2 por fila en ~320-375px de
+   ancho de pantalla) y necesita textos/padding más chicos que
+   el tamaño "compact" pensado para las columnas de escritorio/
+   tablet (col-md-4/col-lg-3). De 576px en adelante la card
+   sigue en "col-6" (2 por fila) hasta 767px, pero con columnas
+   ya bastante más anchas -- ahí el tamaño "compact" de siempre
+   (sin ninguna regla de acá) ya se ve equilibrado, es el mismo
+   rango que antes de este cambio ya mostraba 2 por fila.
+
+   Valores de clamp() iguales a los que ya usa ".tienda-product-
+   grid" de arriba para brand/name/price/oldprice/badges -- son
+   los mismos componentes (.product-card-brand, .pd-badge, etc)
+   afinados una vez para "card chica de mobile", no hace falta
+   reinventarlos acá. Insets de badges/botón "+" con el mismo
+   clamp(5px, 1.6vw, 8px) que las esquinas de arriba en vez del
+   margen simétrico más elaborado del layout horizontal (ese
+   calculaba el margen izquierdo del pill expandido contra un
+   --mobile-card-size fijo que acá no existe -- no hacía falta
+   para esta card, el pedido acá era solo el balance de tamaños,
+   no ese detalle puntual del pill). */
+@media (max-width: 575.98px) {
+  .tienda-mobile-2col .product-card-ui {
+    border-radius: var(--radius-lg);
+  }
+
+  .tienda-mobile-2col .product-card-image-wrap {
+    border-radius: var(--radius-lg);
+  }
+
+  .tienda-mobile-2col .product-card-badges {
+    top: clamp(5px, 1.6vw, 8px);
+    left: clamp(5px, 1.6vw, 8px);
+    right: clamp(5px, 1.6vw, 8px);
+  }
+
+  .tienda-mobile-2col .product-card-add {
+    bottom: clamp(5px, 1.6vw, 8px);
+    right: clamp(5px, 1.6vw, 8px);
+  }
+
+  /* Mismo criterio que ".tienda-product-grid .card-carousel-arrow" de
+     arriba: mobile es swipe-only, sin flechas -- acá los dots (abajo)
+     son la única señal de "hay más fotos". */
+  .tienda-mobile-2col .card-carousel-arrow {
+    display: none;
+  }
+
+  .tienda-mobile-2col .product-card-carousel-dots {
+    display: flex;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 5px;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    z-index: 2;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+  }
+
+  /* Mismo criterio que la nota de ".tienda-product-grid" más arriba: forma/
+     tamaño del segmento ya está resuelto en la regla única, sin scope. */
+
+  .tienda-mobile-2col .product-card-body {
+    gap: clamp(4px, 1.6vw, 7px);
+    padding: clamp(8px, 2.6vw, 12px) clamp(10px, 3.2vw, 14px) !important;
+  }
+
+  .tienda-mobile-2col .product-card-row-brand {
+    height: clamp(12px, 3vw, 14px) !important;
+  }
+
+  .tienda-mobile-2col .product-card-brand {
+    font-size: clamp(0.6rem, 2.6vw, 0.68rem) !important;
+    letter-spacing: 0.6px;
+  }
+
+  .tienda-mobile-2col .product-card-name {
+    font-size: clamp(0.78rem, 3.4vw, 0.88rem) !important;
+    height: clamp(32px, 9vw, 38px) !important;
+    line-height: 1.25;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .tienda-mobile-2col .product-card-row-fromlabel {
+    height: clamp(11px, 2.8vw, 13px);
+  }
+
+  .tienda-mobile-2col .product-card-from-label {
+    font-size: clamp(0.6rem, 2.4vw, 0.68rem);
+    line-height: 1.3;
+  }
+
+  .tienda-mobile-2col .product-price {
+    font-size: clamp(0.9rem, 3.8vw, 1.05rem) !important;
+  }
+
+  .tienda-mobile-2col .product-card-row-price .pd-discount-badge-m {
+    height: clamp(16px, 4vw, 19px);
+    padding: 0 clamp(5px, 1.6vw, 7px);
+    font-size: clamp(0.58rem, 2.2vw, 0.65rem);
+  }
+
+  .tienda-mobile-2col .product-card-row-oldprice {
+    height: clamp(13px, 3.2vw, 15px) !important;
+  }
+
+  .tienda-mobile-2col .product-card-old-price {
+    font-size: clamp(0.62rem, 2.4vw, 0.7rem);
+  }
+
+  .tienda-mobile-2col .product-card-row-infobadges {
+    min-height: clamp(16px, 4vw, 19px);
+  }
+
+  .tienda-mobile-2col .product-card-row-infobadges .pd-badge {
+    height: clamp(15px, 3.6vw, 18px);
+    padding: 0 clamp(5px, 1.6vw, 7px);
+    font-size: clamp(0.58rem, 2.2vw, 0.65rem);
   }
 }
 
@@ -4155,7 +5003,7 @@ html.skeleton-loading .custom-navbar {
    .trust-icon/.testimonial-stars (FILL 1). opsz 20 porque acá el ícono se ve
    chico (18px dentro de un botón de 34px); usar el opsz 48 de esas otras
    reglas se ve borroso/desproporcionado a este tamaño. */
-.story-viewer-playpause .material-symbols-outlined {
+.story-viewer-playpause .material-symbols-rounded {
   font-size: 18px;
   font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
 }
@@ -4419,6 +5267,85 @@ html.story-viewer-locked body {
   .tns-product-slider:not(.tns-slider)>.slider-item,
   .lista-productos-estatica:not(.tns-slider)>.slider-item {
     width: 20%;
+  }
+}
+
+/* =========================================================
+   Carrusel "Descubre lo nuevo" (home, <x-slider>, ver welcome.blade.php)
+   Y carrusel "Te podría interesar" (carrito/detalle de producto,
+   <x-slider-recommended>, ver slider-recommended.blade.php) en mobile --
+   ambos comparten el mismo tratamiento porque piden el mismo layout: la
+   card activa siempre queda COMPLETA y centrada en el viewport (imagen,
+   nombre y precio enteros, nunca solo un fragmento), con un asomo
+   simétrico (mismo ancho a ambos lados) de las cards vecinas como pista
+   de que se puede seguir deslizando. El ancho de la card y el tamaño del
+   asomo NO se fuerzan acá por CSS -- eso vive en la config de tns() de
+   cada componente (app.js para ".tns-product-slider"; el x-init inline
+   de slider-recommended.blade.php para ".lista-productos-estatica"):
+   items:1, center:true, edgePadding, gutter:0 como opciones base,
+   revertidas a partir del breakpoint 576px -- porque center+edgePadding
+   necesitan que tiny-slider sea el dueño único del cálculo de
+   ancho/offset de cada slide para que el snap al soltar el swipe (la
+   MISMA mecánica de siempre, sin tocarla) caiga siempre perfecto en el
+   centro -- un ancho forzado acá por CSS competiría con ese cálculo y
+   podría desalinear el snap.
+
+   .slider-wrapper full-bleed: ".container" trae 16px de padding lateral
+   en mobile a propósito (ver la regla ".container" más arriba en este
+   archivo, ~línea 207 -- es el margen contra el borde de pantalla de
+   TODO el sitio, no se toca acá). Ese padding + el px-1 propio de
+   ".slider-wrapper" le restaban ancho al viewport que mide tiny-slider
+   para el carrusel, recortando el asomo de las cards vecinas más de lo
+   necesario. El truco de "left:50%; margin-left:-50vw" saca el wrapper
+   del padding de su .container padre sin tocar la regla global (el
+   título de arriba, en su propio div hermano dentro del mismo
+   .container, sigue con su padding de siempre) -- funciona sin importar
+   cuánto sea ese padding, no hace falta duplicar el valor acá. Solo en
+   este breakpoint: en desktop/tablet el wrapper sigue dentro de
+   .container como siempre. Esta regla ya cubre ambos carruseles porque
+   ".product-slider-section .slider-wrapper" es la envoltura común de los
+   dos, no hace falta duplicarla por selector de slider. */
+@media (max-width: 575.98px) {
+  .product-slider-section .slider-wrapper {
+    width: 100vw;
+    left: 50%;
+    margin-left: -50vw;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  /* !important acá porque .slider-item también trae la clase Bootstrap ".p-3"
+     (padding:1rem/16px), que en esta versión de Bootstrap es !important --
+     sin esto la regla de abajo perdía en cascada y el padding real seguía
+     siendo 16px sin que se notara en el navegador (confirmado inspeccionando
+     el padding computado real, no solo leyendo el CSS fuente). Esos 16px de
+     sobra por lado eran justo lo que se comía la mayor parte del asomo de
+     las cards vecinas calculado por edgePadding en app.js / en el x-init de
+     slider-recommended.blade.php. */
+  .tns-product-slider>.slider-item,
+  .lista-productos-estatica>.slider-item {
+    padding: 0.4rem !important;
+  }
+
+  .tns-product-slider .product-card-body,
+  .lista-productos-estatica .product-card-body {
+    padding: clamp(10px, 3.2vw, 14px) !important;
+  }
+
+  .tns-product-slider .product-card-brand,
+  .lista-productos-estatica .product-card-brand {
+    font-size: clamp(0.62rem, 2.6vw, 0.7rem);
+  }
+
+  .tns-product-slider .product-card-name,
+  .lista-productos-estatica .product-card-name {
+    font-size: clamp(0.82rem, 3.4vw, 0.92rem) !important;
+    height: clamp(34px, 9vw, 39px) !important;
+  }
+
+  .tns-product-slider .product-price,
+  .lista-productos-estatica .product-price {
+    font-size: clamp(0.95rem, 3.8vw, 1.05rem) !important;
   }
 }
 
@@ -4728,6 +5655,23 @@ html.story-viewer-locked body {
   scrollbar-width: none;
 }
 
+/* Miniaturas del PDP en MOBILE -- pedido explícito: cajas fijas de 80x80,
+   en fila horizontal debajo de la imagen principal (".flex-column-reverse"
+   del wrap exterior ya las deja debajo, ver product-detail.blade.php),
+   arrastrables con el mouse cuando no entran todas en el ancho de pantalla.
+   Antes ".pd-thumb-wrap" no tenía flex-basis fijo acá (solo el "width:100%"
+   base de arriba), así que con 4+ fotos el navegador las achicaba a todas
+   para que entraran en la fila en vez de dejarlas overflow -- nunca había
+   contenido real para arrastrar. flex: 0 0 80px fija el tamaño (no
+   crece/encoge) para que la fila overflowee de verdad apenas no entran todas,
+   igual que ".pd-thumb-wrap" ya hace en desktop (arriba) pero con un ancho
+   fijo en vez de calculado, porque acá el pedido es 80x80 exacto, no "vista
+   parcial" de la próxima miniatura. scroll-snap-type x SÍ se usa acá (a
+   diferencia de ".category-pill-row", que lo evita a propósito para dejar el
+   último pill cortado a la mitad) porque estas son cajas de tamaño uniforme,
+   no texto de ancho variable -- el snap solo evita que quede a mitad de una
+   miniatura al soltar, sin tapar ninguna pista de overflow (la fila ya deja
+   ver el borde de la miniatura siguiente). */
 @media (max-width: 767px) {
   .product-gallery-main {
     height: 350px;
@@ -4737,6 +5681,23 @@ html.story-viewer-locked body {
   .product-thumbnails {
     max-width: 100% !important;
     max-height: none !important;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    cursor: grab;
+  }
+
+  .product-thumbnails.is-dragging {
+    scroll-snap-type: none;
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  .pd-thumb-wrap {
+    width: 80px;
+    height: 80px;
+    flex: 0 0 80px;
+    scroll-snap-align: start;
   }
 }
 
@@ -5262,6 +6223,22 @@ html.story-viewer-locked body {
   cursor: not-allowed;
 }
 
+/* Spinner del botón "Cargar más" de /tienda (.pd-btn-outline, fondo
+   transparente) -- reusa el mismo @keyframes que .product-card-add-spinner
+   (ver más arriba en este archivo) pero con SU PROPIO color: ese otro vive
+   sobre un fondo sólido (círculo "+" verde) y su aro es blanco -- acá,
+   contra el fondo transparente/blanco de .pd-btn-outline, un aro blanco
+   sería invisible, así que usa el color de marca en su lugar. */
+.tienda-load-more-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--color-primary-rgb), 0.3);
+  border-top-color: var(--color-primary);
+  animation: product-card-add-spin 0.7s linear infinite;
+}
+
 /* --- Tarjetas de productos relacionados --- */
 .related-card {
   transition: transform 0.3s ease, box-shadow 0.3s ease;
@@ -5300,7 +6277,7 @@ html.story-viewer-locked body {
   border-color: var(--color-primary) !important;
 }
 
-.btn-outline-secondary:hover .material-symbols-outlined {
+.btn-outline-secondary:hover .material-symbols-rounded {
   color: var(--color-primary) !important;
 }
 
@@ -5806,6 +6783,121 @@ html.story-viewer-locked body {
   color: #7a5b00;
 }
 
+/* =========================================================
+   /carrito (Step 1) en mobile: orden real de los bloques.
+
+   En desktop hay 2 filas Bootstrap separadas (.cart-titles-row y
+   .cart-content-row, ver cart-component.blade.php) que comparten el mismo
+   split col-lg-7/col-lg-5 para que los 2 títulos ("Carrito de compras" /
+   "Resumen de compra") queden alineados horizontalmente entre sí, y los 2
+   recuadros (lista de ítems / resumen) igual en la fila de abajo. Bootstrap
+   solo apila columnas por debajo de "lg" (992px) DENTRO de cada fila por
+   separado -- así que en mobile el orden real terminaba siendo título1,
+   título2, ítems, resumen: "Resumen de compra" quedaba pegado arriba de la
+   lista de ítems, no de su propio recuadro (bug reportado, capturado en
+   screenshot).
+
+   Fix sin tocar el markup/Alpine de cada bloque ni el layout desktop (nada
+   de esto entra al media query de abajo -- en lg+ .cart-titles-row/
+   .cart-content-row siguen siendo un .row normal): display:contents "las
+   desarma" -- sus columnas pasan a ser hijas DIRECTAS de .cart-real-content
+   (ahora flex-column), y "order" las reordena ahí: título1, ítems, título2,
+   resumen.
+
+   padding vertical en las 5 secciones apiladas (título Carrito / lista de
+   ítems / título Resumen / recuadro Resumen / slider "Te podría interesar"):
+   cambia según la posición -- lado que linda con OTRA sección (abajo de la
+   primera, los 2 lados de las 3 intermedias, arriba de la última) es 8px
+   (--spacing-sm); lado que linda con el borde de la PÁGINA (arriba de la
+   primera, abajo de la última) es 16px (--spacing-md) -- así 2 secciones
+   consecutivas suman siempre 16px de aire entre sí (8+8), el mismo valor
+   que separa a la primera/última del borde de la página, sin necesitar un
+   "gap" aparte en .cart-real-content.
+
+   El lateral de estas 4 columnas se resetea a 0, NO a --spacing-md: los
+   16px laterales ya los pone ".cart-container.container" más arriba en el
+   árbol (envuelve TODO /carrito, ver @media (max-width: 575.98px)
+   .container en este mismo archivo) -- ponerles acá otros 16px encima
+   duplicaba el inset a 32px por lado (bug reportado, primera versión de
+   este bloque). El 0 sigue siendo necesario igual: es lo que cancela el
+   padding lateral que Bootstrap le da a estas columnas por el gutter (g-5)
+   del .row del que "salieron" con display:contents. Mismo motivo para el
+   margin-top: era el gutter-y de Bootstrap para cuando 2 columnas
+   "wrappean" dentro del MISMO .row, ya no aplica. ".product-slider-section"
+   (el slider de recomendados, "Te podría interesar" -- hijo directo de
+   .cart-real-content, después de las 2 filas) necesita su propio order
+   explícito: sin él quedaba en order:0 por default junto con el aviso de
+   huérfanos (orphanNotice) y saltaba al principio de la página en vez de
+   quedarse al final. Su padding lateral NO se toca (a diferencia de las 4
+   columnas de arriba): el padding inline de ese componente
+   (var(--space-lg) 0, ver slider-recommended.blade.php) ya trae 0 a los
+   lados, así que combinado con el inset de .cart-container ya da 16px sin
+   pisar nada -- solo su vertical necesita !important, para ganarle a ese
+   padding inline. */
+@media (max-width: 991.98px) {
+  .cart-real-content {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cart-titles-row,
+  .cart-content-row {
+    display: contents;
+  }
+
+  .cart-real-content .cart-col-title-items,
+  .cart-real-content .cart-col-title-summary,
+  .cart-real-content .cart-col-items,
+  .cart-real-content .cart-col-summary {
+    /* 0 y no --spacing-md: los 16px laterales de la consigna ya los pone
+       ".cart-container.container" (ver @media (max-width: 575.98px)
+       .container en style.css), que envuelve TODO /carrito -- ponerle acá
+       otros 16px encima duplicaba el inset a 32px por lado (bug reportado).
+       Esto sigue siendo necesario igual: es lo que cancela el padding
+       lateral que Bootstrap le da a estas columnas por el gutter (g-5) del
+       .row del que "salieron" con display:contents (ver el comentario largo
+       de arriba). */
+    padding-left: 0;
+    padding-right: 0;
+    margin-top: 0;
+  }
+
+  .cart-col-title-items {
+    order: 1;
+    padding-top: var(--spacing-md);
+    padding-bottom: var(--spacing-sm);
+  }
+
+  .cart-col-items {
+    order: 2;
+    padding-top: var(--spacing-sm);
+    padding-bottom: var(--spacing-sm);
+  }
+
+  .cart-col-title-summary {
+    order: 3;
+    padding-top: var(--spacing-sm);
+    padding-bottom: var(--spacing-sm);
+  }
+
+  .cart-col-summary {
+    order: 4;
+    padding-top: var(--spacing-sm);
+    padding-bottom: var(--spacing-sm);
+  }
+
+  .cart-real-content > .product-slider-section {
+    order: 5;
+    /* Los laterales NO se tocan: el padding inline de este componente
+       (var(--space-lg) 0, ver slider-recommended.blade.php) ya trae 0 a los
+       lados -- entre eso y el inset de .cart-container ya queda en 16px,
+       sin pisar nada. Solo el vertical necesita !important (gana la pelea
+       de especificidad contra ese padding inline). */
+    padding-top: var(--spacing-sm) !important;
+    padding-bottom: var(--spacing-md) !important;
+  }
+}
+
 /* Fila de producto sin stock ('out', chequeo suave de /carrito -- ver
    CartComponent::$stockIssues) -- toda la fila se ve apagada: nombre y precio
    a media opacidad (no son enlaces, así que "deshabilitar" acá es puramente
@@ -5836,23 +6928,13 @@ html.story-viewer-locked body {
   pointer-events: none;
 }
 
-/* Fusiona la columna de info con el espacio que el selector de cantidad
-   dejó libre al no renderizarse (ver cart-component.blade.php -- filas
-   'out' ya no pasan por <x-cart-qty-pill>, ni siquiera oculto). La regla
-   base .cart-item-actions { flex: 0 0 260px; } (bloque style inline de
-   cart-component.blade.php, mismo breakpoint) le da un ancho FIJO a esta
-   columna sin importar su contenido -- acá se anula ESE ancho fijo para que
-   se ajuste sola a su único hijo real (.cart-item-price-actions, ~200px)
-   en vez de seguir reservando 260px con un hueco vacío adentro. Gana por
-   especificidad (dos clases vs. una), sin importar que esté en un archivo
-   que carga antes que ese <style> inline. .cart-item-info (flex: 1 1 0, ver
-   ese mismo bloque) absorbe automáticamente todo lo que esta columna deja
-   de ocupar -- no hace falta tocar su regla, es la naturaleza de flex-grow. */
-@media (min-width: 768px) {
-  .cart-item-out-of-stock .cart-item-actions {
-    flex: 0 0 auto;
-  }
-}
+/* NOTA: acá vivía un override para filas 'out' que anulaba un ancho fijo de
+   .cart-item-actions (era flex: 0 0 260px porque esa columna cargaba
+   qty+precio+tacho juntos). Ya no aplica: el selector de cantidad se movió a
+   .cart-item-info-inner (junto al nombre, mismo shape que .cart-drawer-item
+   del drawer -- ver cart-component.blade.php) y .cart-item-actions dejó de
+   tener ancho fijo -- ahora se ajusta sola a su contenido (precio + tacho)
+   en toda fila, con o sin stock, sin necesitar este caso especial. */
 
 /* Efecto de Desvanecimiento (Fade-Out) + Recálculo Post-Animación al hacer
    clic en el tacho de eliminar de una fila -- mismo criterio que ya usa
@@ -6055,36 +7137,39 @@ html.story-viewer-locked body {
 }
 
 /* Único dueño del padding-left que alinea el título, "Envío gratis", la
-   alerta de stock y "Avisarme" contra el mismo borde izquierdo (ver
-   cart-component.blade.php -- antes cada hermano de <x-product-info-block>
-   tenía que copiar este mismo "1rem" a mano en su propia regla; la alerta y
-   "Avisarme" nunca lo tuvieron y nacían corridos hacia la izquierda respecto
-   al título). .cart-item-info .product-card-body (inline en
-   cart-component.blade.php) ya NO trae su propio padding-left -- lo haría
-   dos veces. */
+   alerta de stock, "Avisarme" y el selector de cantidad contra el mismo
+   borde izquierdo (ver cart-component.blade.php -- antes cada hermano de
+   <x-product-info-block> tenía que copiar este mismo "1rem" a mano en su
+   propia regla; la alerta y "Avisarme" nunca lo tuvieron y nacían corridos
+   hacia la izquierda respecto al título). .cart-item-info .product-card-body
+   (inline en cart-component.blade.php) ya NO trae su propio padding-left --
+   lo haría dos veces. */
 .cart-item-info-inner {
-  padding-left: 1rem;
+  padding-left: var(--spacing-sm);
 }
 
-/* Contenedor único para precio + tacho de eliminar dentro de .cart-item-actions
-   (ver cart-component.blade.php). min-width fijo que ya contempla el ancho del
-   badge rojo de descuento (<x-discount-badge>, ~50px) + el precio (~90px en el
-   peor caso, ej. "S/ 1,234.00") + su gap-1 (4px) + el gap-4 (24px) hacia el
-   tacho + el tacho mismo (35px) -- así, sea que el badge esté presente o no en
-   esta fila puntual, el bloque siempre ocupa el mismo ancho. flex-shrink: 0
-   evita que se comprima si el contenido real se acerca al límite. Esto es lo
-   que evita que el badge empuje al selector de cantidad (hermano flex a la
-   izquierda dentro de .cart-item-actions, anclado por su propio
-   justify-content-between) hacia la izquierda. justify-content-between PROPIO
-   (no el heredado de .cart-item-actions) mantiene el tacho siempre pegado al
-   borde derecho de ESTE bloque, no del row completo. */
-.cart-item-price-actions {
-  min-width: 200px;
-  flex-shrink: 0;
+/* Selector de cantidad: mismo shape que .cart-drawer-item del drawer -- vive
+   junto al nombre/variante en vez de al lado del precio (ver el blade y el
+   comentario largo del <style> inline de cart-component.blade.php sobre por
+   qué se movió). margin-top (no gap en .cart-item-info-inner, que no es
+   flex) -- cualquiera sea el hermano que quede justo encima (el nombre solo,
+   o la alerta de stock cuando existe -- "Envío gratis" ya no es uno de esos
+   hermanos posibles, se movió superpuesto sobre la foto), este margin le da
+   su propio espacio sin depender de cuál sea. Sigue aplicando igual aunque el
+   pill ahora viva un nivel más adentro (.cart-item-mobile-price-row, ver el
+   blade) -- selector descendiente, no de hijo directo. */
+.cart-item-info-inner .cart-qty-pill {
+  margin-top: var(--spacing-sm);
 }
 
+/* .cart-item-price-actions (el wrapper que antes agrupaba precio+tacho
+   dentro de .cart-item-actions) ya no existe en el markup -- con el selector
+   de cantidad afuera (ver arriba), .cart-item-actions quedó con un solo
+   trabajo (tacho + precio, ver el <style> inline: flex-direction:column +
+   justify-content:space-between) y no necesita ancho fijo ni un contenedor
+   intermedio, así que ninguno de los 2 hace falta. */
 .cart-item-price-block {
-  min-width: 80px;
+  min-width: 0;
 }
 
 /* Etiqueta del Temporizador del hard lock de inventario -- activo desde
@@ -6421,5 +7506,600 @@ html.story-viewer-locked body {
   .toast-title,
   .toast-description {
     font-size: var(--text-xs);
+  }
+}
+
+/* ==========================================================================
+   Bottom Navigation Bar (mobile) -- ver resources/views/components/bottom-nav.blade.php.
+   Píldora flotante blanca (fondo claro, como el modelo de referencia), con
+   el ítem activo resaltado en un verde TENUE de marca (--color-primary-light,
+   no el Stormy Teal sólido -- ver .is-active más abajo) con ícono+label CON
+   RELLENO (icon-*-solid.blade.php), sin salir de los 3 colores de la paleta
+   única del sitio. Centrada de forma explícita (left:50% + translate, no
+   left/right simétricos) y con max-width, para que en ningún ancho de
+   pantalla quede pegada o "chocando" contra los bordes del viewport. Solo
+   el ítem activo lleva label visible -- los otros 3 son solo ícono (de trazo).
+   Oculta en md+ vía la utilidad "d-md-none" de Bootstrap puesta en el propio
+   <nav> del componente (mismo mecanismo que .mobile-drawer-nav/
+   .mobile-topbar-row2 de arriba), así que acá no hace falta ningún
+   "@media (min-width: ...)" para esconderla -- ya no existe en el DOM
+   renderizado desde ese breakpoint hacia arriba.
+   ========================================================================== */
+
+.mobile-bottom-nav {
+  position: fixed;
+  left: 50%;
+  bottom: var(--bottom-nav-offset);
+  width: calc(100% - (var(--bottom-nav-offset) * 2));
+  max-width: 360px;
+  /* Tope de ancho: en pantallas más anchas (tablets en portrait, phablets)
+     evita que la píldora se estire de punta a punta -- se queda compacta y
+     centrada, más parecida al modelo de referencia. */
+  transform: translate3d(-50%, calc(-1 * var(--bottom-nav-vv-offset, 0px)), 0);
+  /* translate3d (no translateX): centra horizontalmente Y de paso fuerza a
+     que el navegador le dé su propia capa de composición (GPU) a esta barra.
+     Sin esto, en iOS Safari un elemento position:fixed puede "temblar"/
+     desfasarse un frame durante el scroll con inercia (más notorio con
+     overflow-x:hidden en body/html, ver la regla de arriba) -- translate3d
+     es el workaround estándar para eso, y acá no cuesta nada extra porque ya
+     necesitábamos un transform para centrar.
+
+     --bottom-nav-vv-offset (default 0px, declarado en el ":root" del inicio
+     del archivo -- ver el bloque de tokens del Bottom Navigation Bar): la
+     mueve hacia arriba justo lo que la barra de direcciones/toolbar del
+     navegador mobile le está robando al viewport visible en ESE instante --
+     "position:fixed;bottom:X" se calcula contra el LAYOUT viewport, no
+     contra lo que el usuario ve en pantalla, y ese layout viewport cambia de
+     alto cuando la toolbar se colapsa/reaparece al scrollear. Sin esto, la
+     píldora "saltaba" de posición justo en ese instante (subía al bajar el
+     scroll, bajaba al subir). La variable la actualiza JS en tiempo real --
+     ver la sección "7." de public/js/app.js. */
+  z-index: 1030;
+  /* Por debajo del overlay/panel del drawer (1040/1041, ver arriba) -- así el
+     drawer (que cubre top:0 a bottom:0) queda siempre por encima de esta
+     barra al abrirse, y por debajo del navbar sticky (1050). */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-xxs);
+  height: var(--bottom-nav-height);
+  padding: 0 var(--spacing-xs);
+  background-color: var(--color-bg-white);
+  /* Blanco, como el modelo de referencia -- el verde de marca queda
+     reservado para el ítem activo (ver más abajo), no para toda la barra. */
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-lg), 0 6px 14px rgba(0, 0, 0, 0.16);
+  /* Dos capas: --shadow-lg da la sombra ambiental (difusa, ya existía) y la
+     segunda capa (offset-y chico, blur corto, más opaca) es la sombra "de
+     contacto" pegada al borde inferior de la píldora -- sin esa segunda
+     capa la sombra se leía demasiado difusa/tenue contra el fondo Snow
+     (--color-bg-cream) y la barra no se percibía como "flotando" sobre el
+     contenido. Ambas capas son neutras (negro con alpha, sin color de
+     marca) y van en los 4 lados vía box-shadow normal -- no es un borde de
+     acento de un solo lado (ver CLAUDE.md), es la sombra de elevación de
+     toda la píldora, solo que más marcada hacia abajo por el offset-y. */
+}
+
+.mobile-bottom-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-xs);
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  /* Tamaño mínimo de área táctil recomendado (mobile), aunque el ítem en sí
+     sea angosto (solo ícono) en su estado inactivo. */
+  padding: 0 var(--spacing-md);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  /* Gris neutro para los ítems inactivos -- mismo tono que el resto del
+     sitio usa para texto secundario, ahora que el fondo de la barra es
+     blanco (ya no hace falta un traslúcido claro sobre fondo oscuro). */
+  font-size: var(--icon-lg);
+  /* Controla el tamaño real del ícono (ver .mobile-bottom-nav-icon más abajo,
+     que hereda este valor vía font-size:inherit). */
+  text-decoration: none;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Material Symbols Rounded (ver bottom-nav.blade.php) -- reemplaza a los SVG
+   propios que este ícono usaba antes. */
+.mobile-bottom-nav-icon {
+  font-size: inherit;
+  /* Material Symbols trae su propio "font-size: 24px" fijo por default (parte
+     del CSS que sirve Google) -- "inherit" lo devuelve a escalar con el
+     font-size del padre (.mobile-bottom-nav-item, arriba), igual que hacía el
+     "1em" de los SVG que reemplaza. */
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  /* FILL 0 = trazo, el estado por default (ítem inactivo). El estado activo
+     lo pisa más abajo con FILL 1 -- mismo glifo en los dos casos (esa es la
+     ventaja real de una fuente de íconos sobre un SVG "outline" y otro
+     "solid" hechos a mano por separado, ver la nota completa en
+     bottom-nav.blade.php: ahí sí podían desalinearse entre sí). */
+}
+
+.mobile-bottom-nav-item:hover,
+.mobile-bottom-nav-item:focus-visible {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+/* Ítem activo: píldora en verde TENUE de marca (--color-primary-selected, tinte
+   pálido -- no el Stormy Teal sólido/oscuro) con ícono+label en
+   --color-primary (texto en color de marca sobre el tinte, mismo criterio que
+   el resto del sitio para estados de selección con fondo suave). */
+.mobile-bottom-nav-item.is-active {
+  flex: 0 1 auto;
+  background-color: var(--color-primary-selected);
+  color: var(--color-primary);
+}
+
+.mobile-bottom-nav-item.is-active:hover,
+.mobile-bottom-nav-item.is-active:focus-visible {
+  color: var(--color-text-on-accent);
+}
+
+/* Estado activo del ícono: mismo glifo (Material Symbols Rounded), solo pasa
+   de trazo a relleno vía el eje variable FILL -- ver .mobile-bottom-nav-icon
+   más arriba para el default (FILL 0, inactivo). */
+.mobile-bottom-nav-item.is-active .mobile-bottom-nav-icon {
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+}
+
+.mobile-bottom-nav-label {
+  display: none;
+  /* Solo el ítem activo muestra label (ver más abajo) -- los inactivos son
+     solo ícono, igual que el modelo de referencia. */
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.mobile-bottom-nav-item.is-active .mobile-bottom-nav-label {
+  display: inline;
+}
+
+/* Padding-bottom del body en mobile: deja espacio real para que la píldora
+   fija no tape el final del contenido/footer. Acotado al mismo breakpoint
+   (767.98px) que "d-md-none" usa internamente en Bootstrap, para que
+   aparezca/desaparezca en el mismo punto exacto que la barra misma.
+   var(--bottom-nav-offset) se suma dos veces a propósito: una es el margen
+   propio de la píldora respecto al borde inferior, la otra es el "aire"
+   entre la píldora y el contenido que queda arriba de ella. */
+@media (max-width: 767.98px) {
+  body {
+    padding-bottom: calc(var(--bottom-nav-height) + (var(--bottom-nav-offset) * 2));
+  }
+}
+
+/* ==========================================================================
+   Transición de slide entre pantallas del bottom nav (mobile) -- Cross-Document
+   View Transitions API nativa del navegador. Se mantiene la navegación normal
+   (recarga completa de página, <a href> tal cual) -- esto NO es un cambio de
+   arquitectura a SPA/wire:navigate, es una animación que el navegador dibuja
+   entre el documento viejo y el nuevo, sin tocar el ciclo de vida de la
+   página ni el JS existente. Degradación: en navegadores sin soporte (todo lo
+   que no sea Chrome/Edge/Safari recientes), esta sección entera se ignora y
+   la navegación se ve exactamente igual que hoy -- cero riesgo de romper nada.
+
+   "@view-transition" anidado en @media es lo que la acota a mobile -- el
+   spec permite anidarlo en reglas condicionales de grupo. Fuera de este
+   media query no se activa ninguna transición cross-document: en desktop la
+   navegación queda intacta (a pedido, ver el mensaje del usuario).
+
+   Dirección del slide: la decide JS en el evento "pageswap" del documento
+   VIEJO (antes de navegar), comparando en qué tab del bottom nav estás y a
+   cuál vas -- ver la sección "8." de public/js/app.js. Ese JS le agrega un
+   "view transition type" (bottom-nav-slide-left / -right) que las reglas
+   ":active-view-transition-type()" de abajo usan para elegir la animación.
+   Sin JS que agregue el type (navegador viejo, o navegación a una pantalla
+   que no es un tab del bottom nav), el navegador cae en su cross-fade por
+   defecto -- tampoco rompe nada, solo no tiene dirección.
+   ========================================================================== */
+@media (max-width: 767.98px) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  /* La píldora NUNCA debe moverse/ocultarse durante la transición -- por
+     default, la View Transitions API captura TODA la página como una sola
+     foto ("root"), así que sin esto la píldora se deslizaría junto con el
+     resto del contenido (las reglas de ::view-transition-old/new(root) de
+     abajo la arrastrarían también). Darle su propio "view-transition-name"
+     la saca del snapshot de "root" -- pasa a tener su PROPIO par de
+     pseudo-elementos (::view-transition-old/new(bottom-nav-bar)), que acá se
+     dejan explícitamente sin animación. Como la píldora es position:fixed y
+     se ve exactamente igual (mismo lugar, mismo contenido salvo el estado
+     activo) en la pantalla vieja y la nueva, el resultado es que se queda
+     100% quieta y visible de principio a fin del slide. */
+  .mobile-bottom-nav {
+    view-transition-name: bottom-nav-bar;
+  }
+
+  ::view-transition-group(bottom-nav-bar),
+  ::view-transition-old(bottom-nav-bar),
+  ::view-transition-new(bottom-nav-bar) {
+    animation: none;
+  }
+
+  :root:active-view-transition-type(bottom-nav-slide-left)::view-transition-old(root),
+  :root:active-view-transition-type(bottom-nav-slide-left)::view-transition-new(root),
+  :root:active-view-transition-type(bottom-nav-slide-right)::view-transition-old(root),
+  :root:active-view-transition-type(bottom-nav-slide-right)::view-transition-new(root) {
+    /* Reemplaza el cross-fade por defecto del navegador (nombrar
+       "animation-name" propio más abajo ya lo pisa) -- duration/easing acá,
+       una sola vez para los 4 casos en vez de repetirlos por selector. */
+    animation-duration: 280ms;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    animation-fill-mode: both;
+  }
+
+  /* Navegando HACIA ADELANTE en el bottom nav (ej. Inicio -> Tienda): la
+     pantalla nueva entra desde la derecha, la vieja sale un poco hacia la
+     izquierda (con un fade leve, no un corte) -- efecto "push" estándar de
+     navegación mobile, no un simple cross-fade plano. */
+  :root:active-view-transition-type(bottom-nav-slide-left)::view-transition-old(root) {
+    animation-name: bottom-nav-slide-out-left;
+  }
+
+  :root:active-view-transition-type(bottom-nav-slide-left)::view-transition-new(root) {
+    animation-name: bottom-nav-slide-in-right;
+  }
+
+  /* Navegando HACIA ATRÁS (ej. Perfil -> Tienda): mismo efecto, espejado. */
+  :root:active-view-transition-type(bottom-nav-slide-right)::view-transition-old(root) {
+    animation-name: bottom-nav-slide-out-right;
+  }
+
+  :root:active-view-transition-type(bottom-nav-slide-right)::view-transition-new(root) {
+    animation-name: bottom-nav-slide-in-left;
+  }
+}
+
+@keyframes bottom-nav-slide-out-left {
+  to {
+    transform: translateX(-28%);
+    opacity: 0.55;
+  }
+}
+
+@keyframes bottom-nav-slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes bottom-nav-slide-out-right {
+  to {
+    transform: translateX(28%);
+    opacity: 0.55;
+  }
+}
+
+@keyframes bottom-nav-slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* prefers-reduced-motion: el navegador ya reduce/omite sus propias view
+     transitions con esta preferencia activada -- esta regla es un refuerzo
+     explícito por si algún motor no lo hiciera solo, no una duplicación. */
+  @view-transition {
+    navigation: none;
+  }
+}
+
+/* Swipe-to-delete (mobile) de las filas de /carrito y del drawer -- reemplaza
+   al tacho estático (.btn-remove / .cart-drawer-remove-btn, que en mobile pasa
+   a d-none, ver cart-component.blade.php/cart-drawer.blade.php) por el patrón
+   de arrastrar de derecha a izquierda para revelar el mismo ícono de eliminar
+   detrás de la fila -- gana el ancho que antes ocupaba esa columna fija. La
+   lógica de arrastre (Alpine.data "cartSwipeToDelete") vive en
+   layouts/app.blade.php, registrada una sola vez para ambos contextos -- ver
+   ese archivo para el detalle de dx/axis/snapTo/playDemo.
+
+   .cart-swipe-row: el wrapper exterior (.cart-item / .cart-drawer-item)
+   necesita overflow:hidden (para que el panel rojo, más ancho que 0 solo
+   mientras se arrastra, nunca empuje el layout) y position:relative (contexto
+   de posicionamiento para el panel absoluto de abajo). */
+.cart-swipe-row {
+  position: relative;
+  overflow: hidden;
+}
+
+/* Panel de eliminar revelado detrás de la fila -- SOLO mobile (d-md-none en
+   el propio blade). Ancho fijo (76px, el ancho real del botón) -- revealWidth
+   en cartSwipeToDelete (layouts/app.blade.php) es distinto a propósito (86,
+   ese ancho + 10px de separación), ver el comentario de esa variable.
+
+   Alto: ANCLADO AL TOP real de la fila + alto fijo (NO centrado con
+   top:50%+transform, que se probó y tenía un bug real -- ver más abajo).
+   Insetado por padding puro (top:1rem/bottom:1rem, la primera versión) tenía
+   su propio bug ya documentado (alto VARIABLE, crecía en filas con texto más
+   alto que la foto). Centrado con top:50% (el intento siguiente) se pensó
+   matemáticamente equivalente para cualquier padding simétrico, PERO
+   ".cart-item:first-child" (ver @media 575.98px más arriba en este archivo)
+   le saca el padding-top a la PRIMERA fila -- ahí el padding deja de ser
+   simétrico (0 arriba, 1rem abajo) y el centro geométrico de la fila ya NO
+   coincide con el centro real del contenido, corriendo el panel hacia abajo
+   -- bug reportado con screenshot (primer producto con el panel corrido y
+   más alto que la fila). Anclar directo al mismo offset donde arranca el
+   contenido (top:1rem, el mismo padding-top de la fila) evita el problema de
+   raíz: no depende de ningún cálculo de centrado, solo dice
+   "empezá donde empieza la foto" -- ver el override para :first-child más
+   abajo, que ese offset también sea 0 ahí. */
+.cart-swipe-delete-bg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #f8d7da;
+  color: #dc3545;
+  font-size: 1.35rem;
+  border: none;
+  padding: 0;
+}
+
+/* 97.6px: mismo alto que .cart-img-wrap (ver ese selector más arriba) -- si
+   ese valor cambia de nuevo, acompañarlo acá. */
+.cart-item .cart-swipe-delete-bg {
+  top: 1rem;
+  bottom: auto;
+  height: 97.6px;
+}
+
+@media (max-width: 575.98px) {
+  /* Mismo offset que ".cart-item:first-child { padding-top: 0; }" (ver más
+     arriba en este archivo) -- sin este override el panel de la PRIMERA fila
+     seguía anclado 1rem más abajo de donde realmente arranca su contenido
+     (que en esa fila específica empieza en 0, no en 1rem). */
+  .cart-item:first-child .cart-swipe-delete-bg {
+    top: 0;
+  }
+}
+
+/* 81.6px: mismo alto que .cart-drawer-item-img (<style> inline de
+   cart-drawer.blade.php). El drawer no tiene ".cart-drawer-item:first-child"
+   con padding-top:0 (a diferencia de /carrito, ver arriba) -- mismo padding
+   simétrico siempre, así que alcanza con un solo valor, sin override extra. */
+.cart-drawer-item .cart-swipe-delete-bg {
+  top: var(--spacing-md);
+  bottom: auto;
+  height: 81.6px;
+}
+
+/* Superficie que se arrastra (imagen + info + precio) -- fondo opaco propio,
+   necesario para tapar completo el panel rojo de atrás mientras la fila está
+   cerrada (dx: 0, ver Alpine). background-color no se hereda por default en
+   CSS, así que cada contexto fija el tono real de su propio fondo en vez de
+   inventar uno nuevo: blanco sólido en /carrito (mismo tono que .cart-card,
+   ver el <style> inline de cart-component.blade.php), var(--color-modal-bg)
+   en el drawer (mismo tono que .cart-drawer-panel, ver cart-drawer.blade.php). */
+.cart-item .cart-swipe-surface {
+  background-color: #fff;
+}
+
+/* .cart-drawer-item ya es "display:flex; align-items:center; gap:
+   var(--spacing-md)" por su propia regla base (<style> inline de
+   cart-drawer.blade.php) -- eso sigue aplicando tal cual sobre sus 2 hijos
+   directos ahora (.cart-swipe-delete-bg, absoluto/fuera de flujo, y este
+   ".cart-swipe-surface"), así que alcanza con un solo hijo en flujo que ocupe
+   el 100% -- pero ESE hijo (.cart-swipe-surface) necesita su propio
+   display:flex + el mismo gap para acomodar los 3 que antes eran directos de
+   .cart-drawer-item (imagen / info / columna derecha). */
+.cart-drawer-item .cart-swipe-surface {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  background-color: var(--color-modal-bg);
+}
+
+.cart-swipe-surface {
+  position: relative;
+  width: 100%;
+  /* Le cede el gesto vertical al scroll nativo de la página -- el bloqueo de
+     eje real (¿es un swipe horizontal o un scroll vertical?) lo decide
+     onTouchMove en JS con los primeros px de movimiento, esto es solo la
+     señal que evita que el navegador intente scrollear horizontal por su
+     cuenta mientras tanto. */
+  touch-action: pan-y;
+}
+
+/* Transición SOLO durante el snap final (abrir/cerrar del todo, ver snapTo en
+   cartSwipeToDelete) -- mientras se arrastra activamente (sin esta clase) la
+   superficie sigue el dedo 1:1 sin transición, frame a frame, que es lo que
+   la hace sentir suave/premium en vez de ir "a saltos" detrás del dedo. */
+.cart-swipe-surface.is-snapping {
+  transition: transform .3s cubic-bezier(.25, .8, .25, 1);
+}
+
+@media (min-width: 768px) {
+  /* Desktop nunca dispara touchstart (ver cartSwipeToDelete), así que "dx"
+     siempre queda en 0 -- este reset es solo un cinturón de seguridad ante
+     cualquier valor residual (ej. un dispositivo híbrido touch+mouse que
+     arrastró en mobile y luego agranda la ventana sin recargar). */
+  .cart-swipe-surface {
+    transform: none !important;
+  }
+}
+
+@media (max-width: 767.98px) {
+  /* SOLO .cart-drawer-item-side (el drawer no tiene este cambio -- pedido
+     acotado a /carrito): trae justify-content:space-between para repartir
+     tacho (arriba) + precio (abajo) contra el alto completo de la fila -- con
+     el tacho estático apagado en mobile (d-none, ver cart-drawer.blade.php)
+     queda un solo hijo (el precio), y space-between lo deja pegado arriba en
+     vez de centrado contra el alto real de la fila. ".cart-item-actions" (la
+     misma columna en /carrito) YA NO hace falta acá -- esa columna entera
+     pasó a d-none en mobile (ver cart-component.blade.php: el tacho lo
+     reemplaza el swipe, el precio se movió a la fila del selector de
+     cantidad), así que nunca llega a pintarse para que esta regla le
+     importe. !important necesario: la regla base vive en el <style> inline
+     que cart-drawer.blade.php imprime DENTRO del <body>, siempre DESPUÉS de
+     que este archivo ya cargó en <head> -- misma especificidad (una sola
+     clase) + ese orden de carga = gana la cascada por venir después (mismo
+     motivo ya documentado más arriba para
+     .cart-item-row-collapsing/.cart-drawer-item-collapsing). */
+  .cart-drawer-item-side {
+    justify-content: center !important;
+  }
+
+  /* Título de la fila de /carrito (<x-product-info-block truncate-name="false">
+     renderiza <span class="cart-drawer-item-name">, misma clase que usa el
+     título del drawer -- ver ese componente): esa clase base trae
+     white-space:nowrap + ellipsis (1 sola línea, pensado para el drawer, más
+     angosto) -- acá se pisa a propósito, SOLO dentro de /carrito (".cart-item",
+     nunca ".cart-drawer-item"), para permitir 2 líneas con ellipsis en la 2da si
+     no entra ("-webkit-line-clamp", ya usado en el proyecto para el mismo
+     propósito -- ver el warning de "line-clamp" estándar en el linter, es el
+     mismo patrón). white-space:normal es necesario para que el texto pueda
+     envolver a esa 2da línea -- el nowrap de la regla base lo impedía. Ancho:
+     sin max-width propio -- ocupa lo que le da .cart-item-info (flex:1), que
+     ahora llega hasta el padding derecho real de la fila porque
+     .cart-item-actions (la columna que antes le restaba ese espacio) pasa a
+     d-none acá mismo en mobile (ver cart-component.blade.php). */
+  .cart-item .cart-drawer-item-name {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+/* "Envío gratis" en /carrito: NO superpuesto sobre la foto (no tapa sus
+   píxeles) pero tampoco separado de ella -- vive pegado justo debajo, con el
+   degradado "subiendo" por detrás de la foto para asomar en sus 2 esquinas
+   inferiores redondeadas (pedido explícito). .cart-item-media agrupa
+   .cart-img-wrap (97.6x97.6px, ver esa regla más abajo) + el badge -- ver
+   cart-component.blade.php. Sin alto propio en la regla base -- auto, los
+   97.6px de la foto nomás, para las filas SIN badge (ver el modifier de
+   abajo, que es el que reserva el alto extra SOLO cuando el badge se pinta
+   de verdad). */
+.cart-item-media {
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* height fijo (no auto): el badge es position:absolute (ver más abajo), así
+   que NO contaría para el alto de este contenedor por sí solo -- sin un alto
+   explícito acá, la fila se calcularía solo contra los 97.6px de la foto y
+   la "cola" visible del badge (los 18px de abajo) quedaría pisando lo que
+   venga después en la fila en vez de reservar su propio espacio. 97.6px
+   (alto real de .cart-img-wrap, ver ese selector más abajo) + 18px (alto
+   visible del badge, ver .cart-item-shipping-badge) -- si cualquiera de los
+   2 cambia, este valor tiene que acompañarlo. Modifier (no la clase base)
+   porque solo hace falta reservar este alto extra en las filas que SÍ pintan
+   el badge -- ver cart-component.blade.php. */
+.cart-item-media--with-badge {
+  height: 115.6px;
+}
+
+/* z-index:1 (implícito position:relative para que aplique -- la regla base,
+   <style> inline de cart-component.blade.php, no trae position) por encima
+   del badge (más abajo, sin z-index propio = 0/auto) -- así la foto tapa al
+   badge en toda la zona donde se superponen, y el degradado solo se ve donde
+   la foto no llega (esquinas redondeadas + la franja de abajo). width/height:
+   97.6px pisa el 80px de la regla base (pedido explícito) -- border-radius
+   (12px) y el resto de esa regla base se quedan igual, no hacía falta
+   repetirlos acá. Si este valor cambia de nuevo, actualizar también
+   .cart-item-media--with-badge (97.6 + 18 = 115.6px) más abajo -- ese 18px
+   es el alto fijo de la "cola" visible del badge, no depende del tamaño de
+   la foto. */
+.cart-item .cart-img-wrap {
+  position: relative;
+  z-index: 1;
+  width: 97.6px;
+  height: 97.6px;
+}
+
+/* top:0 (arranca a la altura de la foto, oculto detrás de ella) hasta
+   bottom:0 del .cart-item-media de 115.6px (115.6 - 97.6 = 18px visibles
+   debajo de la foto, ver ese selector) -- ocupa TODO el alto del contenedor,
+   no solo la franja de abajo, para que el degradado exista también detrás de
+   la foto y pueda asomar por sus esquinas redondeadas. border-radius: MISMO
+   valor que .cart-img-wrap (12px, ver ese selector más arriba) en las 4
+   esquinas -- las de arriba quedan tapadas por la foto (da igual), las de
+   abajo son las que se ven. align-items:flex-end + padding-bottom: el
+   contenido (ícono+texto) vive pegado al borde inferior, dentro de la franja
+   visible de 18px -- la parte de arriba (detrás de la foto) queda vacía,
+   solo color. Fondo: MISMO degradé que .badge-special (badge Principal
+   "especial", ver Badge::cssClass()/style.css línea ~3308) -- pedido
+   explícito, copiado literal para que sea el mismo verde-a-dorado de marca
+   en los 2 lugares. */
+.cart-item-shipping-badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  border-radius: 12px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  padding-bottom: 3px;
+  background: linear-gradient(75deg, #0A5A57 0%, #bb7d0f 100%);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cart-item-shipping-badge .material-symbols-rounded {
+  font-size: 11px;
+  color: #fff;
+}
+
+/* Texto ("Envío gratis") con su propio tamaño/peso -- distinto del resto de
+   .cart-item-shipping-badge (font-size:9px/weight:700, ver esa regla, que
+   sin este selector propio heredaría el ícono de al lado también, cosa que
+   sí queda igual -- ver arriba). Pedido explícito, solo para este <span>. */
+.cart-item-shipping-badge-text {
+  font-size: 10px;
+  font-weight: 500;
+}
+
+/* Badge de descuento ("-X%") superpuesto en la esquina superior izquierda de
+   la foto de /carrito (pedido explícito -- ya no vive junto al precio, ver
+   cart-component.blade.php). .cart-img-wrap ya es position:relative (ver ese
+   selector más arriba), así que ancla directo contra ELLA. top/left:4px (no
+   0/0 pegado al borde): .cart-img-wrap tiene border-radius:12px +
+   overflow:hidden -- flush contra la esquina, el propio redondeo de la foto
+   le recortaría la puntita al badge; mismo criterio (inset, no flush) que
+   .product-card-badges (arriba de las fotos de /tienda), acá con un inset
+   más chico porque esta foto es mucho más chica (97.6px vs una card
+   completa). z-index:2 -- por prolijidad/explícito: al ser position:absolute,
+   ya pinta por encima del <img> (elemento normal, sin position) sin
+   necesitarlo, pero no está de más dejarlo claro. */
+.cart-item-discount-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 2;
+}
+
+@media (max-width: 767.98px) {
+  /* Pedido explícito SOLO mobile -- top:-4px (en vez de los 4px de la regla
+     base, que se queda intacta para desktop) asoma el badge un poco por
+     ARRIBA del borde de la foto en vez de quedar adentro. Regla propia en su
+     propio @media (no tocar el valor a mano en la regla base) para que un
+     cambio futuro acá nunca se lleve puesto el desktop -- mismo criterio que
+     el resto de overrides ".cart-item X" mobile-only de este archivo. */
+  .cart-item-discount-badge {
+    top: -4px;
   }
 }

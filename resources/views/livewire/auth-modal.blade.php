@@ -597,7 +597,7 @@
                  en cerrar, para que sea la acción visualmente dominante. --}}
             <div class="d-flex justify-content-between align-items-center" style="padding: .75rem .75rem 0 .75rem;">
                 <button type="button" class="icon-back-btn" :style="view === 'register' ? '' : 'visibility: hidden'" @click="view = 'login'" aria-label="{{ __('auth.back_aria') }}">
-                    <i class="fas fa-arrow-left" style="color: #2b170f;"></i>
+                    <span class="material-symbols-rounded material-symbols-filled" style="color: #2b170f;">arrow_back</span>
                 </button>
 
                 <button type="button" class="icon-close-btn" @click="show = false; $wire.resetModalState()" aria-label="{{ __('auth.close_aria') }}">
@@ -615,7 +615,7 @@
                  Cubre el modal (que a su vez ya está sobre el backdrop oscurecido de la tienda), no
                  la pantalla completa, para que el usuario no pierda contexto de dónde estaba. --}}
             <div x-show="googleLoading" x-cloak class="auth-modal-google-loading">
-                <i class="fas fa-spinner fa-spin fs-1 mb-3" style="color: var(--color-primary);"></i>
+                <span class="material-symbols-rounded icon-spin fs-1 mb-3" style="color: var(--color-primary);">progress_activity</span>
                 <p class="text-muted small mb-0">{{ __('auth.google_loading') }}</p>
             </div>
 
@@ -640,7 +640,7 @@
                     x-transition:enter-end="auth-view-enter-end"
                 >
                     <div class="text-center mb-2">
-                        <i class="fas fa-user-circle fs-2 mb-2" style="color: var(--color-primary);"></i>
+                        <span class="material-symbols-rounded material-symbols-filled fs-2 mb-2" style="color: var(--color-primary);">account_circle</span>
                         <h2 class="fw-semibold h4" style="color: #2b170f;">{{ __('auth.login_title') }}</h2>
                         <p class="text-muted small mb-0">{{ __('auth.account_needed_subtitle') }}</p>
                     </div>

@@ -1,5 +1,19 @@
+@php
+    // "skeleton-loading" tapa la página (overflow bloqueado + navbar forzado a
+    // fixed, ver style.css) mientras carga -- antes solo en home; ahora también
+    // en las otras 3 pantallas del bottom nav mobile (Tienda/Pedidos/Perfil),
+    // que ya traen su propio overlay ("#tienda-skeleton"/"#orders-skeleton"/
+    // "#profile-skeleton", cada uno con class="page-skeleton" -- ver esa clase
+    // en style.css y la vista de cada pantalla). Sin esto la clase nunca se
+    // agregaba en esas rutas y esos overlays quedaban invisibles desde el
+    // primer byte de HTML (ver JS que los remueve al "load", en app.js).
+    $showsEntrySkeleton = request()->routeIs('home')
+        || request()->routeIs('tienda')
+        || request()->routeIs('orders.index')
+        || request()->routeIs('profile.show');
+@endphp
 <!doctype html>
-<html lang="{{ app()->getLocale() }}" class="{{ request()->routeIs('home') ? 'skeleton-loading' : '' }}">
+<html lang="{{ app()->getLocale() }}" class="{{ $showsEntrySkeleton ? 'skeleton-loading' : '' }}">
 
 <head>
     <meta charset="utf-8">
@@ -15,13 +29,46 @@
     <link rel="alternate" hreflang="x-default" href="{{ localized_url(config('app.available_locales')[0]) }}">
 
     <link href="{{ asset('css/bootstrap.min.css') }}" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+    {{-- Font Awesome, flag-icons y Material Symbols (los 3 <link> de abajo) son
+         los ÚNICOS estilos del layout que vienen de un CDN de terceros, no de
+         este servidor -- y por spec, un <link rel="stylesheet"> pendiente
+         BLOQUEA la ejecución de cualquier <script> que venga después en el
+         documento (aunque tenga "defer"), no solo el render: el navegador no
+         puede garantizar que un script no vaya a leer estilos calculados, así
+         que espera a que el CSSOM esté completo antes de correr JS. Si uno de
+         estos 3 CDNs está lento/caído (típico en mobile), eso frenaba TODO el
+         JS del sitio -- Livewire/Alpine sin hidratar, wire:click sin responder,
+         y hasta el propio fallback de app.js que oculta el skeleton de entrada
+         (ver "1.5"/"1.6" ahí) sin poder correr, porque ese script tampoco se
+         ejecutaba todavía. Exactamente el bug reportado: pantalla tapada de
+         skeleton y clics que no hacen nada.
+         Truco estándar (media="print" + onload que lo pasa a "all"): el
+         navegador igual descarga el CSS, pero como para la media "print" no es
+         render-blocking, no cuenta como hoja de estilo pendiente para la media
+         actual y NO frena los scripts de más abajo. Cuando termina de cargar,
+         "onload" lo aplica de verdad a la página -- los íconos/la tipografía
+         aparecen un instante después en vez de estar desde el primer byte, pero
+         ya no pueden colgar el sitio entero si el CDN falla. <noscript> como
+         fallback para el (rarísimo, esta app ya depende de JS para Livewire)
+         caso sin JavaScript. --}}
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet"></noscript>
     {{-- Banderas SVG reales para el selector de código de país (AuthModal) -- los emoji de
          bandera no se renderizan de forma confiable en Windows, ver country-code-picker.blade.php --}}
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/flag-icons/7.2.3/css/flag-icons.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/flag-icons/7.2.3/css/flag-icons.min.css" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://cdnjs.cloudflare.com/ajax/libs/flag-icons/7.2.3/css/flag-icons.min.css" rel="stylesheet"></noscript>
     <link href="{{ asset('css/tiny-slider.css') }}" rel="stylesheet">
     <link href="{{ asset('css/style.css') }}" rel="stylesheet">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+    {{-- Material Symbols ROUNDED (no Outlined -- migrado a pedido, ver la nota en
+         bottom-nav.blade.php): fuente única para TODOS los íconos genéricos del
+         sitio (UI, navegación, acciones), vía la clase "material-symbols-rounded"
+         que este mismo CSS de Google trae incluida. FILL/wght/GRAD/opsz son los
+         4 ejes variables del glifo -- FILL 0..1 es el que se usa puntualmente
+         (vía font-variation-settings) para pasar de trazo a relleno sin cambiar
+         de ícono, ej. .trust-icon o el estado activo del bottom nav. Mismo truco
+         media="print"/onload que Font Awesome y flag-icons arriba -- ver esa nota. --}}
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" /></noscript>
     <title>{{ __('nav.meta_title') }}</title>
     @livewireStyles
     <style>
@@ -183,6 +230,26 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
       "
       @endif
       >
+    {{-- Barra de navegación inferior mobile: A PROPÓSITO acá, apenas abre <body>,
+         antes que CUALQUIER otro contenido (navbar, skeleton de página, contenido
+         real...) -- es position:fixed, así que su lugar en el <body> no cambia
+         DÓNDE se ve (siempre el mismo, anclado al viewport), pero SÍ cuándo el
+         navegador la pinta: los navegadores renderizan el HTML en el orden en que
+         llega. Antes vivía casi al final del <body> (junto a los otros elementos
+         globales tipo toasts) y en una carga de página nueva quedaba detrás de
+         TODO lo demás (navbar, drawer, skeleton, contenido, footer, modales) en
+         la cola de parseo -- en conexiones lentas había una ventana real donde el
+         skeleton ya se veía pero el bottom nav todavía no había pintado. Puesta
+         acá, es de lo primero que el navegador pinta, sin importar cuánto pese el
+         resto de la página. Ver bottom-nav.blade.php para el resto del detalle
+         (por qué usa Bootstrap/tokens propios y no Tailwind, por qué queda fija
+         durante la transición de slide entre pantallas, etc.). Oculta en /carrito
+         -- mismo $onCartRoute que ya esconde el footer en esa ruta, para no
+         competir con el propio botón "Continuar"/"Proceder al Pago" del carrito. --}}
+    @unless($onCartRoute)
+    <x-bottom-nav />
+    @endunless
+
     {{-- "sticky-top" (position:sticky) SOLO en /inicio y /tienda -- en el
          resto de rutas el navbar es un elemento normal del documento (sin
          position especial), así que se va con el scroll como cualquier otro
@@ -243,29 +310,17 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
                                 </div>
 
                                 <div class="row g-3">
+                                    {{-- Misma card que /tienda, sliders y detalle de producto (ver
+                                         product-card.blade.php) -- antes el mega menú tenía su propio
+                                         markup a mano (.mega-menu-fav-card), desalineado en aspect-ratio
+                                         de imagen, ausencia de carrusel/grayscale de agotado y badges
+                                         calculados sin stock (principalBadges en vez de
+                                         principalBadgesParaListado()). w-100 por defecto de
+                                         .product-card-ui ya se ajusta solo al col-6 del grid, sin ancho
+                                         fijo propio. --}}
                                     @foreach($weeklyFavorites as $favProduct)
-                                    @php
-                                    $favImage = !empty($favProduct->image)
-                                    ? asset('storage/' . $favProduct->image)
-                                    : asset('images/producto-cafe.png');
-                                    @endphp
                                     <div class="col-6">
-                                        <div class="card mega-menu-fav-card h-100">
-                                            <div class="position-relative">
-                                                @if($favProduct->principalBadges->isNotEmpty())
-                                                <x-badge-row class="product-card-badges">
-                                                    @foreach(\App\Models\Badge::sortForDisplay($favProduct->principalBadges)->take(2) as $badge)
-                                                    <x-badge :badge="$badge" />
-                                                    @endforeach
-                                                </x-badge-row>
-                                                @endif
-                                                <div class="mega-menu-fav-card-image overflow-hidden" style="height: 200px; background-color: #f8f9fa;">
-                                                    <img src="{{ $favImage }}" class="w-100 h-100 object-fit-cover transition-scale" alt="{{ $favProduct->name }}">
-                                                </div>
-                                                <x-product-add-circle :product="$favProduct" :compact="true" />
-                                            </div>
-                                            <x-product-info-block :product="$favProduct" :compact="true" />
-                                        </div>
+                                        <x-product-card :product="$favProduct" :compact="true" />
                                     </div>
                                     @endforeach
                                 </div>
@@ -355,7 +410,7 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
             </form>
 
             <button type="button" class="topbar-icon-btn" @click="mobileMenuOpen = !mobileMenuOpen" :aria-expanded="mobileMenuOpen.toString()" :aria-label="mobileMenuOpen ? '{{ __('nav.close_menu') }}' : '{{ __('nav.open_menu') }}'">
-                <i class="fas fa-bars" x-show="!mobileMenuOpen" aria-hidden="true"></i>
+                <span class="material-symbols-rounded material-symbols-filled" x-show="!mobileMenuOpen" aria-hidden="true">menu</span>
                 <x-icon-close x-show="mobileMenuOpen" x-cloak aria-hidden="true" />
             </button>
         </div>
@@ -383,25 +438,25 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
             <ul class="mobile-drawer-nav list-unstyled mb-0">
                 <li class="{{ request()->routeIs('home') ? 'is-active' : '' }}">
                     <a href="{{ route('home') }}" @click="mobileMenuOpen = false">
-                        <i class="fas fa-house" aria-hidden="true"></i>
+                        <span class="material-symbols-rounded material-symbols-filled" aria-hidden="true">home</span>
                         <span>{{ __('nav.home') }}</span>
                     </a>
                 </li>
                 <li class="{{ request()->routeIs('tienda*') ? 'is-active' : '' }}">
                     <a href="{{ route('tienda') }}" @click="mobileMenuOpen = false">
-                        <i class="fas fa-store" aria-hidden="true"></i>
+                        <span class="material-symbols-rounded material-symbols-filled" aria-hidden="true">storefront</span>
                         <span>{{ __('nav.tienda') }}</span>
                     </a>
                 </li>
                 <li class="{{ request()->routeIs('nosotros') ? 'is-active' : '' }}">
                     <a href="{{ route('nosotros') }}" @click="mobileMenuOpen = false">
-                        <i class="fas fa-users" aria-hidden="true"></i>
+                        <span class="material-symbols-rounded material-symbols-filled" aria-hidden="true">group</span>
                         <span>{{ __('nav.nosotros') }}</span>
                     </a>
                 </li>
                 <li class="{{ request()->routeIs('contacto') ? 'is-active' : '' }}">
                     <a href="{{ route('contacto') }}" @click="mobileMenuOpen = false">
-                        <i class="fas fa-envelope" aria-hidden="true"></i>
+                        <span class="material-symbols-rounded material-symbols-filled" aria-hidden="true">mail</span>
                         <span>{{ __('nav.contacto') }}</span>
                     </a>
                 </li>
@@ -415,10 +470,10 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
             <div class="mobile-drawer-section mobile-drawer-categories" x-data="{ catOpen: false }">
                 <button type="button" class="mobile-drawer-cat-toggle" @click="catOpen = !catOpen" :aria-expanded="catOpen.toString()">
                     <span class="mobile-drawer-cat-toggle-label">
-                        <i class="fas fa-bars-staggered mobile-drawer-cat-icon" aria-hidden="true"></i>
+                        <span class="material-symbols-rounded material-symbols-filled mobile-drawer-cat-icon" aria-hidden="true">category</span>
                         {{ __('nav.categories') }}
                     </span>
-                    <i class="fas fa-chevron-down mobile-drawer-cat-chevron" :class="{ 'is-rotated': catOpen }" aria-hidden="true"></i>
+                    <span class="material-symbols-rounded material-symbols-filled mobile-drawer-cat-chevron" :class="{ 'is-rotated': catOpen }" aria-hidden="true">keyboard_arrow_down</span>
                 </button>
                 <ul class="mobile-drawer-cat-list list-unstyled" x-show="catOpen" x-cloak x-transition>
                     @foreach($categories as $category)
@@ -471,6 +526,10 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
     @yield('content')
     {{ $slot ?? '' }}
 
+    {{-- Oculto en /carrito (web y mobile: es el mismo markup responsive, no hay
+         un footer aparte para mobile) -- $onCartRoute ya calculado más arriba,
+         mismo flag que usa el navbar para su propio comportamiento en esta ruta. --}}
+    @unless($onCartRoute)
     <footer class="footer-section">
         <div class="container relative">
             <div class="row g-5">
@@ -516,7 +575,7 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
                     <form action="#" class="position-relative mt-3">
                         <input type="email" class="newsletter-input" placeholder="{{ __('nav.footer_email_placeholder') }}" required>
                         <button type="submit" class="newsletter-btn">
-                            <i class="fas fa-arrow-right"></i>
+                            <span class="material-symbols-rounded material-symbols-filled">arrow_forward</span>
                         </button>
                     </form>
                 </div>
@@ -541,7 +600,25 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
             </div>
         </div>
     </footer>
-    <script src="{{ asset('js/bootstrap.bundle.min.js') }}"></script>
+    @endunless
+    {{-- "defer" en los <script src> de acá abajo (y en @livewireScripts, ver
+         AppServiceProvider::boot()) -- antes eran síncronos: cada uno bloqueaba
+         el parser HTML (y por lo tanto el primer render y la hidratación de
+         Livewire/Alpine) hasta terminar de descargarSE y ejecutarSE, uno
+         detrás del otro. En una conexión lenta (mobile) eso podía tardar varios
+         segundos, dejando la página "congelada" -- el overlay de skeleton de
+         entrada (#tienda-skeleton y equivalentes, ver más abajo) sin ocultarse
+         todavía Y wire:click sin responder porque livewire.js ni siquiera había
+         terminado de cargar. Con "defer" los navegadores descargan todos estos
+         scripts EN PARALELO sin bloquear el parseo/pintado de la página, y los
+         ejecutan en el orden en que aparecen acá justo antes de
+         DOMContentLoaded -- mismo orden de dependencias que ya había (tiny-slider
+         antes que custom.js que lo usa, etc.), solo que sin la demora en serie.
+         Los <script> INLINE (sin src) de esta sección quedan igual -- "defer" no
+         aplica a scripts inline, y no hace falta: solo registran listeners
+         (scroll, alpine:init), no ejecutan nada que dependa de que un script
+         anterior ya haya cargado. --}}
+    <script src="{{ asset('js/bootstrap.bundle.min.js') }}" defer></script>
     {{-- Cierra cualquier dropdown de Bootstrap abierto del navbar (categorías,
          idioma, perfil/avatar -- los 3 usan data-bs-toggle="dropdown") al
          hacer scroll -- si no, el menú se queda flotando en su posición
@@ -566,9 +643,9 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
             });
         }, { passive: true });
     </script>
-    <script src="{{ asset('js/tiny-slider.js') }}"></script>
-    <script src="{{ asset('js/custom.js') }}"></script>
-    <script src="{{ asset('js/app.js') }}"></script>
+    <script src="{{ asset('js/tiny-slider.js') }}" defer></script>
+    <script src="{{ asset('js/custom.js') }}" defer></script>
+    <script src="{{ asset('js/app.js') }}" defer></script>
     {{-- Store global del lightbox de QR (checkout.blade.php, paso "Método de Pago"): tiene que
          vivir en un store, no en un x-data local sobre el .checkout-card de esa sección -- ese div
          se monta recién cuando stage pasa de 'entrega' a 'pago', y un x-data montándose en la MISMA
@@ -586,14 +663,176 @@ $hideNavOptions = $onCartRoute && $navbarCartCount >= 1;
             // documentado arriba. Se usa para elegir la forma del skeleton (QR vs lista de
             // datos bancarios) mientras la petición que cambia metodoPago está en curso.
             Alpine.store('checkoutUI', { pendingMetodoPago: null });
+
+            // Swipe-to-delete (mobile) de las filas de /carrito y del drawer -- ver
+            // cart-component.blade.php/cart-drawer.blade.php (fila envuelta en
+            // ".cart-swipe-row", x-data="cartSwipeToDelete(autoDemo)"). Registrado acá
+            // (mismo criterio que "pdDragScroll" en variant-picker.blade.php) porque
+            // este layout carga ANTES del componente cart-drawer y de la página
+            // /carrito -- un solo Alpine.data disponible en cualquier lado, en vez de
+            // duplicar la lógica de arrastre en cada blade.
+            //
+            // dx: traslación horizontal actual en px (0 = cerrado, -revealWidth =
+            // tope del arrastre, nunca se arrastra más allá). Nunca positivo -- solo se
+            // puede arrastrar de derecha a izquierda, igual que el patrón de referencia.
+            //
+            // revealWidth (86) NO es el ancho real del botón -- ese sigue siendo 76px
+            // (.cart-swipe-delete-bg en style.css, si cambia ese ancho hay que
+            // acompañarlo acá). revealWidth = ancho del botón + 10px de separación --
+            // esos 10px de más son a propósito: como el botón queda fijo pegado al
+            // borde derecho (ancho fijo, position:absolute) y la tarjeta se corre
+            // "dx" px, arrastrar más allá del ancho del botón (76 -> 86) deja un hueco
+            // del color de fondo entre el borde de la tarjeta y el botón en vez de que
+            // queden pegados -- se nota recién al llegar al tope del arrastre, que es
+            // justo cuando el botón ya está mostrado del todo.
+            //
+            // axis: bloqueo de eje (null hasta el primer movimiento con desplazamiento
+            // real) -- decide UNA sola vez, comparando deltaX vs deltaY de los primeros
+            // ~6px de movimiento, si el gesto es horizontal (swipe, lo maneja este
+            // componente) o vertical (scroll de la página, se lo cede al navegador sin
+            // tocar "dx" ni llamar preventDefault). Sin este bloqueo, cualquier scroll
+            // vertical normal de la lista quedaría interceptado como si fuera un swipe.
+            //
+            // Regla de soltado (igual que el resto de apps -- swipe completo elimina,
+            // swipe a medias rebota, nunca se elimina "a medias"): onTouchEnd solo
+            // elimina si "dx" llegó EXACTO al tope (-revealWidth, botón mostrado del
+            // todo, sin ningún resto de la tarjeta encima). Cualquier otro valor (el
+            // botón todavía queda parcialmente tapado por la tarjeta) rebota cerrado
+            // sin eliminar nada -- ver onTouchEnd más abajo.
+            //
+            // autoDemo: solo true para filas 'out' de stock en /carrito (ver
+            // $isOutOfStock en cart-component.blade.php) -- clientes que todavía no
+            // saben que se elimina arrastrando. Se apaga solo (userSwiped) en cuanto el
+            // cliente arrastra una vez de verdad, sea esa fila u otra: ya aprendió el
+            // gesto, seguir repitiendo la demo cada 4s se sentiría intrusivo.
+            //
+            // El alto del panel rojo revelado (.cart-swipe-delete-bg) NO se maneja acá
+            // -- es puro CSS (top/bottom insetados por el mismo padding que ya trae la
+            // fila, ver ese selector en style.css), a propósito: se probó midiéndolo
+            // con JS contra un hermano puntual y quedó fresco a timing/reflow (bug
+            // reportado, un resto de rojo en un lugar raro) -- atado directo al padding
+            // real de la fila es más simple y siempre correcto, sin medir nada.
+            Alpine.data('cartSwipeToDelete', (autoDemo = false) => ({
+                dx: 0,
+                revealWidth: 86,
+                dragging: false,
+                snapping: false,
+                axis: null,
+                startX: 0,
+                startY: 0,
+                startDx: 0,
+                demoTimer: null,
+                userSwiped: false,
+
+                init() {
+                    if (autoDemo) {
+                        this.demoTimer = window.setInterval(() => this.playDemo(), 4000);
+                    }
+                },
+
+                stopDemo() {
+                    if (this.demoTimer) {
+                        window.clearInterval(this.demoTimer);
+                        this.demoTimer = null;
+                    }
+                },
+
+                onTouchStart(e) {
+                    if (this.snapping) return;
+                    this.stopDemo();
+                    this.dragging = true;
+                    this.axis = null;
+                    this.startX = e.touches[0].clientX;
+                    this.startY = e.touches[0].clientY;
+                    this.startDx = this.dx;
+                },
+
+                onTouchMove(e) {
+                    if (!this.dragging) return;
+                    const touch = e.touches[0];
+                    const deltaX = touch.clientX - this.startX;
+                    const deltaY = touch.clientY - this.startY;
+
+                    if (this.axis === null) {
+                        if (Math.abs(deltaX) < 6 && Math.abs(deltaY) < 6) return;
+                        this.axis = Math.abs(deltaX) > Math.abs(deltaY) ? 'x' : 'y';
+                    }
+
+                    if (this.axis === 'y') return;
+
+                    // preventDefault SOLO una vez que ya se confirmó que el gesto es
+                    // horizontal (this.axis === 'x') -- si se llamara antes (o siempre),
+                    // un scroll vertical normal que empieza sobre una fila se quedaría
+                    // trabado.
+                    e.preventDefault();
+                    this.dx = Math.min(0, Math.max(-this.revealWidth, this.startDx + deltaX));
+                },
+
+                // deleteCallback: la acción real de eliminar (fade + colapso de la fila,
+                // recién después $wire.removeItem -- misma acción que dispara el botón
+                // revelado (panel rojo) al tocarlo directo en cada blade). Vive afuera de
+                // este componente (necesita el cart_id/clase de colapso de ESA fila
+                // puntual), acá solo se decide SI corresponde llamarlo.
+                onTouchEnd(e, deleteCallback) {
+                    if (!this.dragging) return;
+                    this.dragging = false;
+                    if (this.axis === 'x') {
+                        this.userSwiped = true;
+                        if (this.dx <= -this.revealWidth) {
+                            // Swipe completo: el botón quedó mostrado del todo, sin nada
+                            // de la tarjeta encima -- soltar acá elimina directo, sin
+                            // necesitar un toque aparte.
+                            this.dx = -this.revealWidth;
+                            if (typeof deleteCallback === 'function') deleteCallback();
+                        } else {
+                            // El botón todavía queda parcialmente cubierto por la
+                            // tarjeta -- NUNCA elimina a medio camino, rebota cerrado.
+                            this.snapTo(0);
+                        }
+                    }
+                    this.axis = null;
+                },
+
+                // touchcancel (el sistema le "roba" el gesto al navegador -- notificación,
+                // gesto de retroceso, etc.): siempre rebota cerrado sin eliminar, a
+                // diferencia de onTouchEnd -- una cancelación no es un soltar deliberado.
+                onTouchCancel() {
+                    if (!this.dragging) return;
+                    this.dragging = false;
+                    this.axis = null;
+                    this.snapTo(0);
+                },
+
+                // value: 0 (cerrado) o -revealWidth (abierto del todo) -- nunca un
+                // punto intermedio, siempre snap a uno de los 2 extremos.
+                snapTo(value) {
+                    this.snapping = true;
+                    this.dx = value;
+                    window.setTimeout(() => { this.snapping = false; }, 300);
+                },
+
+                close() {
+                    this.snapTo(0);
+                },
+
+                // Demo de enseñanza (solo autoDemo=true): arrastra sola hasta revelar el
+                // panel de eliminar, espera un momento y vuelve a cerrar -- se salta si
+                // el cliente está arrastrando en ese instante, si la fila ya está
+                // abierta, o si el cliente ya demostró saber arrastrar (userSwiped).
+                playDemo() {
+                    if (this.dragging || this.dx !== 0 || this.userSwiped) return;
+                    this.snapTo(-this.revealWidth);
+                    window.setTimeout(() => this.snapTo(0), 900);
+                },
+            }));
         });
     </script>
     @livewireScripts
     {{-- Validación de celular por país (AuthModal, combo de código de país) --}}
-    <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.11.14/bundle/libphonenumber-js.min.js"></script>
-    <script src="{{ asset('js/phone-examples.js') }}"></script>
-    <script src="{{ asset('js/phone-field.js') }}"></script>
-    <script src="{{ asset('js/auth-modal.js') }}"></script>
+    <script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.11.14/bundle/libphonenumber-js.min.js" defer></script>
+    <script src="{{ asset('js/phone-examples.js') }}" defer></script>
+    <script src="{{ asset('js/phone-field.js') }}" defer></script>
+    <script src="{{ asset('js/auth-modal.js') }}" defer></script>
     <livewire:auth-modal />
     <livewire:variant-picker />
     <livewire:cart-drawer />

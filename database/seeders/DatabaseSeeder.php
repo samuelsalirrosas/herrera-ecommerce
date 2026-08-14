@@ -26,6 +26,7 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->call([
+            AdminUserSeeder::class,
             BadgeSeeder::class,
             CategorySeeder::class,
             ProductSeeder::class,
@@ -34,6 +35,16 @@ class DatabaseSeeder extends Seeder
             ShippingFreeRuleSeeder::class,
             PaymentMethodSeeder::class,
             TestimonialSeeder::class,
+            // Al final a propósito: depende de que ya existan tanto los
+            // productos (ProductSeeder) como los puntos de venta activos
+            // (PickupPointSeeder) para poder registrar una "entrada" real de
+            // stock (ver CatalogStockSeeder).
+            CatalogStockSeeder::class,
+            // Matriz "TEST - ..." de variantes × stock para pruebas manuales
+            // en /tienda -- a diferencia de TestEdgeCaseProductSeeder (manual-
+            // only, se borra después), este SÍ va acá porque el pedido es
+            // verlo en la tienda real (ver su docblock).
+            VariantStockTestSeeder::class,
         ]);
     }
 }

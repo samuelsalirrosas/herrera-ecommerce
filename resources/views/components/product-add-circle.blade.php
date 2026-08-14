@@ -2,7 +2,13 @@
 
 @php
     $favSize = $compact ? '38px' : '42px';
-    $favIconSize = $compact ? 'font-size: var(--icon-sm);' : '';
+    // Antes vacío en el caso "no compact" -- con SVG (width/height:1em) eso
+    // significaba "heredá el font-size del contexto", que ya daba un tamaño
+    // razonable. Material Symbols (ver icon-trash.blade.php y los <i> propios
+    // más abajo, migrados) trae su propio font-size:24px fijo por default --
+    // "inherit" explícito reproduce el mismo comportamiento de antes en vez de
+    // caer en ese 24px fijo.
+    $favIconSize = $compact ? 'font-size: var(--icon-sm);' : 'font-size: inherit;';
     $addPillWidth = $compact ? '100px' : '114px';
     $addSideSize = $compact ? '30px' : '34px';
     $addQtyFontSize = $compact ? 'var(--text-xs)' : 'var(--text-sm)';
@@ -88,7 +94,12 @@
      el ::after dedicado, acotado al círculo exacto, en la misma regla de style.css) --
      ese pseudo-elemento no tiene ningún x-on enganchado, así que reactivar su
      pointer-events no reabre ninguna interacción real. --}}
-<div class="product-card-add {{ $disabled ? 'product-card-add--disabled' : '' }}" style="width: {{ $addPillWidth }}; height: {{ $favSize }};"
+{{-- --pill-w: mismo valor que el "width" de al lado, expuesto como variable CSS --
+     la card horizontal de mobile (ver @media max-width:575.98px en style.css) la
+     usa para calcular un inset simétrico (mismo espacio a la derecha/abajo/izquierda
+     del pill expandido) contra el ancho real de la imagen, que en esa card es
+     responsivo (clamp()) y no se puede adivinar de antemano en CSS puro. --}}
+<div class="product-card-add {{ $disabled ? 'product-card-add--disabled' : '' }}" style="width: {{ $addPillWidth }}; height: {{ $favSize }}; --pill-w: {{ $addPillWidth }};"
     @click.stop
     @mouseenter="if (qty > 0 && !hasMultipleVariants) { expanded = true; pendingCollapse = false }"
     @mouseleave="if (qty > 0 && !hasMultipleVariants) { if (loading) { pendingCollapse = true } else { expanded = false } }"
@@ -294,7 +305,7 @@
         @mouseenter="circleHover = true" @mouseleave="circleHover = false"
         class="product-card-add-circle" style="width: {{ $favSize }}; height: {{ $favSize }};" title="{{ __('producto.add_to_cart') }}">
         <span x-show="!hasQty || (hasMultipleVariants && circleHover)" x-transition.opacity.duration.150ms>
-            <i class="fas fa-plus" style="{{ $favIconSize }}"></i>
+            <span class="material-symbols-rounded material-symbols-filled" style="{{ $favIconSize }}">add</span>
         </span>
         <span x-show="hasQty && !(hasMultipleVariants && circleHover)" x-cloak x-transition.opacity.duration.150ms x-text="qty" style="font-size: {{ $addQtyFontSize }};"></span>
     </button>
@@ -310,7 +321,7 @@
         style="display: none; height: {{ $favSize }}; width: {{ $addPillWidth }};" class="product-card-add-pill">
         <button type="button" class="product-card-add-side" style="width: {{ $addSideSize }}; height: {{ $addSideSize }};"
             :disabled="loading" @click.prevent.stop="changeQty(-1)">
-            <i class="fas fa-minus" x-show="qty > 1" style="{{ $favIconSize }}"></i>
+            <span class="material-symbols-rounded material-symbols-filled" x-show="qty > 1" style="{{ $favIconSize }}">remove</span>
             <x-icon-trash x-show="qty <= 1" style="{{ $favIconSize }}" />
         </button>
 
@@ -325,7 +336,7 @@
         <button type="button" class="product-card-add-side" :class="{ 'product-card-add-side--maxed': qty >= maxQty }"
             style="width: {{ $addSideSize }}; height: {{ $addSideSize }};"
             :disabled="loading || qty >= maxQty" @click.prevent.stop="changeQty(1)">
-            <i class="fas fa-plus" style="{{ $favIconSize }}"></i>
+            <span class="material-symbols-rounded material-symbols-filled" style="{{ $favIconSize }}">add</span>
         </button>
     </div>
 </div>

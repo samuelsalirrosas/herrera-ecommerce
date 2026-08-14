@@ -96,4 +96,17 @@ class PickupPoint extends Model
         return static::resolverExactoPara($departamento, $provincia, $distrito)
             ?? static::where('active', true)->where('is_default', true)->first();
     }
+
+    /**
+     * La sede marcada is_headquarters (fallback is_default si ninguna lo
+     * está) -- antes vivía inline dentro de StockService::resolveLocation(),
+     * ahora también la usa StockService::resolveFallbackLocation() (retiro
+     * cae acá cuando la sucursal elegida no tiene stock suficiente), así que
+     * sube a un solo lugar en vez de repetir la misma consulta dos veces.
+     */
+    public static function headquarters(): ?self
+    {
+        return static::where('active', true)->where('is_headquarters', true)->first()
+            ?? static::where('active', true)->where('is_default', true)->first();
+    }
 }

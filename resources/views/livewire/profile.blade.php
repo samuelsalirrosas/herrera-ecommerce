@@ -1,6 +1,62 @@
 <div class="container py-5" style="max-width: 800px;">
+
+    {{-- Skeleton de página completa: tapa el contenido real (ya renderizado debajo,
+         sin JS) hasta que 'load' confirma que imágenes/assets terminaron -- mismo
+         mecanismo que "#home-skeleton" en welcome.blade.php, generalizado vía la
+         clase compartida ".page-skeleton" (ver style.css y la sección "1.6" de
+         app.js). Va DENTRO del div raíz (no como hermano antes de él) porque
+         Livewire exige un único elemento raíz para todo el componente -- un
+         segundo div a este nivel rompería el render. .page-skeleton es
+         position:fixed, así que igual tapa la pantalla completa sin importar en
+         qué punto del árbol viva.
+
+         "wire:ignore" OBLIGATORIO -- mismo motivo que "#tienda-skeleton" en
+         tienda.blade.php (ver el comentario completo ahí): sin esto, cualquier
+         wire:click de esta pantalla vuelve a mandar la versión SIN "--hidden"
+         (esa clase la agrega JS del lado del cliente, no el server) y el morph
+         la pisa, volviendo a tapar toda la pantalla en cada respuesta. --}}
+    <div id="profile-skeleton" class="page-skeleton" aria-hidden="true" wire:ignore>
+        <div class="skeleton-navbar">
+            <div class="container h-100 d-flex align-items-center justify-content-between">
+                <div class="skeleton" style="height: 24px; width: 110px; border-radius: 6px;"></div>
+                <div class="d-none d-md-flex align-items-center gap-3">
+                    <div class="skeleton" style="height: 32px; width: 180px; border-radius: 50px;"></div>
+                    <div class="skeleton" style="height: 32px; width: 32px; border-radius: 50%;"></div>
+                    <div class="skeleton" style="height: 32px; width: 32px; border-radius: 50%;"></div>
+                </div>
+                <div class="d-md-none">
+                    <div class="skeleton" style="height: 32px; width: 32px; border-radius: 6px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="container py-5" style="max-width: 800px;">
+            <div class="text-center mb-4">
+                <div class="skeleton mx-auto mb-3" style="width: 56px; height: 56px; border-radius: 50%;"></div>
+                <div class="skeleton mx-auto" style="height: 22px; width: 140px;"></div>
+            </div>
+            <div class="p-4 p-md-5 mb-4" style="background-color: #fffdf9; border-radius: var(--radius-lg);">
+                <div class="skeleton mb-4" style="height: 12px; width: 110px;"></div>
+                <div class="row g-3">
+                    @for ($i = 0; $i < 4; $i++)
+                    <div class="col-md-6">
+                        <div class="skeleton mb-2" style="height: 10px; width: 80px;"></div>
+                        <div class="skeleton" style="height: 40px; width: 100%; border-radius: 8px;"></div>
+                    </div>
+                    @endfor
+                </div>
+            </div>
+            <div class="p-4 p-md-5" style="background-color: #fffdf9; border-radius: var(--radius-lg);">
+                <div class="skeleton mb-3" style="height: 12px; width: 110px;"></div>
+                @for ($i = 0; $i < 3; $i++)
+                <div class="skeleton mb-2" style="height: 38px; width: 100%; border-radius: 6px;"></div>
+                @endfor
+            </div>
+        </div>
+    </div>
+
     <div class="text-center mb-4">
-        <i class="fas fa-user-circle fs-1 mb-3" style="color: var(--color-primary);"></i>
+        <span class="material-symbols-rounded material-symbols-filled fs-1 mb-3" style="color: var(--color-primary);">account_circle</span>
         <h1 class="fw-bold" style="color: #2b170f;">Mi perfil</h1>
     </div>
 
@@ -9,7 +65,7 @@
 
         @if($savedMessage)
         <div class="alert alert-success text-center mb-4">
-            <i class="fas fa-check-circle me-2"></i> {{ $savedMessage }}
+            <span class="material-symbols-rounded material-symbols-filled me-2">check_circle</span> {{ $savedMessage }}
         </div>
         @endif
 

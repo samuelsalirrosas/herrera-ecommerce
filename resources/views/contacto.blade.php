@@ -96,7 +96,7 @@
         <div class="col-md-4">
             <div class="contact-card card h-100 p-4 text-center">
                 <div class="d-flex justify-content-center">
-                    <div class="icon-wrapper"><i class="fas fa-envelope"></i></div>
+                    <div class="icon-wrapper"><span class="material-symbols-rounded material-symbols-filled">mail</span></div>
                 </div>
                 <h5 class="fw-semibold text-brown">Correo Electrónico</h5>
                 <p class="text-muted mb-3">Escríbenos para ventas corporativas.</p>
@@ -106,7 +106,7 @@
         <div class="col-md-4">
             <div class="contact-card card h-100 p-4 text-center">
                 <div class="d-flex justify-content-center">
-                    <div class="icon-wrapper"><i class="fas fa-map-marker-alt"></i></div>
+                    <div class="icon-wrapper"><span class="material-symbols-rounded material-symbols-filled">location_on</span></div>
                 </div>
                 <h5 class="fw-semibold text-brown">Sede Principal</h5>
                 <p class="text-muted mb-0">La Merced, Chanchamayo</p>
@@ -150,7 +150,7 @@
         // Icono destacado para la Finca (Círculo dorado más grande con una estrella)
         var iconFinca = L.divIcon({
             className: 'custom-icon',
-            html: "<div style='background-color:var(--color-primary); width:30px; height:30px; border-radius:50%; border:3px solid #2b170f; box-shadow: 0 0 10px rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; animation: pulse 2s infinite;'><i class='fas fa-star' style='color:var(--color-text-on-accent); font-size:12px;'></i></div>",
+            html: "<div style='background-color:var(--color-primary); width:30px; height:30px; border-radius:50%; border:3px solid #2b170f; box-shadow: 0 0 10px rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; animation: pulse 2s infinite;'><span class='material-symbols-rounded material-symbols-filled' style='color:var(--color-text-on-accent); font-size:12px;'>star</span></div>",
             iconSize: [30, 30],
             iconAnchor: [15, 15]
         });
@@ -158,7 +158,7 @@
         // Icono destacado para el Punto de Retiro marcado como "Sede central" en Filament
         var iconSedeCentral = L.divIcon({
             className: 'custom-icon',
-            html: "<div style='background-color:var(--color-primary); width:24px; height:24px; border-radius:50%; border:3px solid #2b170f; box-shadow: 0 0 8px rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center;'><i class='fas fa-star' style='color:var(--color-text-on-accent); font-size:10px;'></i></div>",
+            html: "<div style='background-color:var(--color-primary); width:24px; height:24px; border-radius:50%; border:3px solid #2b170f; box-shadow: 0 0 8px rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center;'><span class='material-symbols-rounded material-symbols-filled' style='color:var(--color-text-on-accent); font-size:10px;'>star</span></div>",
             iconSize: [24, 24],
             iconAnchor: [12, 12]
         });
@@ -199,7 +199,7 @@
                 </button>
             </div>
             <div class="p-2 text-center text-muted" style="font-size: 0.8rem;">
-                <i class="fas fa-map-marker-alt text-gold" style="color:var(--color-primary);"></i> Coordenadas: -11.0530, -75.3283
+                <span class="material-symbols-rounded material-symbols-filled text-gold" style="font-size: inherit; vertical-align: text-bottom; color:var(--color-primary);">location_on</span> Coordenadas: -11.0530, -75.3283
             </div>
         `;
 

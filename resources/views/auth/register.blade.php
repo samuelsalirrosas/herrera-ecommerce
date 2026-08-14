@@ -3,7 +3,7 @@
 @section('content')
 <div class="container py-5" style="max-width: 480px;">
     <div class="text-center mb-4">
-        <i class="fas fa-user-plus fs-1 mb-3" style="color: var(--color-primary);"></i>
+        <span class="material-symbols-rounded material-symbols-filled fs-1 mb-3" style="color: var(--color-primary);">person_add</span>
         <h1 class="fw-bold" style="color: #2b170f;">Crea tu cuenta</h1>
         <p class="text-muted">Necesitas una cuenta para finalizar tu compra.</p>
     </div>

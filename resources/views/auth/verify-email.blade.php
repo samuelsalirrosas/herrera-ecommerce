@@ -3,7 +3,7 @@
 @section('content')
 <div class="container py-5" style="max-width: 480px;">
     <div class="text-center mb-4">
-        <i class="fas fa-envelope-open-text fs-1 mb-3" style="color: var(--color-primary);"></i>
+        <span class="material-symbols-rounded material-symbols-filled fs-1 mb-3" style="color: var(--color-primary);">mark_email_read</span>
         <h1 class="fw-bold" style="color: #2b170f;">Verifica tu correo</h1>
         <p class="text-muted">Te enviamos un enlace de verificación a tu correo. Ábrelo para activar tu cuenta.</p>
     </div>
@@ -12,7 +12,7 @@
 
         @if(session('status') === 'verification-link-sent')
         <div class="alert alert-success mb-4">
-            <i class="fas fa-check-circle me-2"></i> Te enviamos un nuevo enlace de verificación a tu correo.
+            <span class="material-symbols-rounded material-symbols-filled me-2">check_circle</span> Te enviamos un nuevo enlace de verificación a tu correo.
         </div>
         @endif
 

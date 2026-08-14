@@ -21,7 +21,7 @@
             @click="open = !open"
         >
             <span x-text="options[selected]"></span>
-            <i class="fas fa-chevron-down" style="font-size: 0.65rem; transition: transform 0.15s ease;" :style="open ? 'transform: rotate(180deg)' : ''"></i>
+            <span class="material-symbols-rounded material-symbols-filled" style="font-size: 0.9rem; transition: transform 0.15s ease;" :style="open ? 'transform: rotate(180deg)' : ''">keyboard_arrow_down</span>
         </button>
 
         <div

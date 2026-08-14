@@ -42,6 +42,7 @@ return [
 
     'my_profile' => 'My Profile',
     'my_orders' => 'My Orders',
+    'bottom_nav_orders' => 'Orders',
     'logout' => 'Log out',
     'login' => 'Log in',
 

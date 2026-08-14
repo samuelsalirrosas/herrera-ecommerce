@@ -6,7 +6,7 @@
         
         <div class="mb-4">
             <a href="{{ route('tienda') }}" class="text-decoration-none d-inline-flex align-items-center fw-semibold hover-gold" style="color: #2b170f; font-size: 0.95rem; transition: 0.3s;">
-                <span class="material-symbols-outlined me-2" style="font-size: 1.2rem;">arrow_back</span>
+                <span class="material-symbols-rounded me-2" style="font-size: 1.2rem;">arrow_back</span>
                 Volver a la tienda
             </a>
         </div>
@@ -17,7 +17,7 @@
                 <div class="card border-0 shadow p-4 p-md-5" style="border-radius: 20px; min-height: 500px; background: white;">
 
                     <div class="text-center mb-4">
-                        <span class="material-symbols-outlined animate-heartbeat" style="color: var(--color-primary); font-size: 3rem;">favorite</span>
+                        <span class="material-symbols-rounded animate-heartbeat" style="color: var(--color-primary); font-size: 3rem;">favorite</span>
                         <h2 class="fw-bold mt-2 mb-1" style="color: #2b170f;">Tu Match Herrera</h2>
                         <p class="text-muted">Descubre el producto ideal para tu estilo de vida</p>
                     </div>
@@ -34,14 +34,14 @@
                             <div class="row g-3">
                                 <div class="col-6">
                                     <div class="quiz-option-card p-4 border rounded-4 h-100 d-flex flex-column align-items-center justify-content-center" onclick="goToStep(2)">
-                                        <span class="material-symbols-outlined mb-2" style="font-size: 2.5rem; color: var(--color-primary);">light_mode</span>
+                                        <span class="material-symbols-rounded mb-2" style="font-size: 2.5rem; color: var(--color-primary);">light_mode</span>
                                         <span class="d-block fw-semibold" style="color: #2b170f;">Suave</span>
                                         <small class="text-muted">Notas frutales y ligeras</small>
                                     </div>
                                 </div>
                                 <div class="col-6">
                                     <div class="quiz-option-card p-4 border rounded-4 h-100 d-flex flex-column align-items-center justify-content-center" onclick="goToStep(2)">
-                                        <span class="material-symbols-outlined mb-2" style="font-size: 2.5rem; color: #2b170f;">dark_mode</span>
+                                        <span class="material-symbols-rounded mb-2" style="font-size: 2.5rem; color: #2b170f;">dark_mode</span>
                                         <span class="d-block fw-semibold" style="color: #2b170f;">Intenso</span>
                                         <small class="text-muted">Cuerpo denso y robusto</small>
                                     </div>
@@ -52,7 +52,7 @@
 
                     <div class="mt-5 text-center" style="min-height: 40px;">
                         <button id="btn-back" class="btn btn-link text-decoration-none text-muted d-none fw-semibold" onclick="goToStep(currentStep - 1)">
-                            <span class="material-symbols-outlined align-middle" style="font-size: 1.2rem;">chevron_left</span> Anterior
+                            <span class="material-symbols-rounded align-middle" style="font-size: 1.2rem;">chevron_left</span> Anterior
                         </button>
                     </div>
 
@@ -189,14 +189,14 @@
                     <div class="row g-3">
                         <div class="col-6">
                             <div class="quiz-option-card p-4 border rounded-4 h-100 d-flex flex-column align-items-center justify-content-center" onclick="seleccionarOpcion('intensidad', 'suave', 2)">
-                                <span class="material-symbols-outlined mb-2" style="font-size: 2.5rem; color: var(--color-primary);">light_mode</span>
+                                <span class="material-symbols-rounded mb-2" style="font-size: 2.5rem; color: var(--color-primary);">light_mode</span>
                                 <span class="d-block fw-semibold" style="color: #2b170f;">Suave</span>
                                 <small class="text-muted">Notas frutales</small>
                             </div>
                         </div>
                         <div class="col-6">
                             <div class="quiz-option-card p-4 border rounded-4 h-100 d-flex flex-column align-items-center justify-content-center" onclick="seleccionarOpcion('intensidad', 'intenso', 2)">
-                                <span class="material-symbols-outlined mb-2" style="font-size: 2.5rem; color: #2b170f;">dark_mode</span>
+                                <span class="material-symbols-rounded mb-2" style="font-size: 2.5rem; color: #2b170f;">dark_mode</span>
                                 <span class="d-block fw-semibold" style="color: #2b170f;">Intenso</span>
                                 <small class="text-muted">Cuerpo denso</small>
                             </div>
@@ -211,19 +211,19 @@
                     <div class="row g-3">
                         <div class="col-6">
                             <div class="quiz-option-card p-4 border rounded-4 h-100" onclick="seleccionarOpcion('metodo', 'filtro', 3)">
-                                <span class="material-symbols-outlined mb-2" style="font-size: 2rem; color: var(--color-primary);">water_drop</span>
+                                <span class="material-symbols-rounded mb-2" style="font-size: 2rem; color: var(--color-primary);">water_drop</span>
                                 <span class="d-block fw-semibold" style="color: #2b170f;">Filtro / V60</span>
                             </div>
                         </div>
                         <div class="col-6">
                             <div class="quiz-option-card p-4 border rounded-4 h-100" onclick="seleccionarOpcion('metodo', 'prensa', 3)">
-                                <span class="material-symbols-outlined mb-2" style="font-size: 2rem; color: var(--color-primary);">coffee_maker</span>
+                                <span class="material-symbols-rounded mb-2" style="font-size: 2rem; color: var(--color-primary);">coffee_maker</span>
                                 <span class="d-block fw-semibold" style="color: #2b170f;">Prensa</span>
                             </div>
                         </div>
                         <div class="col-12">
                             <div class="quiz-option-card p-3 border rounded-4" onclick="seleccionarOpcion('metodo', 'fria', 3)">
-                                <span class="material-symbols-outlined align-middle me-2" style="font-size: 1.5rem; color: #2b170f;">local_cafe</span>
+                                <span class="material-symbols-rounded align-middle me-2" style="font-size: 1.5rem; color: #2b170f;">local_cafe</span>
                                 <span class="fw-semibold align-middle" style="color: #2b170f;">Bebida lista (Fría)</span>
                             </div>
                         </div>
@@ -237,13 +237,13 @@
                     <div class="row g-3">
                         <div class="col-6">
                             <div class="quiz-option-card p-4 border rounded-4 h-100" onclick="seleccionarOpcion('momento', 'manana', 'resultado')">
-                                <span class="material-symbols-outlined mb-2" style="font-size: 2rem; color: var(--color-primary);">wb_twilight</span>
+                                <span class="material-symbols-rounded mb-2" style="font-size: 2rem; color: var(--color-primary);">wb_twilight</span>
                                 <span class="d-block fw-semibold" style="color: #2b170f;">Energía Mañanera</span>
                             </div>
                         </div>
                         <div class="col-6">
                             <div class="quiz-option-card p-4 border rounded-4 h-100" onclick="seleccionarOpcion('momento', 'tarde', 'resultado')">
-                                <span class="material-symbols-outlined mb-2" style="font-size: 2rem; color: #2b170f;">weekend</span>
+                                <span class="material-symbols-rounded mb-2" style="font-size: 2rem; color: #2b170f;">weekend</span>
                                 <span class="d-block fw-semibold" style="color: #2b170f;">Relax de Tarde</span>
                             </div>
                         </div>
@@ -276,7 +276,7 @@
         // 5. Imprimimos el resultado dinámico
         content.innerHTML = `
         <div class="text-center fade-in">
-            <span class="material-symbols-outlined" style="font-size: 4rem; color: var(--color-primary);">check_circle</span>
+            <span class="material-symbols-rounded" style="font-size: 4rem; color: var(--color-primary);">check_circle</span>
             <h2 class="fw-bold mt-3" style="color: #2b170f;">¡Match Encontrado!</h2>
             <p class="text-muted mb-4">${productoRecomendado.descripcion}</p>
             
@@ -291,7 +291,7 @@
             
             <div class="mt-4">
                 <button class="btn btn-link text-muted small fw-semibold text-decoration-none hover-gold" onclick="goToStep(1)">
-                    <span class="material-symbols-outlined align-middle me-1" style="font-size: 1rem;">refresh</span> Repetir Test
+                    <span class="material-symbols-rounded align-middle me-1" style="font-size: 1rem;">refresh</span> Repetir Test
                 </button>
             </div>
         </div>`;

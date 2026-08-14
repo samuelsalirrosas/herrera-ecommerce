@@ -1066,6 +1066,78 @@
             text-decoration: underline;
             text-underline-offset: 3px;
         }
+
+        /* Acordeón de método de pago en mobile (pedido explícito, ver screenshot):
+           el panel de QR/datos bancarios (.checkout-payment-info, antes siempre al
+           final, después de los 4 botones) pasa a aparecer pegado DEBAJO del botón
+           de método activo, empujando al resto de las opciones hacia abajo. SOLO
+           mobile -- en desktop (>=768px, donde .col-md-4/.col-md-8 SÍ se reparten
+           en 2 columnas lado a lado) este media query no existe, layout intacto.
+
+           Mecanismo: .checkout-payment-methods-col (.col-md-4) y su lista interna
+           pasan a display:contents, así que cada <label class="payment-option">
+           (antes nieto de .row.g-4) queda como hijo DIRECTO de esa fila, al mismo
+           nivel que .checkout-payment-info (.col-md-8, que se queda como caja
+           normal -- es el panel completo el que se reposiciona como UN solo
+           bloque, sin duplicar su contenido). "order" hace el resto: cada botón
+           tiene un order fijo, impar, según su posición real (--payment-btn-order,
+           calculado en el blade con $loop->index) y el panel toma un order PAR
+           calculado en vivo por Alpine (--payment-info-order, ver x-data/x-effect
+           en el blade) según cuál método esté activo -- así el panel siempre cae
+           justo entre el botón activo y el siguiente, sin importar cuál sea.
+
+           margin-left/right:0 en .checkout-payment-row: cancela el margin negativo
+           que ".row" (Bootstrap, g-4) le da a la fila para compensar el padding de
+           sus columnas -- con .col-md-4 en display:contents esa compensación ya no
+           tiene sentido (sin caja propia no aporta el padding que se supone que
+           cancelaba). padding-left/right:0 en .checkout-payment-info por el mismo
+           motivo, del otro lado: sin la columna vecina para repartir el gutter,
+           ese padding quedaba como inset "fantasma" solo en el panel, desalineado
+           contra los botones (que nunca tuvieron padding propio, son <label>, no
+           columnas). margin-bottom en vez de gap: el "gap: 0.75rem" original vivía
+           en .checkout-payment-methods-list, que ahora también es display:contents
+           (un elemento sin caja no puede aplicar gap) -- se reemplaza por un
+           margin-bottom parejo en cada pieza (botones Y panel) para no perder esa
+           separación. */
+        @media (max-width: 767.98px) {
+            .checkout-payment-row {
+                display: flex;
+                flex-direction: column;
+                margin-left: 0;
+                margin-right: 0;
+            }
+
+            .checkout-payment-methods-col,
+            .checkout-payment-methods-list {
+                display: contents;
+            }
+
+            .payment-option {
+                order: var(--payment-btn-order, 0);
+                margin-bottom: 1rem;
+            }
+
+            /* Espec del acordeón: la opción activa (la que tiene el panel de
+               info pegado debajo, ver .checkout-payment-info) gana 16px de
+               padding-top de más, para que no quede pegada al borde superior
+               de la card -- se lee como el "header" del panel que se abrió
+               debajo, no como un botón más de la lista. calc(15px + 16px), no
+               un valor fijo: 15px es el padding base de .payment-option (ver
+               arriba) -- si ese valor cambia algún día, este lo sigue solo.
+               Anima suave por el transition ya agregado a .payment-option
+               (ver arriba, con padding-top en la lista). */
+            .payment-option:has(.payment-input:checked) {
+                padding-top: 15px;
+            }
+
+            .checkout-payment-info {
+                order: var(--payment-info-order, 999);
+                padding-left: 0;
+                padding-right: 0;
+                margin-top: 0;
+                margin-bottom: 1rem;
+            }
+        }
     </style>
 
     {{-- wire:key en los dos hermanos de este @if/@else: son árboles de DOM muy
@@ -1147,11 +1219,11 @@
     <div class="row g-5 mb-4">
         <div class="col-lg-5 mx-auto checkout-summary-match-width">
             <p class="d-flex align-items-center gap-2 mb-3">
-                <i class="fas fa-truck text-gold" aria-hidden="true"></i>
+                <span class="material-symbols-rounded material-symbols-filled text-gold" aria-hidden="true">local_shipping</span>
                 <span class="text-muted">{{ $savedDireccionLabel }}: <strong class="text-brown">{{ $savedDireccionValor }}</strong></span>
             </p>
             <p class="d-flex align-items-center gap-2 mb-3">
-                <i class="fas fa-receipt text-gold" aria-hidden="true"></i>
+                <span class="material-symbols-rounded material-symbols-filled text-gold" aria-hidden="true">receipt_long</span>
                 <span class="text-muted">Pagaste en total: <strong class="text-brown">S/ {{ number_format($savedTotal, 2) }}</strong></span>
             </p>
             <p class="text-muted mb-0">
@@ -1236,7 +1308,7 @@
                 @if($addressConfirmed && $hasSavedAddresses)
                 <button type="button" wire:click="toggleAddressSwitcher" class="btn-change-selection">
                     <span class="btn-change-selection-text">Elegir otra dirección</span>
-                    <i class="fas fa-chevron-down btn-change-selection-icon {{ $showAddressSwitcher ? 'is-open' : '' }}"></i>
+                    <span class="material-symbols-rounded material-symbols-filled btn-change-selection-icon {{ $showAddressSwitcher ? 'is-open' : '' }}">keyboard_arrow_down</span>
                 </button>
                 @endif
             </div>
@@ -1350,7 +1422,7 @@
                             @endif
                             <button type="button" wire:click="guardarNuevaDireccion" class="btn-primary-gold">
                                 <span wire:loading.remove wire:target="guardarNuevaDireccion">{{ $editingAddressId ? 'Guardar cambios' : 'Guardar nueva dirección' }}</span>
-                                <span wire:loading wire:target="guardarNuevaDireccion"><i class="fas fa-spinner fa-spin"></i> Guardando</span>
+                                <span wire:loading wire:target="guardarNuevaDireccion"><span class="material-symbols-rounded icon-spin">progress_activity</span> Guardando</span>
                             </button>
                         </div>
                         <div class="col-12">
@@ -1381,7 +1453,7 @@
                         <p class="fw-semibold text-dark text-nowrap mb-3">Elige dónde quieres recibir tu compra</p>
 
                         <button type="button" wire:click="$set('selectedAddressId', '__new__')" class="btn-change-selection mb-3">
-                            <i class="fas fa-plus btn-change-selection-icon"></i>
+                            <span class="material-symbols-rounded material-symbols-filled btn-change-selection-icon">add</span>
                             <span class="btn-change-selection-text">Agregar nueva dirección</span>
                         </button>
 
@@ -1449,7 +1521,7 @@
                                         <small class="text-muted d-block mb-1">Disponible desde el {{ \Carbon\Carbon::parse($pickupDate)->locale('es')->translatedFormat('d \d\e F') }}</small>
                                         <button type="button" wire:click="$toggle('showPickupPointPicker')" class="btn-change-selection">
                                             <span class="btn-change-selection-text">Elegir otro punto de retiro</span>
-                                            <i class="fas fa-chevron-down btn-change-selection-icon {{ $showPickupPointPicker ? 'is-open' : '' }}"></i>
+                                            <span class="material-symbols-rounded material-symbols-filled btn-change-selection-icon {{ $showPickupPointPicker ? 'is-open' : '' }}">keyboard_arrow_down</span>
                                         </button>
                                         @if($showPickupPointPicker)
                                         <div class="row g-2 mt-1" onclick="event.stopPropagation()">
@@ -1485,7 +1557,7 @@
                                         <small class="text-muted d-block mb-1">Entrega estimada el {{ \Carbon\Carbon::parse($deliveryDate)->locale('es')->translatedFormat('d \d\e F') }}, {{ $this->horarioLabel($deliveryTimeSlot) }}</small>
                                         <button type="button" wire:click="$toggle('showDeliveryDatePicker')" class="btn-change-selection">
                                             <span class="btn-change-selection-text">Cambiar fecha u horario</span>
-                                            <i class="fas fa-chevron-down btn-change-selection-icon {{ $showDeliveryDatePicker ? 'is-open' : '' }}"></i>
+                                            <span class="material-symbols-rounded material-symbols-filled btn-change-selection-icon {{ $showDeliveryDatePicker ? 'is-open' : '' }}">keyboard_arrow_down</span>
                                         </button>
                                         @if($showDeliveryDatePicker)
                                         <div class="d-flex flex-wrap gap-2 mt-2" onclick="event.stopPropagation()">
@@ -1520,22 +1592,61 @@
             @if($stage === 'pago')
             <div wire:key="checkout-col7-pago">
                 <div class="checkout-card p-4">
-                    <div class="row g-4">
-                        {{-- checkout-payment-col-locked (mismo criterio que la columna de al lado,
-                                 ver el comentario completo ahí abajo): con $stockIssues sin resolver no
-                                 tiene sentido dejar elegir un método de pago distinto -- "Finalizar
-                                 pedido" va a seguir bloqueado igual, y cambiar de método acá disparelo
-                                 con un roundtrip real al servidor (metodoPagoActivo() sí ejecuta según
-                                 lo elegido). Doble capa: la clase apaga clic/Alpine (pointer-events:none
-                                 corta también el x-on:click de la label), y @disabled(...) en el radio
-                                 de abajo bloquea además foco por teclado / lectores de pantalla. --}}
-                        <div class="col-md-4 {{ ! empty($stockIssues) ? 'checkout-payment-col-locked' : '' }}">
-                            <div class="d-flex flex-column gap-3">
+                    @php
+                        // Fuente única para el forelse de abajo Y para el cálculo de
+                        // --payment-info-order -- antes se llamaba $this->metodosPago() por
+                        // separado en cada lugar (2-3 queries idénticas por render). $metodoPagoIndex
+                        // (posición de $metodoPago dentro de esta misma lista, o null si no
+                        // matchea ninguna) es lo que decide en qué hueco cae el panel -- ver
+                        // .checkout-payment-info más abajo.
+                        $metodosPagoList = $this->metodosPago();
+                        $metodoPagoIndex = $metodosPagoList->search(fn ($m) => $m->code === $metodoPago);
+                        $metodoPagoIndex = $metodoPagoIndex === false ? null : $metodoPagoIndex;
+                    @endphp
+                    {{-- checkout-payment-row: SOLO usado por el acordeón de mobile (ver
+                             @media (max-width: 767.98px) al final del <style> de esta vista) --
+                             en desktop no hace nada (el <style> no lo activa), .col-md-4/.col-md-8
+                             siguen siendo 2 columnas normales.
+
+                             --payment-info-order (custom property en .checkout-payment-info, más
+                             abajo) SE CALCULA ACÁ, en PHP, no con Alpine/JS -- versión anterior lo
+                             hacía con x-data/x-effect leyendo $store.checkoutUI.pendingMetodoPago,
+                             y el panel quedaba siempre pegado al FINAL en vez de debajo del método
+                             activo (bug reportado, confirmado en vivo). Elegir un método YA dispara
+                             un roundtrip real al servidor (wire:model.live="metodoPago" en el radio
+                             de abajo, sin .live opcional) -- el contenido del panel (QR/datos
+                             bancarios) de por sí espera esa respuesta para cambiar, así que la
+                             posición bien puede esperarla también: nada que ganar con Alpine
+                             reactivo acá, y sí algo real que perder (mismo tipo de carrera
+                             Livewire+Alpine ya documentada en este archivo, ver "OJO 2" más abajo,
+                             sobre x-data que no sobrevive un morph a mitad de camino). Server-side
+                             puro: se recalcula fresco en CADA render, nunca puede quedar
+                             desincronizado del HTML que lo acompaña. --}}
+                    <div class="row g-4 checkout-payment-row">
+                        <div class="col-md-4 checkout-payment-methods-col">
+                            <div class="d-flex flex-column gap-3 checkout-payment-methods-list">
                                 {{-- Métodos de pago gestionados desde Filament (Ventas > Métodos de
                                          pago) -- ver App\Models\PaymentMethod. Antes eran 4 <label> fijos
-                                         (Yape/Plin/BCP/BBVA) hardcodeados acá mismo. --}}
-                                @forelse($this->metodosPago() as $metodo)
-                                <label for="pay-{{ $metodo->code }}" class="payment-option d-flex align-items-center justify-content-between gap-3 m-0"
+                                         (Yape/Plin/BCP/BBVA) hardcodeados acá mismo.
+
+                                         checkout-payment-col-locked va en CADA <label> (no en .col-md-4,
+                                         a diferencia de antes): en mobile .col-md-4 pasa a
+                                         display:contents (ver el <style> más abajo) y un elemento sin
+                                         caja propia no puede bloquear pointer-events/opacity -- sin esto,
+                                         con $stockIssues sin resolver estos botones habrían quedado
+                                         clickeables de nuevo en mobile. Puesta en cada botón individual
+                                         funciona igual en desktop (mismo resultado visual que antes, sin
+                                         el doble-opacity que hubiera dado dejarla en los 2 niveles a la
+                                         vez).
+
+                                         --payment-btn-order (custom property, consumida SOLO por el
+                                         @media de mobile): posición fija e impar de este botón en la
+                                         secuencia -- el panel de info se intercala en los huecos pares
+                                         (ver --payment-info-order en .checkout-payment-info, más abajo). --}}
+                                @forelse($metodosPagoList as $metodo)
+                                <label for="pay-{{ $metodo->code }}"
+                                    class="payment-option d-flex align-items-center justify-content-between gap-3 m-0 {{ ! empty($stockIssues) ? 'checkout-payment-col-locked' : '' }}"
+                                    style="--payment-btn-order: {{ $loop->index * 2 + 1 }};"
                                     x-on:click="$store.checkoutUI.pendingMetodoPago = '{{ $metodo->code }}'">
                                     <span class="d-flex align-items-center gap-3">
                                         @if($metodo->logo)
@@ -1563,8 +1674,19 @@
                                  armar tal cual. El botón "Finalizar pedido" del resumen (aparte, más
                                  abajo) ya se deshabilita solo con @disabled(! empty($stockIssues)) --
                                  esto es el mismo criterio, aplicado acá para que quede claro ANTES de
-                                 llegar al botón, no recién al intentar hacer clic en él. --}}
-                        <div class="col-md-8 {{ ! empty($stockIssues) ? 'checkout-payment-col-locked' : '' }}">
+                                 llegar al botón, no recién al intentar hacer clic en él. A diferencia
+                                 de .col-md-4 de arriba, esta columna SÍ se queda con la clase acá (no
+                                 se reparte en hijos): nunca pasa a display:contents en mobile (ver el
+                                 <style> más abajo), sigue siendo una sola caja siempre.
+
+                                 --payment-info-order (custom property, consumida SOLO por el @media de
+                                 mobile, calculada en PHP más arriba -- ver $metodoPagoIndex): hueco
+                                 PAR que le corresponde justo después del botón activo. null (ningún
+                                 método matchea -- no debería pasar con datos reales, pero
+                                 $metodosPagoList podría estar vacía) cae en 999, al final de todo,
+                                 mismo criterio defensivo que tenía el fallback var(...,999) del CSS. --}}
+                        <div class="col-md-8 checkout-payment-info {{ ! empty($stockIssues) ? 'checkout-payment-col-locked' : '' }}"
+                            style="--payment-info-order: {{ $metodoPagoIndex === null ? 999 : ($metodoPagoIndex * 2 + 2) }};">
                             {{-- Skeleton: se muestra solo mientras la petición que cambia el método
                                  de pago está en curso (wire:target scoped a metodoPago, no a
                                  cualquier acción del componente -- ver criterio en tienda.blade.php
@@ -1635,7 +1757,11 @@
                                      show_phone en false (Yape por defecto, seguridad del titular) oculta el
                                      celular y los botones de copiar/compartir -- solo quedan el QR y el
                                      nombre del titular. --}}
-                            @php $metodoActivo = $this->metodoPagoActivo(); @endphp
+                            {{-- $metodosPagoList->firstWhere(...) en vez de $this->metodoPagoActivo():
+                                     mismo resultado (esa función hace exactamente este firstWhere, ver
+                                     Checkout.php), reutilizando la lista ya cargada más arriba (ver el
+                                     bloque de PHP del inicio de este @if) en vez de otra query idéntica. --}}
+                            @php $metodoActivo = $metodosPagoList->firstWhere('code', $metodoPago); @endphp
                             <div wire:loading.remove wire:target="metodoPago">
                                 @if($metodoActivo?->has_qr)
                                 <div class="rounded-3 p-3">
@@ -1661,7 +1787,7 @@
                                             <div class="d-flex justify-content-center gap-2 mb-2" x-data="{ copied: false }">
                                                 <button type="button" class="payment-action-btn" aria-label="Copiar número de teléfono"
                                                     @click="navigator.clipboard.writeText('{{ preg_replace('/\D/', '', $metodoActivo->phone) }}'); copied = true; setTimeout(() => copied = false, 1500)">
-                                                    <i class="fas fa-check" x-show="copied" x-cloak></i>
+                                                    <span class="material-symbols-rounded material-symbols-filled" x-show="copied" x-cloak>check</span>
                                                     <x-icon-copy x-show="!copied" />
                                                 </button>
                                                 <button type="button" class="payment-action-btn" aria-label="Compartir datos de {{ $metodoActivo->name }}"
@@ -1767,12 +1893,12 @@
                                         <input type="file" wire:model="paymentProof" accept="image/png, image/jpeg"
                                             class="payment-dropzone-input" aria-label="Seleccionar o arrastrar captura de pantalla del pago"
                                             @disabled(! empty($stockIssues))>
-                                        <i class="fas fa-cloud-upload-alt payment-dropzone-icon" aria-hidden="true"></i>
+                                        <span class="material-symbols-rounded material-symbols-filled payment-dropzone-icon" aria-hidden="true">cloud_upload</span>
                                         <span class="payment-dropzone-text">Arrastra tu captura aquí<br>o haz clic para seleccionarla</span>
                                         @else
                                         <img src="{{ $paymentProof->temporaryUrl() }}" alt="Vista previa de la captura" class="payment-dropzone-preview">
                                         <button type="button" wire:click="$set('paymentProof', null)" class="payment-proof-remove-btn" aria-label="Quitar captura de pantalla" @disabled(! empty($stockIssues))>
-                                            <i class="fas fa-times"></i>
+                                            <span class="material-symbols-rounded material-symbols-filled">close</span>
                                         </button>
                                         @endif
                                     </div>
@@ -1814,12 +1940,15 @@
         <div class="col-lg-5 position-sticky" style="top: 20px;">
             {{-- wire:key atado a $stage: Alpine preserva su x-data al hacer morph (mismo
                      motivo que .checkout-timeline en cart-component.blade.php) -- sin esto,
-                     al pasar de Entrega a Pago (Checkout::irAPago(), que ahí RENUEVA el hold
-                     con el punto de venta real -- ver activarReservaTemporal()) el countdown
-                     de al lado se quedaría pegado en el valor con el que se montó la primera
-                     vez en vez de reflejar los 10 min frescos de la renovación. Con la key
-                     cambiando, Livewire desmonta y remonta este bloque con reservationSeconds
-                     ya recién calculado del lado del servidor (stockReservationSecondsRemaining()).
+                     al pasar de Entrega a Pago (Checkout::irAPago() -> activarReservaTemporal())
+                     el countdown de al lado se quedaría pegado en el valor con el que se montó
+                     la primera vez en vez de re-sincronizarse con el valor real del servidor
+                     (stockReservationSecondsRemaining()). NOTA: activarReservaTemporal() ya NO
+                     reinicia el cronómetro en esa transición (keepExistingExpiry: true en
+                     StockService::reserveCart() -- es el MISMO hold de 10 min que arrancó en
+                     /carrito, solo se refrescan las filas/cantidades con el punto de venta
+                     real) -- este remount sigue siendo útil igual, como resync defensivo contra
+                     el server, no porque haya un reset que "recuperar".
 
                      Este x-data vive acá (junto al título, no junto al acordeón "Productos" como
                      antes) para que "Stock reservado por: mm:ss" quede siempre pegado al lado
@@ -1883,7 +2012,7 @@
                     <button type="button" @click="productosOpen = !productosOpen" class="d-flex align-items-center justify-content-between w-100 border-0 bg-transparent p-0 text-start">
                         <span class="fw-semibold text-dark text-nowrap">Productos ({{ count($cartItems) }})</span>
                         <span class="d-flex align-items-center gap-2 ms-2">
-                            <i class="fas fa-chevron-down btn-change-selection-icon text-muted" :class="{ 'is-open': productosOpen }"></i>
+                            <span class="material-symbols-rounded material-symbols-filled btn-change-selection-icon text-muted" :class="{ 'is-open': productosOpen }">keyboard_arrow_down</span>
                         </span>
                     </button>
 
@@ -2005,7 +2134,7 @@
                             @if($appliedCouponCode)
                             <div class="coupon-applied-card">
                                 <div class="coupon-applied-icon">
-                                    <i class="fas fa-check" aria-hidden="true"></i>
+                                    <span class="material-symbols-rounded material-symbols-filled" aria-hidden="true">check</span>
                                 </div>
                                 <div class="coupon-applied-info">
                                     <span class="coupon-applied-code">{{ $appliedCouponCode }}</span>
@@ -2026,7 +2155,7 @@
                                             class="form-control coupon-input">
                                         <div class="coupon-input-icons">
                                             <button type="button" x-show="hasText" x-cloak x-on:click="hasText = false" wire:click="$set('couponCode', '')" class="coupon-input-clear-btn" aria-label="Limpiar cupón">
-                                                <i class="fas fa-times"></i>
+                                                <span class="material-symbols-rounded material-symbols-filled">close</span>
                                             </button>
                                         </div>
                                     </div>

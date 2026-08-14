@@ -3,7 +3,7 @@
 @section('content')
 <div class="container py-5" style="max-width: 800px;">
     <div class="text-center mb-4">
-        <i class="fas fa-book-open fs-1 mb-3" style="color: var(--color-primary);"></i>
+        <span class="material-symbols-rounded material-symbols-filled fs-1 mb-3" style="color: var(--color-primary);">menu_book</span>
         <h1 class="fw-bold" style="color: #2b170f;">Libro de Reclamaciones Virtual</h1>
         <p class="text-muted">Conforme a lo establecido en el Código de Protección y Defensa del Consumidor, esta institución cuenta con un Libro de Reclamaciones a tu disposición.</p>
     </div>
@@ -12,7 +12,7 @@
 
         @if(session('success'))
         <div class="alert alert-success text-center mb-4">
-            <i class="fas fa-check-circle me-2"></i> {{ session('success') }}
+            <span class="material-symbols-rounded material-symbols-filled me-2">check_circle</span> {{ session('success') }}
         </div>
         @endif
 

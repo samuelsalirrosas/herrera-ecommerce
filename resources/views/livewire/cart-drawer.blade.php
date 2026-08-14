@@ -238,7 +238,8 @@
             color: var(--color-text-muted);
         }
 
-        .cart-drawer-empty i {
+        .cart-drawer-empty i,
+        .cart-drawer-empty .material-symbols-rounded {
             font-size: 2.5rem;
             color: var(--color-border-subtle);
             margin-bottom: var(--spacing-md);
@@ -429,7 +430,34 @@
                  unos milisegundos antes de refrescar. --}}
             <div wire:loading.remove wire:target="refreshCart">
                 @forelse($cartItems as $item)
-                    <div class="cart-drawer-item" wire:key="cart-drawer-item-{{ $item['cart_id'] }}">
+                    {{-- cart-swipe-row + x-data="cartSwipeToDelete()": mismo patrón de arrastrar
+                             de derecha a izquierda que /carrito -- ver el comentario largo en
+                             cart-component.blade.php y el detalle de dx/axis/snapTo/playDemo en el
+                             Alpine.data global (layouts/app.blade.php). Soltar con el botón mostrado
+                             del todo elimina directo; soltar a medio camino (botón todavía tapado en
+                             parte) siempre rebota cerrado sin eliminar -- ver el callback que se le
+                             pasa a onTouchEnd más abajo. Sin autoDemo acá (el drawer no tiene el
+                             mecanismo 'out'/'partial' de /carrito -- solo tope de cantidad, ver
+                             disable-increase abajo -- así que no hay alerta de stock que "enseñar" a
+                             resolver arrastrando). --}}
+                    <div class="cart-drawer-item cart-swipe-row" wire:key="cart-drawer-item-{{ $item['cart_id'] }}"
+                        x-data="cartSwipeToDelete()" x-on:alpine:destroy="stopDemo()">
+                        {{-- d-md-none: SOLO mobile -- en desktop el tacho sigue siendo el botón
+                                 estático de siempre (.cart-drawer-remove-btn, ver más abajo). --}}
+                        <button type="button" class="cart-swipe-delete-bg d-md-none"
+                            @click.stop="close(); window.cartAnimarEliminarFila($el.closest('.cart-drawer-item'), 'cart-drawer-item-collapsing', () => $wire.removeItem('{{ $item['cart_id'] }}'))"
+                            wire:loading.attr="disabled" wire:target="removeItem('{{ $item['cart_id'] }}'), clearCart"
+                            title="{{ __('carrito.remove_item') }}">
+                            <x-icon-trash />
+                        </button>
+
+                        <div class="cart-swipe-surface"
+                            :class="{ 'is-snapping': snapping }"
+                            :style="'transform: translateX(' + dx + 'px)'"
+                            x-on:touchstart="onTouchStart($event)"
+                            x-on:touchmove="onTouchMove($event)"
+                            x-on:touchend="onTouchEnd($event, () => window.cartAnimarEliminarFila($el.closest('.cart-drawer-item'), 'cart-drawer-item-collapsing', () => $wire.removeItem('{{ $item['cart_id'] }}')))"
+                            x-on:touchcancel="onTouchCancel()">
                         <a href="{{ route('product.show', $item['slug']) }}" class="cart-drawer-item-img-link">
                             <img class="cart-drawer-item-img" src="{{ asset($item['image']) }}" alt="{{ $item['name'] }}"
                                  onerror="this.onerror=null; this.removeAttribute('src'); this.classList.add('is-broken');">
@@ -440,16 +468,46 @@
                             @if($item['variant'])
                                 <span class="cart-drawer-item-variant">{{ __('producto.variant_label', ['variant' => $item['variant']]) }}</span>
                             @endif
-                            {{-- disable-increase: tope real de esta línea (ver
-                                     CartDrawer::$stockCaps/loadCart()) -- mismo criterio que
-                                     CartComponent ya usa en /carrito, acá sin el resto del
-                                     mecanismo 'out'/'partial' (el drawer no resuelve un carrito
-                                     sin stock, solo evita que el "+" pida más de lo que hay). --}}
-                            <x-cart-qty-pill :cart-id="$item['cart_id']" :qty="$item['qty']"
-                                :disable-increase="isset($stockCaps[$item['cart_id']]) && $item['qty'] >= $stockCaps[$item['cart_id']]" />
+
+                            {{-- Quantity + precio en la MISMA fila, alineados -- mismo criterio
+                                     que ".cart-item-mobile-price-row" en /carrito (ver
+                                     cart-component.blade.php, pedido explícito de que el drawer
+                                     siga ese mismo patrón). Wrapper SIEMPRE presente (el drawer no
+                                     tiene el estado 'out' de /carrito, el pill nunca se omite acá) --
+                                     en desktop no hace nada visible (la copia del precio de acá
+                                     abajo trae "d-md-none", el precio real sigue viviendo en
+                                     .cart-drawer-item-side, ver más abajo), así que el pill queda
+                                     solo, igual que antes de este wrapper. En mobile, en cambio, esa
+                                     copia SÍ se pinta y "ms-auto" la empuja al extremo derecho de la
+                                     fila -- así el precio queda a la altura del quantity en vez de
+                                     desalineado más abajo, en su propia columna (.cart-drawer-item-side,
+                                     ahora oculta del todo en mobile, ver ese comentario). --}}
+                            <div class="d-flex align-items-center cart-drawer-item-mobile-price-row">
+                                {{-- disable-increase: tope real de esta línea (ver
+                                         CartDrawer::$stockCaps/loadCart()) -- mismo criterio que
+                                         CartComponent ya usa en /carrito, acá sin el resto del
+                                         mecanismo 'out'/'partial' (el drawer no resuelve un carrito
+                                         sin stock, solo evita que el "+" pida más de lo que hay). --}}
+                                <x-cart-qty-pill :cart-id="$item['cart_id']" :qty="$item['qty']"
+                                    :disable-increase="isset($stockCaps[$item['cart_id']]) && $item['qty'] >= $stockCaps[$item['cart_id']]" />
+
+                                <div class="cart-drawer-item-price-block ms-auto d-md-none">
+                                    @if($item['original_subtotal'])
+                                        <span class="cart-drawer-item-oldprice">S/ {{ number_format($item['original_subtotal'], 2) }}</span>
+                                    @endif
+                                    <span class="cart-drawer-item-subtotal">S/ {{ number_format($item['subtotal'], 2) }}</span>
+                                </div>
+                            </div>
                         </div>
 
-                        <div class="cart-drawer-item-side">
+                        {{-- d-none d-md-flex acá (no solo en el tacho de adentro, ver más abajo):
+                                 en mobile esta columna entera se apaga -- el tacho ya lo reemplaza el
+                                 panel revelado por swipe (.cart-swipe-delete-bg, ver más arriba) y el
+                                 precio ya lo reemplaza la copia de arriba, junto al quantity (pedido
+                                 explícito, ver el comentario de ".cart-drawer-item-mobile-price-row").
+                                 En desktop se mantiene exactamente igual que antes: tacho estático
+                                 arriba, precio abajo. --}}
+                        <div class="cart-drawer-item-side d-none d-md-flex">
                             {{-- Efecto de Desvanecimiento (Fade-Out) + Recálculo Post-Animación
                                      (ver cartAnimarEliminarFila() en el <script> del final de este
                                      archivo, misma función que ya usa cart-component.blade.php) --
@@ -471,10 +529,12 @@
                                 <span class="cart-drawer-item-subtotal">S/ {{ number_format($item['subtotal'], 2) }}</span>
                             </div>
                         </div>
+                        {{-- Cierra .cart-swipe-surface (abierto antes de .cart-drawer-item-img-link, más arriba) --}}
+                        </div>
                     </div>
                 @empty
                     <div class="cart-drawer-empty">
-                        <i class="fas fa-shopping-basket" aria-hidden="true"></i>
+                        <span class="material-symbols-rounded material-symbols-filled" aria-hidden="true">shopping_basket</span>
                         <p class="mb-1 cart-drawer-empty-title">{{ __('carrito.empty_title') }}</p>
                         <p class="mb-0 cart-drawer-empty-desc">{{ __('carrito.empty_desc') }}</p>
                     </div>
@@ -520,7 +580,7 @@
 
                 @if($envioGratisAplica)
                     <div class="cart-drawer-free-shipping">
-                        <i class="fas fa-truck" aria-hidden="true"></i>
+                        <span class="material-symbols-rounded material-symbols-filled" aria-hidden="true">local_shipping</span>
                         <span>{!! __('carrito.free_shipping_alert') !!}</span>
                     </div>
                 @endif
@@ -546,7 +606,7 @@
                    ">
                     <span x-show="!checkingOut">{{ __('carrito.checkout_button_go_to_cart') }}</span>
                     <span x-show="checkingOut" x-cloak class="cart-drawer-checkout-loading">
-                        <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>{{ __('carrito.checkout_button_processing') }}
+                        <span class="material-symbols-rounded icon-spin" aria-hidden="true">progress_activity</span>{{ __('carrito.checkout_button_processing') }}
                     </span>
                 </a>
             @endif

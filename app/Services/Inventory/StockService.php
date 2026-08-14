@@ -161,13 +161,38 @@ class StockService
             return PickupPoint::find($pickupPointKey);
         }
 
-        return PickupPoint::where('active', true)->where('is_headquarters', true)->first()
-            ?? PickupPoint::where('active', true)->where('is_default', true)->first();
+        return PickupPoint::headquarters();
     }
 
     public function resolveLocationForOrder(Order $order): ?PickupPoint
     {
         return $this->resolveLocation($order->delivery_type, $order->pickup_point_key);
+    }
+
+    /**
+     * Sede a la que "retiro" cae cuando la sucursal puntual elegida
+     * (resolveLocation()) no tiene stock suficiente -- la sede marcada
+     * is_headquarters (ver PickupPoint::headquarters()). "El producto sigue
+     * apareciendo para retirar en esa sucursal, pero si no alcanza ahí se
+     * completa con lo que hay en la sede central" es el comportamiento que
+     * pidió el negocio (antes, con stock global sin dividir por punto de
+     * venta, esto pasaba solo).
+     *
+     * Null para "domicilio" (resolveLocation() ya resuelve directo a la sede
+     * central ahí, no hay una segunda capa de fallback que agregar) y cuando
+     * la sucursal elegida YA ES la sede central (nada que sumarle a sí
+     * misma). Recibe el $primary ya resuelto (no vuelve a resolverlo) para
+     * poder compararlo por id.
+     */
+    public function resolveFallbackLocation(string $deliveryType, ?PickupPoint $primary): ?PickupPoint
+    {
+        if ($deliveryType !== 'retiro' || ! $primary) {
+            return null;
+        }
+
+        $headquarters = PickupPoint::headquarters();
+
+        return $headquarters && $headquarters->id !== $primary->id ? $headquarters : null;
     }
 
     /**
@@ -191,46 +216,49 @@ class StockService
      * $excludeReservationToken excluye la reserva de la sesión que está
      * preguntando (Checkout, una vez que ya reservó lo suyo) -- si no se
      * excluyera, un cliente vería SU PROPIO hold restando contra sí mismo.
+     *
+     * $fallbackPickupPoint (ver resolveFallbackLocation()): con $pickupPoint
+     * puntual Y fallback, suma el stock de AMBOS puntos -- "retiro" en una
+     * sucursal sin stock propio pero con stock en la sede central sigue
+     * contando como disponible. Se ignora si $pickupPoint es null (el
+     * chequeo suave ya suma TODOS los puntos activos, la sede central ya
+     * está incluida ahí).
      */
-    public function availableQuantity(Product $product, ?string $variantName, ?PickupPoint $pickupPoint = null, ?string $excludeReservationToken = null): int
+    public function availableQuantity(Product $product, ?string $variantName, ?PickupPoint $pickupPoint = null, ?string $excludeReservationToken = null, ?PickupPoint $fallbackPickupPoint = null): int
     {
         $variantName ??= '';
 
-        $query = Stock::query()
-            ->where('product_id', $product->id)
-            ->where('variant_name', $variantName);
-
         if ($pickupPoint) {
-            $query->where('pickup_point_id', $pickupPoint->id);
+            $pickupPointIds = $fallbackPickupPoint
+                ? [$pickupPoint->id, $fallbackPickupPoint->id]
+                : [$pickupPoint->id];
         } else {
-            $query->whereIn('pickup_point_id', PickupPoint::where('active', true)->pluck('id'));
+            $pickupPointIds = PickupPoint::where('active', true)->pluck('id')->all();
         }
 
-        $raw = (int) $query->sum('quantity');
+        $raw = (int) Stock::query()
+            ->where('product_id', $product->id)
+            ->where('variant_name', $variantName)
+            ->whereIn('pickup_point_id', $pickupPointIds)
+            ->sum('quantity');
 
-        $reserved = $this->reservedQuantity($product, $variantName, $pickupPoint, $excludeReservationToken);
+        $reserved = $this->reservedQuantity($product, $variantName, $pickupPointIds, $excludeReservationToken);
 
         return max(0, $raw - $reserved);
     }
 
     /**
      * Suma de reservas ACTIVAS (ver StockReservation::scopeActive()) de un
-     * producto/variante, opcionalmente acotada a un punto de venta y
-     * excluyendo el token de quien pregunta. Sin $pickupPoint, mismo
-     * criterio que availableQuantity(): todos los puntos activos.
+     * producto/variante en el/los punto(s) de venta dados, excluyendo el
+     * token de quien pregunta.
      */
-    private function reservedQuantity(Product $product, string $variantName, ?PickupPoint $pickupPoint, ?string $excludeReservationToken): int
+    private function reservedQuantity(Product $product, string $variantName, array $pickupPointIds, ?string $excludeReservationToken): int
     {
         $query = StockReservation::query()
             ->active()
             ->where('product_id', $product->id)
-            ->where('variant_name', $variantName);
-
-        if ($pickupPoint) {
-            $query->where('pickup_point_id', $pickupPoint->id);
-        } else {
-            $query->whereIn('pickup_point_id', PickupPoint::where('active', true)->pluck('id'));
-        }
+            ->where('variant_name', $variantName)
+            ->whereIn('pickup_point_id', $pickupPointIds);
 
         if ($excludeReservationToken) {
             $query->where('reservation_token', '!=', $excludeReservationToken);
@@ -257,13 +285,18 @@ class StockService
      * $excludeReservationToken: ver availableQuantity() -- Checkout lo pasa
      * con su propio session()->getId() una vez que ya reservó lo suyo (Step
      * 3), para no restarse a sí mismo su propio hold.
+     *
+     * $fallbackPickupPoint: ver availableQuantity()/resolveFallbackLocation()
+     * -- Checkout lo pasa cuando el punto elegido es "retiro" en una
+     * sucursal, para que la comparación cuente también el stock de la sede
+     * central.
      */
-    public function checkCartStock(array $items, ?PickupPoint $pickupPoint = null, ?string $excludeReservationToken = null): array
+    public function checkCartStock(array $items, ?PickupPoint $pickupPoint = null, ?string $excludeReservationToken = null, ?PickupPoint $fallbackPickupPoint = null): array
     {
         $issues = [];
 
         foreach ($items as $item) {
-            $available = $this->availableQuantity($item['product'], $item['variant'], $pickupPoint, $excludeReservationToken);
+            $available = $this->availableQuantity($item['product'], $item['variant'], $pickupPoint, $excludeReservationToken, $fallbackPickupPoint);
 
             if ($available < $item['qty']) {
                 $issues[$item['key']] = [
@@ -294,8 +327,16 @@ class StockService
      *
      * $items: misma forma que checkCartStock() -- ['key','product','variant','qty'].
      * Ítems que ya no tienen NADA disponible (available <= 0) no generan fila.
+     *
+     * $fallbackPickupPoint (ver resolveFallbackLocation()): si lo que pide el
+     * item no alcanza en $pickupPoint solo, reserva el resto acá -- una
+     * segunda fila en el mismo token/expiración, apuntando a la sede
+     * central. Mismo criterio de "retiro completa con la sede central" que
+     * availableQuantity()/checkCartStock() ya aplican al chequeo; acá se
+     * refleja en el hold real para que sellForOrder() descuente exactamente
+     * de donde este método apartó.
      */
-    public function reserveCart(string $token, array $items, PickupPoint $pickupPoint, int $minutes = self::RESERVATION_MINUTES): void
+    public function reserveCart(string $token, array $items, PickupPoint $pickupPoint, int $minutes = self::RESERVATION_MINUTES, ?PickupPoint $fallbackPickupPoint = null, bool $keepExistingExpiry = false): void
     {
         // Housekeeping oportunista: en vez de un comando programado aparte,
         // cada activación de barre lo ya vencido (de CUALQUIER token, no solo
@@ -304,30 +345,63 @@ class StockService
         // tabla indefinidamente.
         StockReservation::where('expires_at', '<=', now())->delete();
 
+        // $keepExistingExpiry: usado por Checkout::activarReservaTemporal()
+        // (Entrega -> Pago) -- esa llamada re-resuelve el punto de retiro
+        // real y por eso necesita recrear las filas, pero el cronómetro
+        // visible al cliente ("Stock reservado por: mm:ss") es el MISMO hold
+        // de 10 min que arrancó en /carrito (activarReservaInicial()) y no
+        // debe reiniciarse solo por avanzar de step. Si hay una reserva
+        // activa de este token, reusamos su expires_at; si no la hay
+        // (primera activación real, o ya venció), no hay nada que preservar
+        // y se arma una ventana nueva de $minutes como siempre.
+        $existingExpiresAt = $keepExistingExpiry
+            ? StockReservation::where('reservation_token', $token)->where('expires_at', '>', now())->max('expires_at')
+            : null;
+
         // Reemplaza cualquier reserva previa de ESTE mismo token (re-entrar a
         // Pago, o Livewire re-ejecutando la acción) en vez de acumular filas
         // duplicadas -- una activación siempre refleja el carrito ACTUAL.
         StockReservation::where('reservation_token', $token)->delete();
 
-        $expiresAt = now()->addMinutes($minutes);
+        $expiresAt = $existingExpiresAt ? Carbon::parse($existingExpiresAt) : now()->addMinutes($minutes);
 
         foreach ($items as $item) {
             $variantName = $item['variant'] ?? '';
-            $available = $this->availableQuantity($item['product'], $variantName, $pickupPoint, $token);
-            $qtyAReservar = min((int) $item['qty'], $available);
+            $requested = (int) $item['qty'];
 
-            if ($qtyAReservar < 1) {
+            $availablePrimary = $this->availableQuantity($item['product'], $variantName, $pickupPoint, $token);
+            $qtyPrimary = min($requested, $availablePrimary);
+
+            if ($qtyPrimary >= 1) {
+                StockReservation::create([
+                    'reservation_token' => $token,
+                    'product_id' => $item['product']->id,
+                    'variant_name' => $variantName,
+                    'pickup_point_id' => $pickupPoint->id,
+                    'quantity' => $qtyPrimary,
+                    'expires_at' => $expiresAt,
+                ]);
+            }
+
+            $pendiente = $requested - $qtyPrimary;
+
+            if ($pendiente < 1 || ! $fallbackPickupPoint) {
                 continue;
             }
 
-            StockReservation::create([
-                'reservation_token' => $token,
-                'product_id' => $item['product']->id,
-                'variant_name' => $variantName,
-                'pickup_point_id' => $pickupPoint->id,
-                'quantity' => $qtyAReservar,
-                'expires_at' => $expiresAt,
-            ]);
+            $availableFallback = $this->availableQuantity($item['product'], $variantName, $fallbackPickupPoint, $token);
+            $qtyFallback = min($pendiente, $availableFallback);
+
+            if ($qtyFallback >= 1) {
+                StockReservation::create([
+                    'reservation_token' => $token,
+                    'product_id' => $item['product']->id,
+                    'variant_name' => $variantName,
+                    'pickup_point_id' => $fallbackPickupPoint->id,
+                    'quantity' => $qtyFallback,
+                    'expires_at' => $expiresAt,
+                ]);
+            }
         }
     }
 
@@ -378,38 +452,99 @@ class StockService
             return;
         }
 
+        $fallbackPickupPoint = $this->resolveFallbackLocation($order->delivery_type, $pickupPoint);
+
         foreach ($order->items as $item) {
-            $this->adjust(
-                product: $item->product,
-                pickupPoint: $pickupPoint,
-                variantName: $item->variant_name,
-                delta: -$item->quantity,
-                type: 'salida_venta',
-                order: $order,
-            );
+            $this->sellItemAcrossLocations($item->product, $pickupPoint, $fallbackPickupPoint, $item->variant_name, $item->quantity, $order);
         }
     }
 
     /**
-     * Reverso de sellForOrder(): repone el stock de cada item -- se llama al
-     * cancelar o al borrar un pedido que no fue descontado de un punto
-     * distinto al que resolvería HOY (ver OrderObserver, usa la misma
-     * resolución para no reponer en un punto equivocado).
+     * Descuenta UN item, primero de $pickupPoint y -- si no alcanza ahí -- el
+     * resto de $fallbackPickupPoint (ver resolveFallbackLocation()). Mismo
+     * reparto que reserveCart(): agota primero lo propio de la sucursal,
+     * después la sede central. Si tampoco alcanza en la sede central (o no
+     * hay fallback -- domicilio, o la sucursal elegida YA ES la sede), el
+     * adjust() final es quien lanza InsufficientStockException -- mismo
+     * comportamiento de "revierte todo el pedido" (ver guardarPedido()) que
+     * ya tenía un único adjust() antes de que "retiro" pudiera repartirse
+     * entre dos puntos de venta.
      */
-    public function restoreForCancelledOrder(Order $order): void
-    {
-        $pickupPoint = $this->resolveLocationForOrder($order);
+    private function sellItemAcrossLocations(
+        Product $product,
+        PickupPoint $pickupPoint,
+        ?PickupPoint $fallbackPickupPoint,
+        ?string $variantName,
+        int $quantity,
+        Order $order,
+    ): void {
+        $stockPrimario = (int) (Stock::query()
+            ->where('product_id', $product->id)
+            ->where('pickup_point_id', $pickupPoint->id)
+            ->where('variant_name', $variantName ?? '')
+            ->value('quantity') ?? 0);
 
-        if (! $pickupPoint) {
+        $desdePrimario = min($quantity, max(0, $stockPrimario));
+        $pendiente = $quantity - $desdePrimario;
+
+        if ($desdePrimario > 0) {
+            $this->adjust(
+                product: $product,
+                pickupPoint: $pickupPoint,
+                variantName: $variantName,
+                delta: -$desdePrimario,
+                type: 'salida_venta',
+                order: $order,
+            );
+        }
+
+        if ($pendiente < 1) {
             return;
         }
 
-        foreach ($order->items as $item) {
+        $this->adjust(
+            product: $product,
+            pickupPoint: $fallbackPickupPoint ?? $pickupPoint,
+            variantName: $variantName,
+            delta: -$pendiente,
+            type: 'salida_venta',
+            order: $order,
+        );
+    }
+
+    /**
+     * Reverso de sellForOrder(): repone el stock de cada item exactamente en
+     * el/los punto(s) de donde salió -- lee los propios StockMovement
+     * ('salida_venta') que sellForOrder() dejó para este pedido, en vez de
+     * volver a resolver el punto de venta HOY (lo que hacía antes). Dos
+     * motivos: (1) desde que "retiro" puede repartirse entre sucursal + sede
+     * central (ver sellItemAcrossLocations()), re-resolver solo devuelve UN
+     * punto y repondría todo ahí, dejando la sucursal con menos stock del
+     * que en realidad tenía antes de la venta; (2) de paso corrige un caso
+     * raro que ya existía antes de esto -- si la sede marcada
+     * is_headquarters/is_default cambia entre la venta y la cancelación, ya
+     * no repone en el punto equivocado.
+     */
+    public function restoreForCancelledOrder(Order $order): void
+    {
+        $movimientos = StockMovement::query()
+            ->where('order_id', $order->id)
+            ->where('type', 'salida_venta')
+            ->get();
+
+        foreach ($movimientos as $movimiento) {
+            $product = $movimiento->product;
+            $pickupPoint = $movimiento->pickupPoint;
+
+            if (! $product || ! $pickupPoint) {
+                continue;
+            }
+
             $this->adjust(
-                product: $item->product,
+                product: $product,
                 pickupPoint: $pickupPoint,
-                variantName: $item->variant_name,
-                delta: $item->quantity,
+                variantName: $movimiento->variant_name,
+                delta: abs($movimiento->quantity_change),
                 type: 'cancelacion',
                 order: $order,
             );

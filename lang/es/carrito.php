@@ -2,7 +2,7 @@
 
 return [
     'timeline' => [
-        1 => ['label' => 'Carro de compras', 'sub' => 'Revisa tus productos'],
+        1 => ['label' => 'Carrito de compras', 'label_short' => 'Carrito', 'sub' => 'Revisa tus productos'],
         2 => ['label' => 'Entrega', 'sub' => 'Elige dónde recibir tu compra'],
         3 => ['label' => 'Pago', 'sub' => 'Elige cómo vas a pagar'],
     ],

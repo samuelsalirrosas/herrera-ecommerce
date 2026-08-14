@@ -11,13 +11,13 @@
         <div class="col-md-6">
             <div class="card h-100 border-0 shadow-sm p-4" style="background-color: #fffdf9;">
                 <div class="d-flex align-items-center mb-4">
-                    <i class="fas fa-truck fs-2 me-3" style="color: var(--color-primary);"></i>
+                    <span class="material-symbols-rounded material-symbols-filled fs-2 me-3" style="color: var(--color-primary);">local_shipping</span>
                     <h4 class="fw-semibold mb-0" style="color: #2b170f;">Política de Envíos</h4>
                 </div>
                 <ul class="list-unstyled text-muted lh-lg">
-                    <li class="mb-3"><strong><i class="fas fa-check text-success me-2"></i>Lima Metropolitana:</strong> Las entregas se realizan entre 48 a 72 horas hábiles tras la confirmación del pago. Tarifa plana: S/ 10.00.</li>
-                    <li class="mb-3"><strong><i class="fas fa-check text-success me-2"></i>Provincias:</strong> Enviamos a nivel nacional vía Shalom, Olva Courier o Marvisur. Tiempo estimado de 3 a 5 días hábiles. Tarifa: S/ 15.00.</li>
-                    <li><strong><i class="fas fa-check text-success me-2"></i>Puntos de Recojo:</strong> Puedes recoger tu pedido sin costo adicional en nuestros puntos de San Borja o SJL, previa coordinación por WhatsApp.</li>
+                    <li class="mb-3"><strong><span class="material-symbols-rounded material-symbols-filled text-success me-2" style="font-size: inherit; vertical-align: text-bottom;">check</span>Lima Metropolitana:</strong> Las entregas se realizan entre 48 a 72 horas hábiles tras la confirmación del pago. Tarifa plana: S/ 10.00.</li>
+                    <li class="mb-3"><strong><span class="material-symbols-rounded material-symbols-filled text-success me-2" style="font-size: inherit; vertical-align: text-bottom;">check</span>Provincias:</strong> Enviamos a nivel nacional vía Shalom, Olva Courier o Marvisur. Tiempo estimado de 3 a 5 días hábiles. Tarifa: S/ 15.00.</li>
+                    <li><strong><span class="material-symbols-rounded material-symbols-filled text-success me-2" style="font-size: inherit; vertical-align: text-bottom;">check</span>Puntos de Recojo:</strong> Puedes recoger tu pedido sin costo adicional en nuestros puntos de San Borja o SJL, previa coordinación por WhatsApp.</li>
                 </ul>
             </div>
         </div>
@@ -25,7 +25,7 @@
         <div class="col-md-6">
             <div class="card h-100 border-0 shadow-sm p-4" style="background-color: #fffdf9;">
                 <div class="d-flex align-items-center mb-4">
-                    <i class="fas fa-undo fs-2 me-3" style="color: var(--color-primary);"></i>
+                    <span class="material-symbols-rounded material-symbols-filled fs-2 me-3" style="color: var(--color-primary);">undo</span>
                     <h4 class="fw-semibold mb-0" style="color: #2b170f;">Cambios y Devoluciones</h4>
                 </div>
                 <p class="text-muted lh-lg">

@@ -67,25 +67,32 @@ $sliderId = 'slider-' . uniqid();
         @endif
 
         <div class="position-relative slider-wrapper px-1"
-             wire:ignore 
-             x-data 
+             wire:ignore
+             x-data
              x-init="
                 setTimeout(() => {
                     if(document.getElementById('{{ $sliderId }}')) {
                         tns({
                             container: '#{{ $sliderId }}',
-                            items: 5,
-                            slideBy: 'page',
+                            items: 1,
+                            slideBy: 1,
+                            /* center + edgePadding + gutter:0 en mobile: mismo mecanismo que
+                               el carrusel 'Descubre lo nuevo' (ver app.js) -- la card activa
+                               queda completa y centrada, con un asomo simétrico de las cards
+                               vecinas a cada lado. Se revierten en el breakpoint 576 porque
+                               tiny-slider acumula los breakpoints anteriores, si no quedarían
+                               pisando el layout de desktop/tablet también. */
+                            center: true,
+                            edgePadding: 60,
+                            gutter: 0,
                             autoplay: false,
                             mouseDrag: true,
                             controls: true,
                             controlsContainer: '#controls-{{ $sliderId }}',
                             nav: true,
                             navPosition: 'bottom', /* <--- ESTO OBLIGA A LOS DOTS A IR ABAJO */
-                            gutter: 10,
                             responsive: {
-                                0: { items: 1, slideBy: 'page' },
-                                576: { items: 2, slideBy: 'page' },
+                                576: { items: 2, center: false, edgePadding: 0, gutter: 15, slideBy: 'page' },
                                 768: { items: 3, slideBy: 'page' },
                                 992: { items: 4, slideBy: 'page' },
                                 1200: { items: 5, slideBy: 'page' }
@@ -96,8 +103,8 @@ $sliderId = 'slider-' . uniqid();
              ">
 
             <div id="controls-{{ $sliderId }}" class="slider-controls d-none d-md-flex justify-content-between position-absolute w-100 top-50 translate-middle-y" style="z-index: 10; pointer-events: none;">
-                <button class="btn-slider-nav prev" style="pointer-events: auto; margin-left: -20px;"><i class="fas fa-chevron-left"></i></button>
-                <button class="btn-slider-nav next" style="pointer-events: auto; margin-right: -20px;"><i class="fas fa-chevron-right"></i></button>
+                <button class="btn-slider-nav prev" style="pointer-events: auto; margin-left: -20px;"><span class="material-symbols-rounded material-symbols-filled" style="font-size: inherit;">chevron_left</span></button>
+                <button class="btn-slider-nav next" style="pointer-events: auto; margin-right: -20px;"><span class="material-symbols-rounded material-symbols-filled" style="font-size: inherit;">chevron_right</span></button>
             </div>
 
             <div class="lista-productos-estatica" id="{{ $sliderId }}">

@@ -215,11 +215,11 @@
 
     @if($homeSlides->count() > 1)
     <button class="carousel-control-prev custom-control" type="button" data-bs-target="#heroCarousel" data-bs-slide="prev">
-        <span class="control-circle"><i class="fas fa-chevron-left"></i></span>
+        <span class="control-circle"><span class="material-symbols-rounded material-symbols-filled">chevron_left</span></span>
         <span class="visually-hidden">{{ __('home.hero_prev') }}</span>
     </button>
     <button class="carousel-control-next custom-control" type="button" data-bs-target="#heroCarousel" data-bs-slide="next">
-        <span class="control-circle"><i class="fas fa-chevron-right"></i></span>
+        <span class="control-circle"><span class="material-symbols-rounded material-symbols-filled">chevron_right</span></span>
         <span class="visually-hidden">{{ __('home.hero_next') }}</span>
     </button>
     @endif
@@ -231,7 +231,7 @@
         <div class="row g-4 text-center">
             <div class="col-6 col-lg-3">
                 <div class="trust-item">
-                    <span class="material-symbols-outlined trust-icon">local_shipping</span>
+                    <span class="material-symbols-rounded trust-icon">local_shipping</span>
                     <h4 class="trust-title">{{ __('home.trust_shipping_title') }}</h4>
                     <p class="trust-desc">{{ __('home.trust_shipping_desc') }}</p>
                 </div>
@@ -239,7 +239,7 @@
 
             <div class="col-6 col-lg-3">
                 <div class="trust-item">
-                    <span class="material-symbols-outlined trust-icon">shield</span>
+                    <span class="material-symbols-rounded trust-icon">shield</span>
                     <h4 class="trust-title">{{ __('home.trust_payment_title') }}</h4>
                     <p class="trust-desc">{{ __('home.trust_payment_desc') }}</p>
                 </div>
@@ -247,7 +247,7 @@
 
             <div class="col-6 col-lg-3">
                 <div class="trust-item">
-                    <span class="material-symbols-outlined trust-icon">eco</span>
+                    <span class="material-symbols-rounded trust-icon">eco</span>
                     <h4 class="trust-title">{{ __('home.trust_organic_title') }}</h4>
                     <p class="trust-desc">{{ __('home.trust_organic_desc') }}</p>
                 </div>
@@ -255,7 +255,7 @@
 
             <div class="col-6 col-lg-3">
                 <div class="trust-item">
-                    <span class="material-symbols-outlined trust-icon">support_agent</span>
+                    <span class="material-symbols-rounded trust-icon">support_agent</span>
                     <h4 class="trust-title">{{ __('home.trust_support_title') }}</h4>
                     <p class="trust-desc">{{ __('home.trust_support_desc') }}</p>
                 </div>
@@ -295,7 +295,7 @@
          del stage) para que las flechas puedan sobresalir hacia afuera. --}}
     <div class="story-viewer-frame">
         <button type="button" class="story-nav story-nav-prev" data-story-prev aria-label="{{ __('home.stories_prev') }}">
-            <span class="material-symbols-outlined">chevron_left</span>
+            <span class="material-symbols-rounded">chevron_left</span>
         </button>
 
         <div class="story-viewer-stage">
@@ -307,7 +307,7 @@
                     <span class="story-viewer-title" id="storyViewerTitle"></span>
                 </div>
                 <button type="button" class="story-viewer-playpause" id="storyViewerPlayPause" aria-label="{{ __('home.stories_toggle_play') }}">
-                    <span class="material-symbols-outlined" id="storyViewerPlayPauseIcon">pause</span>
+                    <span class="material-symbols-rounded" id="storyViewerPlayPauseIcon">pause</span>
                 </button>
             </div>
 
@@ -315,14 +315,14 @@
         </div>
 
         <button type="button" class="story-nav story-nav-next" data-story-next aria-label="{{ __('home.stories_next') }}">
-            <span class="material-symbols-outlined">chevron_right</span>
+            <span class="material-symbols-rounded">chevron_right</span>
         </button>
     </div>
 
     {{-- Fixed al viewport (no al recuadro): siempre en la esquina de la
          pantalla, sin importar el tamaño/posición del stage. --}}
     <button type="button" class="story-viewer-close" data-story-close aria-label="{{ __('home.stories_close') }}">
-        <span class="material-symbols-outlined">close</span>
+        <span class="material-symbols-rounded">close</span>
     </button>
 </div>
 
@@ -376,7 +376,7 @@
 
                         <span class="btn-match-cta">
                             {{ __('home.match_cta') }}
-                            <span class="material-symbols-outlined ms-2">favorite</span>
+                            <span class="material-symbols-rounded ms-2">favorite</span>
                         </span>
                     </div>
 
@@ -403,11 +403,11 @@
                 <div class="col-12 col-md-6 col-lg-3 card-item">
                     <div class="testimonial-card">
                         <div class="testimonial-stars">
-                            <span class="material-symbols-outlined">star</span>
-                            <span class="material-symbols-outlined">star</span>
-                            <span class="material-symbols-outlined">star</span>
-                            <span class="material-symbols-outlined">star</span>
-                            <span class="material-symbols-outlined">star</span>
+                            <span class="material-symbols-rounded">star</span>
+                            <span class="material-symbols-rounded">star</span>
+                            <span class="material-symbols-rounded">star</span>
+                            <span class="material-symbols-rounded">star</span>
+                            <span class="material-symbols-rounded">star</span>
                         </div>
                         <p class="testimonial-text">"{{ $testimonial->quote }}"</p>
                         <div class="testimonial-author">

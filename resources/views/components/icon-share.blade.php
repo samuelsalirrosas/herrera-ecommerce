@@ -1,11 +1,3 @@
-{{-- Ícono de "compartir" de trazo delgado (SVG propio, estilo Heroicons/Lucide) --
-     mismo criterio que icon-trash.blade.php: Font Awesome Free no trae una
-     variante de trazo fino de este glyph. --}}
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-     stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" {{ $attributes->merge(['stroke-width' => '2']) }}>
-    <circle cx="18" cy="5" r="3" />
-    <circle cx="6" cy="12" r="3" />
-    <circle cx="18" cy="19" r="3" />
-    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-</svg>
+{{-- Ícono de "compartir" -- Material Symbols Rounded (Google Fonts), no un SVG
+     propio -- ver la nota completa en icon-close.blade.php sobre esta migración. --}}
+<span {{ $attributes->merge(['class' => 'material-symbols-rounded', 'style' => 'font-size: inherit;']) }}>share</span>

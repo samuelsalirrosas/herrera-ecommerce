@@ -309,10 +309,18 @@
                              imagen principal, también cada miniatura. Clase en el contenedor (no
                              una por <img>) + selector descendiente en CSS, para no repetir la
                              condición 2 veces (miniatura activa + cada una del @foreach). --}}
+                        {{-- Eje de arrastre condicional al viewport en el momento del mount --
+                             en desktop (min-width:768px, mismo breakpoint que ".flex-md-column"
+                             de acá al lado) las miniaturas van en columna a la izquierda, así que
+                             se arrastra en "y"; en mobile van en fila debajo de la imagen principal
+                             (".flex-column-reverse" del wrap exterior), así que se arrastra en "x".
+                             Se resuelve una sola vez al montar (no reactivo a un resize en vivo del
+                             navegador) -- igual que el resto de "pdDragScroll(axis)" en el proyecto,
+                             que ya reciben el eje fijo según el contexto donde viven. --}}
                         <div
                             class="product-thumbnails d-flex flex-md-column gap-2 overflow-auto custom-scrollbar {{ $isOutOfStock ? 'product-thumbnails--out-of-stock' : '' }}"
                             style="min-width: 80px; max-width: 80px; max-height: 500px;"
-                            x-data="pdDragScroll('y')"
+                            x-data="pdDragScroll(window.matchMedia('(min-width: 768px)').matches ? 'y' : 'x')"
                             x-on:mousedown="dragStart($event)"
                             x-on:mousemove.window="dragMove($event)"
                             x-on:mouseup.window="dragEnd()"
@@ -399,11 +407,11 @@
                         <div class="herrera-qty qty-detail flex-shrink-0 {{ $isOutOfStock ? 'herrera-qty--out-of-stock' : '' }}"
                             x-data="{ qty: @entangle('quantity'), maxQty: {{ $availableQty }}, outOfStock: {{ $isOutOfStock ? 'true' : 'false' }} }">
                             <button type="button" class="qty-btn" @click="if(qty > 1) qty--" :disabled="outOfStock || qty <= 1">
-                                <span class="material-symbols-outlined fs-5">remove</span>
+                                <span class="material-symbols-rounded fs-5">remove</span>
                             </button>
                             <input type="number" x-model="qty" class="qty-input" min="1" step="1" readonly :disabled="outOfStock">
                             <button type="button" class="qty-btn" @click="if(qty < maxQty) qty++" :disabled="outOfStock || qty >= maxQty">
-                                <span class="material-symbols-outlined fs-5">add</span>
+                                <span class="material-symbols-rounded fs-5">add</span>
                             </button>
                         </div>
                         <button class="btn pd-btn-add-to-cart flex-grow-1 m-0" wire:click="addToCart" @disabled(($product->hasVariants() && !$selectedVariant) || $isOutOfStock)>{{ __('producto.add_to_cart') }}</button>
@@ -423,7 +431,7 @@
 
                         @if($product->tieneEnvioGratis() || $freeShippingThreshold)
                         <div class="d-flex align-items-center gap-2 p-2 mb-3 rounded" style="background-color: #f8f9fa; border: 1px dashed #ced4da;">
-                            <span class="material-symbols-outlined" style="color: #198754; font-size: 1.2rem;">local_shipping</span>
+                            <span class="material-symbols-rounded" style="color: #198754; font-size: 1.2rem;">local_shipping</span>
                             <span style="font-size: 0.85rem; color: #495057; font-weight: 500;">
                                 @if($product->tieneEnvioGratis())
                                     {!! __('producto.free_shipping_banner_product') !!}
@@ -437,7 +445,7 @@
                         <div class="delivery-card-container">
                             <div class="delivery-item d-flex align-items-center justify-content-between p-3 mb-2">
                                 <div class="d-flex align-items-start">
-                                    <span class="material-symbols-outlined me-3 icon-gold">local_shipping</span>
+                                    <span class="material-symbols-rounded me-3 icon-gold">local_shipping</span>
                                     <div>
                                         <h6 class="mb-1 fw-semibold text-main">{{ __('producto.home_delivery_title') }}</h6>
                                         <p class="mb-0 text-muted small" id="shipping-result">
@@ -453,7 +461,7 @@
                             </div>
                             <div class="delivery-item d-flex align-items-center justify-content-between p-3">
                                 <div class="d-flex align-items-start">
-                                    <span class="material-symbols-outlined me-3 icon-gold">storefront</span>
+                                    <span class="material-symbols-rounded me-3 icon-gold">storefront</span>
                                     <div>
                                         <h6 class="mb-1 fw-semibold text-main">{{ __('producto.pickup_title') }}</h6>
                                         <p class="mb-0 text-muted small" id="pickup-result">

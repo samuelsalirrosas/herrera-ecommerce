@@ -73,7 +73,8 @@ class ProductResource extends Resource
                                 TextInput::make('brand')
                                     ->label('Marca')
                                     ->placeholder('Ej: Herrera, Kemari, Yucatron')
-                                    ->required(),
+                                    ->required()
+                                    ->maxLength(20),
 
                                 // "name"/"description"/"features" son traducibles (ver
                                 // Product::$translatable) -- 100% manual, sin traducción
@@ -351,8 +352,9 @@ class ProductResource extends Resource
 
                 TextColumn::make('price')
                     ->label('Precio')
+                    // ->money('PEN') con locale es_PE ya antepone "S/" -- un
+                    // ->prefix('S/ ') adicional acá duplicaba el símbolo.
                     ->money('PEN')
-                    ->prefix('S/ ')
                     ->sortable(),
 
                 // Suma de stock en todos los puntos de venta/variantes (ver

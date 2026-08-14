@@ -16,4 +16,6 @@ return [
     'sort_newest' => 'Newest',
     'empty_title' => 'No products available',
     'empty_desc' => "We'll add more products to this category soon.",
+    'load_more' => 'Load more products',
+    'load_more_loading' => 'Loading...',
 ];

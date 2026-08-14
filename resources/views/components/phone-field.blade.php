@@ -59,7 +59,7 @@
             >
                 <span class="fi" :class="'fi-' + iso"></span>
                 <span class="small" x-text="dial"></span>
-                <i class="fas fa-chevron-down auth-modal-country-trigger-caret"></i>
+                <span class="material-symbols-rounded material-symbols-filled auth-modal-country-trigger-caret" style="font-size: inherit;">keyboard_arrow_down</span>
             </button>
 
             <div
@@ -71,7 +71,7 @@
                 role="listbox"
             >
                 <div class="auth-modal-country-search-wrap">
-                    <i class="fas fa-search auth-modal-country-search-icon"></i>
+                    <span class="material-symbols-rounded material-symbols-filled auth-modal-country-search-icon" style="font-size: inherit;">search</span>
                     <input
                         x-ref="search"
                         x-model="search"

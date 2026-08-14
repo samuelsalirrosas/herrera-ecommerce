@@ -75,12 +75,43 @@ document.addEventListener('DOMContentLoaded', function () {
     // pop-in visible real. Si en el futuro se quita loading="lazy" de alguna de
     // esas imágenes (ej. pasa a ser visible en el primer viewport), hay que
     // revisar este punto de nuevo.
+    //
+    // Fallback de 4s: 'load' espera TODO -- incluidas 3 hojas de estilo de CDNs
+    // externos (Font Awesome, flag-icons, Google Fonts) que este JS no controla.
+    // Si alguna de esas se cuelga o tarda de más (red lenta/inestable, típico en
+    // mobile), sin este fallback el overlay se quedaría tapando la pantalla
+    // indefinidamente y el scroll bloqueado -- justo el bug reportado de
+    // "skeleton cubre toda la pantalla". Con el fallback, a los 4s se oculta
+    // igual aunque 'load' no haya llegado: el contenido real ya está en el DOM
+    // (SSR), así que mostrarlo sin esperar más no deja huecos vacíos.
+    function hideSkeletonOnLoadOrTimeout(el, hiddenClass, timeoutMs) {
+        let done = false;
+        function finish() {
+            if (done) return;
+            done = true;
+            el.classList.add(hiddenClass);
+            document.documentElement.classList.remove('skeleton-loading');
+        }
+        window.addEventListener('load', finish);
+        setTimeout(finish, timeoutMs);
+    }
+
     const homeSkeleton = document.getElementById('home-skeleton');
     if (homeSkeleton) {
-        window.addEventListener('load', function () {
-            homeSkeleton.classList.add('home-skeleton--hidden');
-            document.documentElement.classList.remove('skeleton-loading');
-        });
+        hideSkeletonOnLoadOrTimeout(homeSkeleton, 'home-skeleton--hidden', 4000);
+    }
+
+    // --- 1.6. SKELETON DE PÁGINA COMPLETA (TIENDA / PEDIDOS / PERFIL) ---
+    // Mismo mecanismo que el bloque "1.5" de arriba (home), generalizado: estas 3
+    // pantallas usan una clase compartida ("page-skeleton", ver style.css) en vez
+    // de un id propio -- "#tienda-skeleton"/"#orders-skeleton"/"#profile-skeleton"
+    // en tienda.blade.php/mis-pedidos.blade.php/profile.blade.php. Un bloque
+    // aparte (no se fusiona con el de arriba) a propósito: "#home-skeleton" ya
+    // funciona con su propio nombre de clase histórico
+    // (".home-skeleton--hidden") y no vale la pena tocarlo solo por DRY.
+    const pageSkeleton = document.querySelector('.page-skeleton');
+    if (pageSkeleton) {
+        hideSkeletonOnLoadOrTimeout(pageSkeleton, 'page-skeleton--hidden', 4000);
     }
 
     // --- 2. LÓGICA DE SLIDERS (TINY SLIDER) ---
@@ -92,6 +123,15 @@ document.addEventListener('DOMContentLoaded', function () {
             tns({
                 container: slider,
                 items: 1,
+                // center + edgePadding (solo mobile, revertidos abajo en el breakpoint 576):
+                // la card activa queda SIEMPRE completa y centrada en el viewport, con un
+                // asomo simétrico de las cards vecinas a cada lado -- tiny-slider mide el
+                // ancho real disponible y calcula el ancho del item + el offset de cada
+                // slide a partir de esto, así que el snap al soltar el swipe (misma
+                // mecánica de siempre, sin tocarla) siempre cae con la card centrada,
+                // nunca a medias.
+                center: true,
+                edgePadding: 60,
                 slideBy: 1,
                 autoplay: true,
                 autoplayTimeout: 4000,
@@ -100,8 +140,24 @@ document.addEventListener('DOMContentLoaded', function () {
                 controlsContainer: controlsContainer,
                 nav: false,
                 mouseDrag: true,
-                gutter: 15,
-                responsive: { 576: { items: 2 }, 768: { items: 3 }, 992: { items: 4 }, 1200: { items: 5 } }
+                // 0 (no 15) en mobile a propósito: el gutter de tiny-slider agrega el
+                // espacio como margen de UN solo lado del slide, no repartido -- con
+                // center:true eso se traducía en un asomo más ancho de un lado que del
+                // otro (confirmado midiendo el layout real). Sin gutter, edgePadding
+                // solo queda simétrico en los dos costados; el espacio "de aire" entre
+                // la card activa y cada asomo lo sigue dando el propio p-3/padding de
+                // .slider-item (ver style.css), no hace falta el gutter para eso.
+                gutter: 0,
+                responsive: {
+                    // >=576px: layout de siempre (varias cards completas, sin asomo
+                    // centrado) -- se resetean acá center/edgePadding/gutter porque
+                    // tiny-slider acumula los breakpoints anteriores, si no quedarían
+                    // pisando el valor de mobile en desktop/tablet también.
+                    576: { items: 2, center: false, edgePadding: 0, gutter: 15 },
+                    768: { items: 3 },
+                    992: { items: 4 },
+                    1200: { items: 5 }
+                }
             });
         }
     });
@@ -384,6 +440,93 @@ document.addEventListener('DOMContentLoaded', function () {
             touchStartX = null;
         }, { passive: true });
     })();
+
+    // --- 7. BOTTOM NAV: FIJA DE VERDAD ANTE EL COLAPSO DE LA TOOLBAR MOBILE ---
+    // "position:fixed;bottom:X" (ver .mobile-bottom-nav en style.css) se calcula
+    // contra el LAYOUT viewport, no contra lo que el usuario ve en pantalla en
+    // ese instante -- en mobile (Safari/Chrome), la barra de direcciones/toolbar
+    // se colapsa al bajar el scroll y reaparece al subir, cambiando el alto del
+    // layout viewport en tiempo real. Sin compensar eso, la píldora "salta" de
+    // posición justo en ese momento. La Visual Viewport API expone el alto REAL
+    // visible en cada instante; la diferencia contra el layout viewport es
+    // cuánto hay que compensar para que la píldora quede siempre pegada al
+    // mismo punto visual, sin importar el estado de la barra del navegador.
+    (function pinBottomNavToVisualViewport() {
+        const nav = document.querySelector('.mobile-bottom-nav');
+        if (!nav || !window.visualViewport) return;
+
+        let ticking = false;
+        function update() {
+            ticking = false;
+            const vv = window.visualViewport;
+            // Cuánto "se comió" la toolbar del alto total del layout viewport --
+            // 0 cuando está colapsada/no hay nada que compensar. Math.max(0, ...)
+            // por si algún navegador reporta un resto negativo por redondeo.
+            const offset = Math.max(0, window.innerHeight - (vv.height + vv.offsetTop));
+            nav.style.setProperty('--bottom-nav-vv-offset', offset + 'px');
+        }
+        function requestUpdate() {
+            if (!ticking) {
+                ticking = true;
+                requestAnimationFrame(update);
+            }
+        }
+
+        window.visualViewport.addEventListener('resize', requestUpdate);
+        window.visualViewport.addEventListener('scroll', requestUpdate);
+        update();
+    })();
+
+    // --- 8. BOTTOM NAV: DIRECCIÓN DEL SLIDE (VIEW TRANSITIONS API, CROSS-DOCUMENT) ---
+    // El slide en sí (duration/easing/keyframes) vive en CSS (ver
+    // "@view-transition" + ":active-view-transition-type()" en style.css) --
+    // acá solo se decide la DIRECCIÓN: comparando en qué tab del bottom nav
+    // está la página que se está por abandonar contra la URL de destino, y
+    // agregando un "view transition type" que esas reglas CSS usan para
+    // elegir la animación (izquierda->derecha o al revés). "pageswap" es el
+    // evento del documento VIEJO justo antes de navegar (parte de la misma
+    // Cross-Document View Transitions API) -- si no existe, el navegador no
+    // soporta esto todavía y no hacemos nada (degradación silenciosa, sin
+    // romper la navegación normal).
+    if ('onpageswap' in window) {
+        // Mismo orden que los 4 ítems de bottom-nav.blade.php. Trabaja sobre el
+        // pathname SIN el prefijo de locale (/es, /en) -- las rutas reales viven
+        // bajo ese prefijo (ver routes/web.php) pero acá no importa cuál sea.
+        const bottomNavTabIndex = function (pathname) {
+            const path = pathname.replace(/^\/[a-z]{2}(?=\/|$)/, '');
+            if (path === '' || path === '/') return 0; // Inicio
+            // Tienda incluye el detalle de producto (/producto/...) -- se navega
+            // ahí DESDE la tienda, mismo criterio que el estado activo del
+            // bottom nav en bottom-nav.blade.php (routeIs('tienda*') || routeIs('product.show')).
+            if (path.indexOf('/tienda') === 0 || path.indexOf('/producto/') === 0) return 1; // Tienda
+            if (path.indexOf('/mis-pedidos') === 0) return 2; // Pedidos
+            if (path.indexOf('/perfil') === 0) return 3; // Perfil
+            return -1; // no es una pantalla del bottom nav -- sin dirección que animar
+        };
+
+        window.addEventListener('pageswap', function (event) {
+            try {
+                if (!event.viewTransition) return;
+                const toURL = event.activation && event.activation.entry ? event.activation.entry.url : null;
+                if (!toURL) return;
+
+                const fromIndex = bottomNavTabIndex(location.pathname);
+                const toIndex = bottomNavTabIndex(new URL(toURL, location.href).pathname);
+                // -1 en cualquiera de los dos: no ambas puntas son tabs del bottom
+                // nav (ej. vas al checkout, o a un producto llegando de una card
+                // del home). Índices iguales: mismo tab (ej. recargar /tienda) --
+                // en ninguno de los dos casos hay una "dirección" real que animar,
+                // se deja el cross-fade por defecto del navegador.
+                if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) return;
+
+                event.viewTransition.types.add(toIndex > fromIndex ? 'bottom-nav-slide-left' : 'bottom-nav-slide-right');
+            } catch (e) {
+                // Cualquier API de las usadas acá (activation/types/etc.) puede no
+                // estar implementada todavía según el navegador -- nunca debe
+                // romper la navegación real por esto.
+            }
+        });
+    }
 });
 
 // --- FUNCIONES GLOBALES (FUERA DEL DOM PARA SER ACCESIBLES DESDE ONCLICK) ---
@@ -423,7 +566,7 @@ function goToStep(step) {
     content.classList.add('fade-in');
 
     if (step === 1) {
-        content.innerHTML = `<span class="text-uppercase fw-medium" style="color: var(--color-primary); font-size: 0.8rem;">Pregunta 1 de 3</span><h2 class="fw-semibold mt-2 mb-4">¿Cómo prefieres la intensidad de tu café?</h2><div class="row g-3"><div class="col-6"><div class="option-card p-4 border rounded-4" onclick="goToStep(2)"><span class="material-symbols-outlined mb-2" style="font-size: 3rem; color: var(--color-primary);">light_mode</span><span class="fw-semibold d-block">Suave y Frutal</span></div></div><div class="col-6"><div class="option-card p-4 border rounded-4" onclick="goToStep(2)"><span class="material-symbols-outlined mb-2" style="font-size: 3rem; color: var(--color-primary);">dark_mode</span><span class="fw-semibold d-block">Fuerte y Robusto</span></div></div></div>`;
+        content.innerHTML = `<span class="text-uppercase fw-medium" style="color: var(--color-primary); font-size: 0.8rem;">Pregunta 1 de 3</span><h2 class="fw-semibold mt-2 mb-4">¿Cómo prefieres la intensidad de tu café?</h2><div class="row g-3"><div class="col-6"><div class="option-card p-4 border rounded-4" onclick="goToStep(2)"><span class="material-symbols-rounded mb-2" style="font-size: 3rem; color: var(--color-primary);">light_mode</span><span class="fw-semibold d-block">Suave y Frutal</span></div></div><div class="col-6"><div class="option-card p-4 border rounded-4" onclick="goToStep(2)"><span class="material-symbols-rounded mb-2" style="font-size: 3rem; color: var(--color-primary);">dark_mode</span><span class="fw-semibold d-block">Fuerte y Robusto</span></div></div></div>`;
     } else if (step === 2) {
         content.innerHTML = `<span class="text-uppercase fw-medium" style="color: var(--color-primary); font-size: 0.8rem;">Pregunta 2 de 3</span><h2 class="fw-semibold mt-2 mb-4">¿Cuál es tu método favorito?</h2><div class="row g-3"><div class="col-6 col-md-4"><div class="option-card p-3 border rounded-4" onclick="goToStep(3)"><strong>Goteo / V60</strong></div></div><div class="col-6 col-md-4"><div class="option-card p-3 border rounded-4" onclick="goToStep(3)"><strong>Prensa Francesa</strong></div></div><div class="col-6 col-md-4"><div class="option-card p-3 border rounded-4" onclick="goToStep(3)"><strong>Bebida Lista</strong></div></div></div>`;
     } else if (step === 3) {
@@ -434,5 +577,5 @@ function goToStep(step) {
 function showResult() {
     const content = document.getElementById('quiz-content');
     document.getElementById('quiz-progress').style.width = '100%';
-    content.innerHTML = `<div class="text-center fade-in"><span class="material-symbols-outlined" style="font-size: 4rem; color: #28a745;">celebration</span><h2 class="fw-bold mt-3">¡Encontramos tu Match!</h2><div class="card border-0 bg-light p-3 mx-auto mt-3" style="max-width: 300px;"><img src="https://via.placeholder.com/200" class="img-fluid mb-2 rounded"><h5 class="fw-semibold">Café Herrera Finca Especial</h5><button class="btn btn-dark w-100 mt-2">Añadir al Carrito</button></div><button class="btn btn-link mt-3 text-muted" onclick="goToStep(1)">Reiniciar Quiz</button></div>`;
+    content.innerHTML = `<div class="text-center fade-in"><span class="material-symbols-rounded" style="font-size: 4rem; color: #28a745;">celebration</span><h2 class="fw-bold mt-3">¡Encontramos tu Match!</h2><div class="card border-0 bg-light p-3 mx-auto mt-3" style="max-width: 300px;"><img src="https://via.placeholder.com/200" class="img-fluid mb-2 rounded"><h5 class="fw-semibold">Café Herrera Finca Especial</h5><button class="btn btn-dark w-100 mt-2">Añadir al Carrito</button></div><button class="btn btn-link mt-3 text-muted" onclick="goToStep(1)">Reiniciar Quiz</button></div>`;
 }

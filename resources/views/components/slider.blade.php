@@ -16,8 +16,8 @@ $sliderId = 'slider-' . uniqid();
         <div class="position-relative slider-wrapper px-1">
 
             <div class="slider-controls d-none d-md-flex justify-content-between position-absolute w-100 top-50 translate-middle-y" style="z-index: 10; pointer-events: none;">
-                <button class="btn-slider-nav prev" style="pointer-events: auto; margin-left: -20px;"><i class="fas fa-chevron-left"></i></button>
-                <button class="btn-slider-nav next" style="pointer-events: auto; margin-right: -20px;"><i class="fas fa-chevron-right"></i></button>
+                <button class="btn-slider-nav prev" style="pointer-events: auto; margin-left: -20px;"><span class="material-symbols-rounded material-symbols-filled" style="font-size: inherit;">chevron_left</span></button>
+                <button class="btn-slider-nav next" style="pointer-events: auto; margin-right: -20px;"><span class="material-symbols-rounded material-symbols-filled" style="font-size: inherit;">chevron_right</span></button>
             </div>
 
             <div class="tns-product-slider" id="{{ $sliderId }}">

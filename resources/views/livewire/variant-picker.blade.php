@@ -383,7 +383,7 @@
 
                 <button type="button" @click="addToCart()" :disabled="!selectedVariant || adding || (selectedInfo && selectedInfo.outOfStock)"
                     class="btn btn-secondary rounded-pill w-100 mt-2 d-flex align-items-center justify-content-center gap-2">
-                    <i class="fas fa-plus"></i> Agregar
+                    <span class="material-symbols-rounded material-symbols-filled">add</span> Agregar
                 </button>
             </div>
         </template>
@@ -579,11 +579,11 @@
                              está bloqueado por !selectedVariant en ese caso. --}}
                         <div class="herrera-qty qty-detail flex-shrink-0 mt-4" :class="{ 'herrera-qty--out-of-stock': selectedInfo && selectedInfo.outOfStock }">
                             <button type="button" class="qty-btn" @click="if (quantity > 1) quantity--" :disabled="(selectedInfo && selectedInfo.outOfStock) || quantity <= 1">
-                                <span class="material-symbols-outlined fs-5">remove</span>
+                                <span class="material-symbols-rounded fs-5">remove</span>
                             </button>
                             <input type="number" x-model="quantity" class="qty-input" min="1" step="1" readonly :disabled="selectedInfo && selectedInfo.outOfStock">
                             <button type="button" class="qty-btn" @click="if (!selectedInfo || quantity < selectedInfo.available) quantity++" :disabled="(selectedInfo && selectedInfo.outOfStock) || (selectedInfo && quantity >= selectedInfo.available)">
-                                <span class="material-symbols-outlined fs-5">add</span>
+                                <span class="material-symbols-rounded fs-5">add</span>
                             </button>
                         </div>
 

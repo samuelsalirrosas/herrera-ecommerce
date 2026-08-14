@@ -21,6 +21,10 @@
             padding: 1rem 0;
         }
 
+        /* padding-top:0 (primero) / padding-bottom:0 (último) SOLO en mobile --
+           ver @media (max-width: 575.98px) en style.css, ".cart-item:first-child"/
+           ".cart-item:last-child" -- pedido explícito de no tocar desktop. Acá
+           queda nada más el border-bottom, igual en las 2 resoluciones. */
         .cart-item:last-child {
             border-bottom: none;
         }
@@ -73,31 +77,10 @@
             display: none;
         }
 
-        /* "Envío gratis": tercera línea de metadata, pegada bajo "Presentación: X"
-           -- texto plano (sin cápsula/pill), no un badge. Solo se pinta (y solo
-           entonces ocupa espacio) cuando el producto realmente califica -- NO
-           reserva una altura fantasma cuando no aplica, para que el
-           align-items-md-center que ya trae .cart-item centre la imagen contra
-           el alto real del bloque de texto (2 o 3 líneas), mismo criterio que
-           usa el drawer (.cart-drawer-item / .cart-drawer-item-info) para
-           centrar su imagen contra nombre+variante+qty sin alturas fijas.
-           margin-top: var(--spacing-sm) reproduce el mismo gap que
-           .product-card-body usa entre sus bloques (Bloque 1.5 -> Bloque 3),
-           ya que esta línea vive fuera del componente product-info-block.
-           El padding-left que antes vivía acá (duplicando el mismo "1rem" que
-           .cart-item-info .product-card-body) ahora lo pone .cart-item-info-inner
-           una sola vez para todos sus hijos (título, esta línea, alerta de stock,
-           "Avisarme") -- ver ese selector y el resto de este bloque en style.css. */
-        .cart-item-shipping-badge {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            margin-top: var(--spacing-sm);
-            font-size: var(--text-xs);
-            line-height: 1.3;
-            color: var(--color-primary);
-            font-weight: 500;
-        }
+        /* .cart-item-shipping-badge ("Envío gratis") ya NO vive acá -- se movió
+           debajo de la foto, pegado (sin hueco) y con el degradado asomando por
+           detrás en sus 2 esquinas inferiores redondeadas -- ver .cart-item-media
+           en el blade. Su estilo completo vive en style.css -- ver ese archivo. */
 
         /* El Bloque 3 (badges secundarios) de product-info-block siempre llega
            vacío acá -- $productSinBadgesSecundarios le limpia la relación (ver
@@ -122,24 +105,36 @@
             padding: 0 !important;
         }
 
-        /* Ancho fijo (no basado en contenido) para las 3 columnas de cada fila de
-           /carrito, para que ninguna varíe de ancho entre filas según el
-           contenido puntual de esa fila (ej. si tiene precio tachado o no).
-           Imagen ya es fija (.cart-img-wrap, 80px); acá se fija también la
-           columna de acciones (qty/precio/eliminar) y la de info toma
-           "flex: 1 1 0" (basis 0, no auto) para repartirse siempre el mismo
-           remanente. Solo desde el breakpoint md, que es donde .cart-item pasa
-           de columna apilada a fila (flex-md-row) -- en mobile cada bloque ya
-           ocupa el 100% del ancho apilado, sin este problema. */
-        @media (min-width: 768px) {
-            .cart-item-info {
-                flex: 1 1 0;
-                min-width: 0;
-            }
+        /* Fila horizontal SIEMPRE (mismo shape que .cart-drawer-item del drawer,
+           ver cart-drawer.blade.php -- ya no solo desde "md", antes .cart-item
+           apilaba en columna en mobile). .cart-item-info toma "flex: 1 1 0"
+           (basis 0, no auto) para repartirse siempre el mismo remanente entre
+           la imagen (fija, .cart-img-wrap, 80px) y .cart-item-actions (ya no
+           tiene ancho fijo -- ahora solo trae precio + tacho, ver más abajo,
+           así que se ajusta sola a su contenido como .cart-drawer-item-side).
+           min-width:0 evita que el nombre largo del producto empuje el ancho
+           de la fila en vez de wrappear/recortarse contra el espacio real. */
+        .cart-item-info {
+            flex: 1 1 0;
+            min-width: 0;
+        }
 
-            .cart-item-actions {
-                flex: 0 0 260px;
-            }
+        /* Columna derecha: tacho de eliminar arriba, precio abajo -- mismo
+           tratamiento que .cart-drawer-item-side del drawer (ver
+           cart-drawer.blade.php). align-self:stretch para ocupar el alto
+           completo de la fila pese a que .cart-item centra verticalmente por
+           defecto (align-items:center). El selector de cantidad YA NO vive
+           acá (se movió a .cart-item-info-inner, junto al nombre -- ver el
+           blade más abajo y el motivo en ese comentario), así que esta
+           columna no necesita ancho fijo: con solo precio + tacho adentro,
+           entra sin apretar ni en mobile ni en desktop. */
+        .cart-item-actions {
+            flex-shrink: 0;
+            align-self: stretch;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            justify-content: space-between;
         }
 
         /* Precio con descuento de la fila -- white-space:nowrap para que "S/" y el
@@ -304,6 +299,14 @@
             color: #a99a80;
         }
 
+        /* Web ve el texto completo ("Carrito de compras"); el corto ("Carrito")
+           se activa recién dentro del @media de mobile más abajo -- ver los 2
+           <span> en el blade (checkout-timeline-label--full/--short) y ese
+           media query para el swap. */
+        .checkout-timeline-label--short {
+            display: none;
+        }
+
         .checkout-timeline-step.is-done .checkout-timeline-label,
         .checkout-timeline-step.is-active .checkout-timeline-label {
             color: #2b170f;
@@ -351,15 +354,67 @@
 
         @media (max-width: 767px) {
 
-            .checkout-timeline-label,
+            /* Antes se ocultaban los 2 (display:none) por falta de espacio
+               horizontal -- ahora .checkout-timeline-step pasa a columna (ver
+               más abajo) y el label queda DEBAJO del círculo en vez de al lado,
+               así que ya entra sin achicar el ancho disponible para las líneas
+               conectoras. El sub SÍ se sigue ocultando (pedido explícito): con
+               label + sub el paso se vuelve demasiado alto para el mobile.
+               text-align:center: centrado contra el círculo de arriba, que es
+               más angosto que el texto. font-size achicado respecto al de
+               desktop (0.9rem): en columna, debajo de un círculo de 36px, el
+               texto a tamaño completo se vuelve el elemento más ancho de cada
+               paso -- 3 pasos + 2 líneas conectoras a ese ancho no entran en un
+               viewport angosto sin desbordar. */
+            .checkout-timeline-label {
+                display: block;
+                text-align: center;
+                font-size: 0.72rem;
+            }
+
+            /* Acá se invierte el swap de la regla base (arriba, fuera de este
+               @media): en mobile se apaga el texto completo y se prende el
+               corto -- pedido explícito ("Carrito de compras" en web, solo
+               "Carrito" en mobile). */
+            .checkout-timeline-label--full {
+                display: none;
+            }
+
+            .checkout-timeline-label--short {
+                display: block;
+            }
+
             .checkout-timeline-sub {
                 display: none;
             }
 
+            .checkout-timeline-step {
+                flex-direction: column;
+                gap: 0.35rem;
+            }
+
+            /* Tope de ancho por paso: fuerza el wrap a 2 líneas en vez de dejar que
+               un label/sub largo ("Revisa tus productos") sea más ancho que el
+               círculo de arriba y empuje el layout completo a desbordar. */
+            .checkout-timeline-text {
+                max-width: 76px;
+            }
+
+            /* align-self:center (regla base, más arriba) centraba la línea contra
+               el alto TOTAL de la fila -- que ahora incluye el texto apilado
+               debajo del círculo (ver .checkout-timeline-step más arriba), así que
+               la línea terminaba cruzando a la altura del título en vez del
+               círculo (bug reportado, visto en screenshot). align-self:flex-start
+               + margin-top (mitad de los 36px del círculo, --checkout-timeline-node
+               arriba, menos la mitad del propio alto de la línea, 2px) la clava
+               centrada contra el círculo sin importar cuánto texto tenga el título
+               debajo. */
             .checkout-timeline-line {
                 flex-basis: 40px;
                 margin: 0 0.4rem;
                 min-width: 14px;
+                align-self: flex-start;
+                margin-top: 17px;
             }
         }
     </style>
@@ -430,11 +485,20 @@
                          resuelto en el propio HTML, no hay nada que ocultar en ese primer paint; x-show
                          toma el control después normalmente. --}}
                 <div class="checkout-timeline-node">
-                    <i class="fas fa-check" x-show="step > {{ $n }}" @if($step <= $n) style="display: none;" @endif></i>
+                    <span class="material-symbols-rounded material-symbols-filled" x-show="step > {{ $n }}" @if($step <= $n) style="display: none;" @endif>check</span>
                     <span x-show="step <= {{ $n }}" @if($step > $n) style="display: none;" @endif>{{ $n }}</span>
                 </div>
                 <div class="checkout-timeline-text">
-                    <span class="checkout-timeline-label">{{ $meta['label'] }}</span>
+                    {{-- 2 <span> (uno completo, uno corto -- ej. "Carrito de compras" /
+                             "Carrito"), alternados por CSS según el ancho (ver
+                             .checkout-timeline-label--full/--short en el <style> de arriba) --
+                             en vez de un solo texto que a veces cabe y a veces no. "web" ve el
+                             completo, "mobile" el corto (pedido explícito). label_short es
+                             opcional en el lang file (ver lang/es/carrito.php) -- si un paso no
+                             lo define (Entrega/Pago, ya son cortos de por sí), cae al mismo
+                             label completo en los 2 <span>, sin duplicar la traducción. --}}
+                    <span class="checkout-timeline-label checkout-timeline-label--full">{{ $meta['label'] }}</span>
+                    <span class="checkout-timeline-label checkout-timeline-label--short">{{ $meta['label_short'] ?? $meta['label'] }}</span>
                     <small class="checkout-timeline-sub">{{ $meta['sub'] }}</small>
                 </div>
     </div>
@@ -461,7 +525,7 @@
              este skeleton se queda en /carrito, así que sigue mostrando la forma de la lista
              de productos. irAlCheckout NO usa este ni ningún otro skeleton de pantalla completa
              (bug reportado: el cliente perdía de vista los productos que estaba comprando justo
-             al hacer clic en "Continuar") -- el propio botón ya tiene su spinner + "Cargando..."
+             al hacer clic en "Continuar") -- el propio botón ya tiene su spinner + "Cargando"
              scoped (ver wire:loading/wire:loading.remove wire:target="irAlCheckout" en los 2
              <span> del botón, mismo criterio que el "Continuar" de Entregar -> Pago en
              checkout.blade.php), así que alcanza como feedback sin tapar el resto de la
@@ -525,6 +589,25 @@
              envuelven (arriba) SÍ siguen mostrándose en todas las etapas, ver comentario de
              checkout-timeline más arriba. --}}
 @if($step === 1)
+{{-- wire:key="cart-step-1" en este wrapper (nuevo, envuelve TODO el contenido de
+     este branch -- .cart-real-content + <x-slider-recommended> de más abajo, hasta
+     el @else): mismo motivo ya documentado en checkout.blade.php para
+     "checkout-winstate"/"checkout-flujo" y "checkout-col7-entrega"/"checkout-col7-pago"
+     -- este @if($step === 1)/@else contrastaba un árbol de DOM enorme (toda la lista
+     de productos + resumen + timer de reserva + slider de recomendados) contra uno
+     minúsculo (<livewire:checkout wire:key="checkout-flow">, ya tenía su propia key)
+     SIN ninguna key en ESTE lado -- sin eso, morphdom intenta parchear un árbol
+     sobre el otro nodo por nodo en vez de reemplazar el subárbol entero al pasar de
+     Step 1 a Entrega/Pago, y revienta a mitad de camino (mismo síntoma ya
+     documentado en este archivo). Bug real confirmado en vivo (reportado por el
+     cliente): quedaban DOS cronómetros de reserva de stock visibles a la vez (el de
+     acá, congelado con su valor viejo porque nunca se desmontó de verdad, y el de
+     Checkout recién montado) -- el widget de esa reserva "vieja" seguía vivo en el
+     DOM aunque el servidor ya había mandado el HTML de Checkout, y probablemente la
+     misma causa detrás del error 500 intermitente "Public method [irAPago] not
+     found on component" (Livewire resolviendo el click contra el wire:id equivocado
+     tras un morph a medio corromper). --}}
+<div wire:key="cart-step-1">
 <div wire:loading.remove wire:target="clearCart, loadCart" class="cart-real-content">
     @if($orphanNotice)
     <div class="row mb-4">
@@ -535,13 +618,19 @@
     @endif
 
     {{-- Títulos fuera de los recuadros, mismo tratamiento que "Mi dirección" /
-             "Resumen de compra" en el checkout (Step 2) -- ver checkout.blade.php. --}}
-    <div class="row g-5 mb-4">
-        <div class="{{ count($cartItems) > 0 ? 'col-lg-7' : 'col-12' }}">
+             "Resumen de compra" en el checkout (Step 2) -- ver checkout.blade.php.
+
+             cart-titles-row / cart-col-title-items / cart-col-title-summary: clases
+             SOLO de referencia CSS (no aportan estilo acá), usadas por el bloque de
+             mobile en style.css (buscar "cart-titles-row") para reordenar estos
+             títulos contra los recuadros de la fila de abajo sin tocar este markup
+             ni el layout desktop -- ver ese comentario largo para el motivo completo. --}}
+    <div class="row g-5 mb-4 cart-titles-row">
+        <div class="cart-col-title-items {{ count($cartItems) > 0 ? 'col-lg-7' : 'col-12' }}">
             <h3 class="fw-bold" style="color: #2b170f;">{{ __('carrito.title') }}</h3>
         </div>
         @if(count($cartItems) > 0)
-        <div class="col-lg-5 d-flex align-items-center justify-content-between"
+        <div class="cart-col-title-summary col-lg-5 d-flex align-items-center justify-content-between"
             {{-- Este bloque entero vive dentro de @if($step === 1) (ver más arriba) --
                      a diferencia del mismo header en checkout.blade.php, acá NO hace falta
                      un wire:key especial para forzar el remount al volver de Entrega/Pago:
@@ -589,8 +678,10 @@
         @endif
     </div>
 
-    <div class="row g-5">
-        <div class="{{ count($cartItems) > 0 ? 'col-lg-7' : 'col-12' }}">
+    {{-- cart-content-row / cart-col-items / cart-col-summary: mismo mecanismo de
+             referencia CSS que cart-titles-row de arriba -- ver ese comentario. --}}
+    <div class="row g-5 cart-content-row">
+        <div class="cart-col-items {{ count($cartItems) > 0 ? 'col-lg-7' : 'col-12' }}">
             <div class="cart-card p-4">
                 @forelse($cartItems as $item)
                 @php
@@ -635,29 +726,110 @@
 
                 {{-- wire:key estable (antes no tenía): sin esto, morphdom puede confundir
                          filas al quitar una del medio de la lista -- mismo motivo que ya
-                         documentó checkout.blade.php para su propio acordeón "Productos (N)". --}}
-                <div class="cart-item d-flex flex-column flex-md-row align-items-md-center gap-2 {{ $isOutOfStock ? 'cart-item-out-of-stock' : '' }}"
-                    wire:key="cart-item-{{ $item['cart_id'] }}">
-                    <div class="cart-img-wrap">
-                        <img src="{{ asset($item['image'] ?? 'images/placeholder.png') }}" alt="{{ $item['name'] }}"
-                            onerror="this.onerror=null; this.removeAttribute('src');">
+                         documentó checkout.blade.php para su propio acordeón "Productos (N)".
+
+                         cart-swipe-row + x-data="cartSwipeToDelete(...)": arrastrar de derecha a
+                         izquierda revela el panel rojo de eliminar de abajo (mobile, gana el
+                         espacio que antes ocupaba el tacho fijo -- ver .btn-remove d-none d-md-flex
+                         más abajo). Alpine.data global, registrado una sola vez en
+                         layouts/app.blade.php -- ver ese archivo para el detalle de
+                         dx/axis/snapTo/playDemo. Soltar con el botón mostrado del todo (swipe
+                         completo) elimina directo -- ver el callback que se le pasa a onTouchEnd más
+                         abajo; soltar a medio camino (el botón todavía tapado en parte por la
+                         tarjeta) SIEMPRE rebota cerrado sin eliminar nada, igual que el resto de apps.
+                         autoDemo=true SOLO para 'out' (sin stock real, ver $isOutOfStock arriba): esas
+                         filas repiten la animación de arrastre sola cada 4s hasta que el cliente
+                         arrastre una vez de verdad, para enseñarle que así se elimina. x-on:alpine:destroy
+                         (sin ".window" -- ver la nota de ese modificador en checkout-timeline más
+                         arriba, acá se evita a propósito porque dispararía stopDemo() de CUALQUIER fila
+                         cada vez que se destruye CUALQUIER componente Alpine de la página, no solo
+                         esta) limpia el setInterval de la demo si la fila se elimina/remonta antes de
+                         que termine sola. --}}
+                <div class="cart-item cart-swipe-row {{ $isOutOfStock ? 'cart-item-out-of-stock' : '' }}"
+                    wire:key="cart-item-{{ $item['cart_id'] }}"
+                    x-data="cartSwipeToDelete({{ $isOutOfStock ? 'true' : 'false' }})"
+                    x-on:alpine:destroy="stopDemo()">
+                    {{-- d-md-none: SOLO mobile -- en desktop el tacho sigue siendo el botón
+                             estático de siempre (.btn-remove, ver más abajo), este panel nunca se
+                             pinta ahí. Toque directo sobre el panel (accesibilidad -- lector de
+                             pantalla, teclado -- en vez de arrastrar) siempre elimina, sin pasar por
+                             la regla de onTouchEnd; close() antes del callback deja "dx" en 0 por si
+                             la fila tarda en desmontarse (ej. conexión lenta) y alcanza a verse un
+                             instante. --}}
+                    <button type="button" class="cart-swipe-delete-bg d-md-none"
+                        @click.stop="close(); window.cartAnimarEliminarFila($el.closest('.cart-item'), 'cart-item-row-collapsing', () => $wire.removeItem('{{ $item['cart_id'] }}'))"
+                        title="{{ __('carrito.remove_item') }}">
+                        <x-icon-trash />
+                    </button>
+
+                    <div class="cart-swipe-surface d-flex align-items-center gap-2"
+                        :class="{ 'is-snapping': snapping }"
+                        :style="'transform: translateX(' + dx + 'px)'"
+                        x-on:touchstart="onTouchStart($event)"
+                        x-on:touchmove="onTouchMove($event)"
+                        x-on:touchend="onTouchEnd($event, () => window.cartAnimarEliminarFila($el.closest('.cart-item'), 'cart-item-row-collapsing', () => $wire.removeItem('{{ $item['cart_id'] }}')))"
+                        x-on:touchcancel="onTouchCancel()">
+                    {{-- cart-item-media: envuelve la foto (.cart-img-wrap, sin tocar su tamaño ni
+                             bordes redondeados) + el badge "Envío gratis" -- pedido explícito: el
+                             badge NO va superpuesto ENCIMA de la foto (no debe tapar sus píxeles),
+                             pero tampoco separado de ella con un hueco -- vive JUSTO debajo, pegado,
+                             y el degradado "sube" por detrás de la foto para asomar en sus 2 esquinas
+                             inferiores redondeadas. Por eso el badge es hijo de .cart-item-media (no
+                             de .cart-img-wrap): así puede ocupar MÁS alto que la propia foto (foto +
+                             la "cola" visible de abajo) sin que el overflow:hidden de .cart-img-wrap
+                             lo recorte. El orden en el DOM (foto primero) + z-index en style.css
+                             ponen la foto ENCIMA del badge en las zonas donde se superponen -- el
+                             degradado solo se ve donde la foto no lo tapa (las esquinas redondeadas
+                             y la franja de abajo). --}}
+                    {{-- cart-item-media--with-badge: SOLO cuando el badge realmente se pinta --
+                             ese modifier es el que trae el alto fijo extra (98px = foto + cola del
+                             badge, ver style.css) para reservarle su espacio en la fila. Sin él (el
+                             resto de los productos, sin envío gratis), .cart-item-media se queda en
+                             auto -- los 80px de la foto nomás, sin sumar 18px de hueco vacío que
+                             nadie pidió para esas filas. --}}
+                    <div class="cart-item-media {{ ($envioGratisBadge && !$isOutOfStock) ? 'cart-item-media--with-badge' : '' }}">
+                        <div class="cart-img-wrap">
+                            <img src="{{ asset($item['image'] ?? 'images/placeholder.png') }}" alt="{{ $item['name'] }}"
+                                onerror="this.onerror=null; this.removeAttribute('src');">
+
+                            {{-- Badge de descuento: superpuesto en la esquina superior izquierda de la
+                                     foto (pedido explícito) -- ya NO vive junto al precio (ver los 2
+                                     bloques .cart-item-price-block más abajo, mobile y desktop, que
+                                     antes tenían su propia copia condicional). Un solo badge acá cubre
+                                     los 2 breakpoints -- se sacó de adentro de cada columna de precio
+                                     en vez de duplicarlo también acá. .cart-img-wrap ya es
+                                     position:relative (ver style.css), así que ancla directo contra
+                                     ELLA. --}}
+                            @if($item['price_info']['original'])
+                            <div class="cart-item-discount-badge">
+                                <x-discount-badge size="s" :percentage="\App\Models\Product::discountPercent($item['price_info']['original'], $item['price_info']['price'])" />
+                            </div>
+                            @endif
+                        </div>
+
+                        @if($envioGratisBadge && !$isOutOfStock)
+                        <div class="cart-item-shipping-badge">
+                            <span class="cart-item-shipping-badge-text">{{ $envioGratisBadge->name }}</span>
+                        </div>
+                        @endif
                     </div>
 
                     <div class="flex-grow-1 cart-item-info">
-                        {{-- Envuelve TODO el contenido de texto de la fila (título, "Envío
-                                 gratis", alerta de stock, "Avisarme") en un único contenedor que
-                                 es el dueño exclusivo del padding-left que los alinea con el borde
-                                 izquierdo real del título -- antes ese padding-left vivía dentro del
-                                 componente product-info-block (.cart-item-info .product-card-body,
-                                 ver el bloque style inline de arriba) y cada bloque HERMANO de ese
-                                 componente tenía que copiar el mismo "1rem" a mano en su propia regla (ej.
-                                 .cart-item-shipping-badge lo hacía así). La alerta de stock y
-                                 "Avisarme" nunca tuvieron esa copia -- nacían pegadas al borde
-                                 izquierdo de .cart-item-info, corridas respecto al título. Con este
-                                 wrapper como única fuente del padding-left (ver
-                                 .cart-item-info-inner en style.css) y .product-card-body ya sin el
-                                 suyo (ver arriba), el título y sus hermanos quedan alineados sin
-                                 duplicar el valor en cada selector nuevo. --}}
+                        {{-- Envuelve TODO el contenido de texto de la fila (título, alerta de
+                                 stock, "Avisarme") en un único contenedor que es el dueño exclusivo
+                                 del padding-left que los alinea con el borde izquierdo real del
+                                 título -- antes ese padding-left vivía dentro del componente
+                                 product-info-block (.cart-item-info .product-card-body, ver el
+                                 bloque style inline de arriba) y cada bloque HERMANO de ese
+                                 componente tenía que copiar el mismo "1rem" a mano en su propia
+                                 regla. La alerta de stock y "Avisarme" nunca tuvieron esa copia --
+                                 nacían pegadas al borde izquierdo de .cart-item-info, corridas
+                                 respecto al título. Con este wrapper como única fuente del
+                                 padding-left (ver .cart-item-info-inner en style.css) y
+                                 .product-card-body ya sin el suyo (ver arriba), el título y sus
+                                 hermanos quedan alineados sin duplicar el valor en cada selector
+                                 nuevo. "Envío gratis" ya NO vive acá adentro -- se movió debajo de la
+                                 foto, ver .cart-item-media más arriba. --}}
                         <div class="cart-item-info-inner">
                             <x-product-info-block
                                 :product="$productSinBadgesSecundarios"
@@ -667,17 +839,6 @@
                                 :variant="$item['variant']"
                                 :truncate-name="false"
                                 :reserve-variant-row="false" />
-
-                            {{-- Reemplaza el Bloque 3 (badges informativos) del componente
-                                     compartido, que no se pinta acá porque $productSinBadgesSecundarios
-                                     recibe la relación ya vacía (ver arriba). Solo se pinta (ver CSS)
-                                     cuando el producto realmente califica -- no reserva espacio vacío,
-                                     así la imagen queda centrada contra el alto real del bloque. --}}
-                            @if($envioGratisBadge && !$isOutOfStock)
-                            <div class="cart-item-shipping-badge">
-                                <span>{{ $envioGratisBadge->name }}</span>
-                            </div>
-                            @endif
 
                             {{-- Alerta de stock (chequeo suave, ver CartComponent::$stockIssues) +
                                      "Notificarme" (solo 'out'), en la misma fila -- .cart-stock-alert-row
@@ -699,7 +860,7 @@
                             @if($issue)
                             <div class="cart-stock-alert-row">
                                 <div class="cart-stock-alert {{ $isPartialStock ? 'cart-stock-alert--warning' : '' }}">
-                                    <span class="cart-stock-alert-icon"><i class="fas fa-exclamation" aria-hidden="true"></i></span>
+                                    <span class="cart-stock-alert-icon"><span class="material-symbols-rounded material-symbols-filled" aria-hidden="true">priority_high</span></span>
                                     <span class="cart-stock-alert-text">
                                         {{ $isOutOfStock ? __('carrito.out_of_stock_alert') : __('carrito.partial_stock_alert', ['available' => $issue['available']]) }}
                                     </span>
@@ -713,92 +874,114 @@
                                 @if($isOutOfStock)
                                 <div class="cart-notify-stock" x-data="{ solicitado: false }">
                                     <button type="button" class="cart-notify-stock-btn" x-show="!solicitado" @click="solicitado = true">
-                                        <i class="fas fa-bell" aria-hidden="true"></i> {{ __('carrito.notify_stock') }}
+                                        <span class="material-symbols-rounded material-symbols-filled" aria-hidden="true">notifications</span> {{ __('carrito.notify_stock') }}
                                     </button>
                                     <span class="cart-notify-stock-confirm" x-show="solicitado" x-cloak>
-                                        <i class="fas fa-check-circle" aria-hidden="true"></i> {{ __('carrito.notify_stock_confirmed') }}
+                                        <span class="material-symbols-rounded material-symbols-filled" aria-hidden="true">check_circle</span> {{ __('carrito.notify_stock_confirmed') }}
                                     </span>
                                 </div>
                                 @endif
                             </div>
                             @endif
+
+                            {{-- Selector de cantidad: se movió acá adentro (antes vivía en
+                                     .cart-item-actions, a la derecha) para que la fila completa
+                                     tenga el mismo shape que .cart-drawer-item del drawer -- imagen /
+                                     nombre+variante+qty / tacho+precio -- ver ese archivo. Ya NO se
+                                     renderiza (ni siquiera oculto) para 'out' -- no tiene sentido pedir
+                                     unidades de algo que no existe. Para 'partial' se mantiene
+                                     visible/activo como siempre, solo con "+" deshabilitado -- ya está
+                                     en el máximo real.
+
+                                     cart-item-mobile-price-row: wrapper SIEMPRE presente (incluso
+                                     'out', que se queda sin pill adentro) -- en desktop no hace nada
+                                     visible (el precio real sigue viviendo en .cart-item-actions, ver
+                                     más abajo; esta copia trae d-md-none) así que el pill queda solo,
+                                     idéntico a como se veía antes de este wrapper. En mobile, en
+                                     cambio, esta copia SÍ se pinta y "ms-auto" la empuja al extremo
+                                     derecho de la fila -- así el precio queda en la MISMA fila que el
+                                     pill (pedido explícito), en vez de en su propia columna aparte
+                                     (.cart-item-actions, oculta del todo en mobile, ver más abajo).
+                                     "ms-auto" (no justify-content:space-between en el wrapper) porque
+                                     tiene que funcionar igual cuando el pill NO está (out): con
+                                     space-between y un solo hijo, ese hijo cae al INICIO de la fila,
+                                     no al final -- ms-auto en el precio lo pega a la derecha sin
+                                     importar si el pill está presente o no. --}}
+                            <div class="d-flex align-items-center cart-item-mobile-price-row">
+                                @unless($isOutOfStock)
+                                <x-cart-qty-pill :cart-id="$item['cart_id']" :qty="$item['qty']" :disable-increase="$isPartialStock" />
+                                @endunless
+                                <div class="text-end cart-item-price-block ms-auto d-md-none">
+                                    {{-- Badge de descuento: YA NO va acá -- se movió superpuesto sobre
+                                             la foto (.cart-img-wrap, ver más arriba), pedido explícito. --}}
+                                    <div class="d-flex align-items-center justify-content-end gap-1">
+                                        <span class="cart-item-price">S/ {{ number_format($item['subtotal'], 2) }}</span>
+                                    </div>
+                                    @if($item['price_info']['original'])
+                                    <div class="product-card-row-oldprice d-flex align-items-center justify-content-end gap-1">
+                                        <span class="product-card-old-price">S/ {{ number_format($item['price_info']['original'] * $item['qty'], 2) }}</span>
+                                    </div>
+                                    @endif
+                                </div>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="d-flex align-items-center justify-content-between mt-3 mt-md-0 gap-4 cart-item-actions">
-                        {{-- El selector de cantidad ya NO se renderiza (ni siquiera oculto) para
-                                 'out' -- no tiene sentido pedir unidades de algo que no existe, y a
-                                 diferencia de un enfoque anterior (reservarle el espacio igual, para
-                                 no correr el precio/tacho de eliminar) ahora esa columna directamente
-                                 se achica (ver .cart-item-out-of-stock .cart-item-actions en style.css)
-                                 y .cart-item-info -- flex-grow real, hermano a la izquierda de TODO
-                                 este row -- absorbe el espacio liberado, quedando un bloque de
-                                 información más ancho para que la alerta roja y "Notificarme" entren
-                                 en la misma línea. El precio y el tacho de eliminar (ver
-                                 .cart-item-price-actions más abajo) siguen alineados igual que en
-                                 las filas con stock: esta columna, tenga 1 o 2 hijos, siempre termina
-                                 pegada al borde derecho real de la fila -- lo que cambia es SOLO su
-                                 ancho, nunca su borde derecho. Para 'partial' el selector se mantiene
-                                 visible/activo como siempre, solo con "+" deshabilitado -- ya está en
-                                 el máximo real. --}}
-                        @unless($isOutOfStock)
-                        <x-cart-qty-pill :cart-id="$item['cart_id']" :qty="$item['qty']" :disable-increase="$isPartialStock" />
-                        @endunless
+                    {{-- Columna derecha: tacho de eliminar arriba, precio abajo -- mismo
+                             shape que .cart-drawer-item-side del drawer (ver ese archivo). Ya
+                             no tiene el selector de cantidad adentro (ver arriba) ni el wrapper
+                             .cart-item-price-actions que antes agrupaba precio+tacho -- con solo
+                             estos 2 hijos, .cart-item-actions (ver el <style> de arriba,
+                             flex-direction:column + justify-content:space-between) ya los separa
+                             a los extremos sin necesitar un contenedor intermedio.
 
-                        {{-- Contenedor único para precio + tacho de eliminar, con un
-                                 min-width fijo (ver .cart-item-price-actions en style.css) que ya
-                                 contempla el ancho del badge rojo de descuento -- así, cuando el
-                                 badge aparece (o desaparece) en esta misma fila, este bloque no
-                                 cambia de ancho ni corre al selector de cantidad (hermano flex a la
-                                 izquierda, cuando existe) hacia ningún lado. justify-content-between
-                                 PROPIO (no heredado del padre) mantiene el tacho de eliminar siempre
-                                 pegado al borde derecho de este bloque, sea cual sea el ancho real
-                                 del precio -- y sigue funcionando igual aunque sea el ÚNICO hijo de
-                                 .cart-item-actions (filas 'out', ver arriba): con un solo hijo no hay
-                                 "espacio entre" que repartir, así que termina ocupando el 100% de una
-                                 columna que ya viene ajustada a su propio contenido. --}}
-                        <div class="d-flex align-items-center justify-content-between gap-4 cart-item-price-actions">
-                            <div class="text-start cart-item-price-block">
-                                <div class="d-flex align-items-center gap-1">
-                                    <span class="cart-item-price">S/ {{ number_format($item['subtotal'], 2) }}</span>
-                                    @if($item['price_info']['original'])
-                                    <x-discount-badge :percentage="\App\Models\Product::discountPercent($item['price_info']['original'], $item['price_info']['price'])" />
-                                    @endif
-                                </div>
-                                @if($item['price_info']['original'])
-                                <div class="product-card-row-oldprice d-flex align-items-center justify-content-start gap-1">
-                                    <span class="product-card-old-price">S/ {{ number_format($item['price_info']['original'] * $item['qty'], 2) }}</span>
-                                </div>
-                                @endif
+                             d-none d-md-flex: columna entera apagada en mobile -- el tacho ya lo
+                             reemplaza el panel revelado por swipe (.cart-swipe-delete-bg, ver más
+                             arriba) y el precio ya lo reemplaza la copia de arriba (misma fila que
+                             el pill, pedido explícito). En desktop se mantiene exactamente igual
+                             que antes: tacho estático arriba, precio abajo. --}}
+                    <div class="cart-item-actions d-none d-md-flex">
+                        {{-- Efecto de Desvanecimiento (Fade-Out) + Recálculo Post-Animación (ver
+                                 cartAnimarEliminarFila() en el <script> del final de este archivo) --
+                                 antes esto era un wire:click="removeItem(...)" directo, que disparaba
+                                 el skeleton de pantalla completa de arriba (bug reportado: el cliente
+                                 perdía de vista el resto de su carrito solo por eliminar una fila).
+                                 Ahora anima PRIMERO (fila entera, fade + colapso de alto) y RECIÉN
+                                 DESPUÉS llama a $wire.removeItem() -- el Subtotal/Total del bloque de
+                                 la derecha (fuera de este wire:target ya) solo cambia una vez que la
+                                 fila ya terminó de desaparecer, nunca a mitad de la animación. --}}
+                        {{-- .btn-remove--attention (ver animación trashAttentionPulse en
+                                 style.css) SOLO para filas 'out': guía la mirada hacia el tacho
+                                 apenas se pinta la fila -- es la única acción que resuelve un ítem
+                                 sin stock, así que conviene señalarlo de inmediato en vez de dejar
+                                 que el cliente lo descubra solo. No se aplica a 'partial' (esa fila
+                                 ya es 100% comprable, autoajustada por loadCart() -- no hay nada
+                                 urgente que eliminar) ni al resto del carrito. --}}
+                        <button type="button"
+                            @click.prevent="window.cartAnimarEliminarFila($el.closest('.cart-item'), 'cart-item-row-collapsing', () => $wire.removeItem('{{ $item['cart_id'] }}'))"
+                            class="btn-remove {{ $isOutOfStock ? 'btn-remove--attention' : '' }}" title="{{ __('carrito.remove_item') }}">
+                            <x-icon-trash />
+                        </button>
+
+                        <div class="text-end cart-item-price-block">
+                            {{-- Badge de descuento: YA NO va acá -- se movió superpuesto sobre la
+                                     foto (.cart-img-wrap, ver más arriba), pedido explícito. --}}
+                            <div class="d-flex align-items-center justify-content-end gap-1">
+                                <span class="cart-item-price">S/ {{ number_format($item['subtotal'], 2) }}</span>
                             </div>
-
-                            {{-- Efecto de Desvanecimiento (Fade-Out) + Recálculo Post-Animación (ver
-                                     cartAnimarEliminarFila() en el <script> del final de este archivo) --
-                                     antes esto era un wire:click="removeItem(...)" directo, que disparaba
-                                     el skeleton de pantalla completa de arriba (bug reportado: el cliente
-                                     perdía de vista el resto de su carrito solo por eliminar una fila).
-                                     Ahora anima PRIMERO (fila entera, fade + colapso de alto) y RECIÉN
-                                     DESPUÉS llama a $wire.removeItem() -- el Subtotal/Total del bloque de
-                                     la derecha (fuera de este wire:target ya) solo cambia una vez que la
-                                     fila ya terminó de desaparecer, nunca a mitad de la animación. --}}
-                            {{-- .btn-remove--attention (ver animación trashAttentionPulse en
-                                     style.css) SOLO para filas 'out': guía la mirada hacia el tacho
-                                     apenas se pinta la fila -- es la única acción que resuelve un ítem
-                                     sin stock, así que conviene señalarlo de inmediato en vez de dejar
-                                     que el cliente lo descubra solo. No se aplica a 'partial' (esa fila
-                                     ya es 100% comprable, autoajustada por loadCart() -- no hay nada
-                                     urgente que eliminar) ni al resto del carrito. --}}
-                            <button type="button"
-                                @click.prevent="window.cartAnimarEliminarFila($el.closest('.cart-item'), 'cart-item-row-collapsing', () => $wire.removeItem('{{ $item['cart_id'] }}'))"
-                                class="btn-remove {{ $isOutOfStock ? 'btn-remove--attention' : '' }}" title="{{ __('carrito.remove_item') }}">
-                                <x-icon-trash />
-                            </button>
+                            @if($item['price_info']['original'])
+                            <div class="product-card-row-oldprice d-flex align-items-center justify-content-end gap-1">
+                                <span class="product-card-old-price">S/ {{ number_format($item['price_info']['original'] * $item['qty'], 2) }}</span>
+                            </div>
+                            @endif
                         </div>
+                    </div>
+                    {{-- Cierra .cart-swipe-surface (abierto antes de .cart-img-wrap, más arriba) --}}
                     </div>
                 </div>
                 @empty
                 <div class="text-center py-5">
-                    <i class="fas fa-shopping-basket fa-3x mb-3" style="color: #e0d5c1;"></i>
+                    <span class="material-symbols-rounded material-symbols-filled mb-3" style="font-size: 3em; color: #e0d5c1;">shopping_basket</span>
                     <h5 class="fw-semibold" style="color: #2b170f;">{{ __('carrito.empty_title') }}</h5>
                     <p class="text-muted">{{ __('carrito.empty_desc') }}</p>
                     <a href="{{ route('tienda') }}" class="btn btn-step-advance mt-3 px-4 d-inline-flex align-items-center justify-content-center">{{ __('carrito.discover_products') }}</a>
@@ -809,7 +992,7 @@
         </div>
 
         @if(count($cartItems) > 0)
-        <div class="col-lg-5">
+        <div class="cart-col-summary col-lg-5">
             <div class="cart-card p-4 position-sticky" style="top: 100px;">
                 <div class="d-flex justify-content-between mb-3">
                     <span class="text-muted" style="color: #2b170f;">{{ __('carrito.subtotal') }}</span>
@@ -832,12 +1015,12 @@
 
                 @if($envioGratisAplica)
                 <div class="free-shipping-alert d-flex align-items-center gap-2 mb-3">
-                    <i class="fas fa-truck"></i>
+                    <span class="material-symbols-rounded material-symbols-filled">local_shipping</span>
                     <span>{!! __('carrito.free_shipping_alert') !!}</span>
                 </div>
                 @else
                 <div class="shipping-upsell-alert d-flex align-items-center gap-2 mb-3">
-                    <i class="fas fa-info-circle"></i>
+                    <span class="material-symbols-rounded material-symbols-filled">info</span>
                     <span>{!! __('carrito.not_free_shipping_alert') !!}</span>
                 </div>
                 @endif
@@ -847,7 +1030,7 @@
                          +/- de cantidad de <x-cart-qty-pill> está en vuelo, no solo durante su
                          propia acción (evita avanzar a Entrega con un total que está a punto de
                          cambiar). Los dos <span> de abajo (texto <-> spinner) siguen scoped SOLO
-                         a irAlCheckout -- no se quiere el spinner "Cargando..." cuando lo que
+                         a irAlCheckout -- no se quiere el spinner "Cargando" cuando lo que
                          está pasando es una actualización de cantidad, solo el disabled.
 
                          @disabled($firstOutOfStockCartId !== null): mientras exista al menos un
@@ -885,6 +1068,9 @@
         :products="$recommendedProducts"
         :view-all-url="route('tienda')"
         :view-all-label="__('carrito.view_more')" />
+    </div>
+    {{-- Cierra el wire:key="cart-step-1" abierto arriba, justo después de
+         "@if($step === 1)". --}}
     @else
     <livewire:checkout wire:key="checkout-flow" />
     @endif

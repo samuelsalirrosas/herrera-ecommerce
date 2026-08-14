@@ -98,11 +98,20 @@ class AuthModal extends Component
         // regeneran el token, así que ese camino (afterAuthenticated()) sigue sirviendo para ellos.
         // Acá la única forma de que el navegador reconstruya window.livewireScriptConfig con el
         // token nuevo es una recarga completa.
-        // request()->url() (no url()->current()): url()->current() pasa por el generador de
-        // rutas y, con setlocale/URL::defaults() fijando {locale}, duplicaba el prefijo en cada
-        // redirect (/es/es/es/...). request()->url() refleja la URI real tal cual llegó, sin
-        // volver a resolver la ruta -- y de paso ya viene sin el ?auth=login de la query string.
-        $target = $this->intendedUrl ?: request()->url();
+        // url()->previous() (ni url()->current() ni request()->url()): url()->current() pasa
+        // por el generador de rutas y, con setlocale/URL::defaults() fijando {locale}, duplicaba
+        // el prefijo en cada redirect (/es/es/es/...). request()->url() se probó como reemplazo
+        // pero resultó en otro bug real, encontrado en vivo probando el login desde /carrito (el
+        // caso más común -- CartComponent::irAlCheckout() abre este modal vía dispatch(
+        // 'open-login-modal'), NO con un redirect a "?auth=login", así que $this->intendedUrl
+        // (que solo se llena en mount() cuando SÍ llega ese query param) queda null y esta línea
+        // es la que de verdad decide el target): dentro de una acción Livewire, request()->url()
+        // es la URL del propio endpoint AJAX ("/livewire/update"), NO la página real -- el modal
+        // terminaba redirigiendo el navegador ahí, un endpoint POST-only, con 405 Method Not
+        // Allowed. url()->previous() lee el header Referer (la página real que disparó el
+        // fetch/XHR de Livewire) sin pasar por el generador de rutas -- resuelve el motivo
+        // original (nada de "/es/es/es/") sin caer en el bug de request()->url().
+        $target = $this->intendedUrl ?: url()->previous();
         $this->intendedUrl = null;
 
         if (! Auth::user()->hasCompletedOnboarding()) {

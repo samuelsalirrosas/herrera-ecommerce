@@ -129,10 +129,25 @@ Route::middleware('auth')->group(function () {
 // no sirve directamente (archivo inexistente o typo de nombre) cae en este
 // catch-all y se redirige (302) agregándole un prefijo de idioma que nunca
 // va a resolver — nunca deben llevar prefijo de idioma.
+//
+// "livewire" agregado a la exclusión -- bug real encontrado en vivo probando
+// el login desde /carrito (no relacionado a ningún cambio de esta sesión):
+// /livewire/update (endpoint interno del propio paquete Livewire, sin
+// prefijo de idioma porque LivewireServiceProvider lo registra aparte, fuera
+// del grupo "{locale}" de arriba) caía en este catch-all y se redirigía (302)
+// a "/es/livewire/update" -- que este mismo catch-all volvía a interceptar
+// (sigue sin tener prefijo válido reconocido) y redirigía otra vez a
+// "/es/es/livewire/update", y así indefinidamente. Confirmado en vivo: el
+// login (AuthModal, cuya acción de servidor responde con un redirect real,
+// no el JSON normal de Livewire) quedaba atrapado en ese loop hasta que el
+// navegador tira ERR_TOO_MANY_REDIRECTS -- checkout completo bloqueado para
+// cualquier invitado que necesite loguearse. Cualquier otra acción Livewire
+// que NO redirija (la mayoría) no lo disparaba, por eso no se había notado
+// antes en el resto del sitio.
 Route::get('/{any?}', function (Request $request, $any = null) {
     $locale = LocaleResolver::resolve($request);
     $target = '/' . $locale . ($any ? '/' . ltrim($any, '/') : '');
     $query = $request->getQueryString();
 
     return redirect($target . ($query ? '?' . $query : ''));
-})->where('any', '^(?!admin(?:/|$)|up(?:/|$)|storage(?:/|$)|build(?:/|$)|images(?:/|$)|css(?:/|$)|js(?:/|$)|fonts(?:/|$)|scss(?:/|$))(?!.*\.[a-zA-Z0-9]{1,6}$).*$')->name('locale.redirect');
+})->where('any', '^(?!admin(?:/|$)|up(?:/|$)|storage(?:/|$)|build(?:/|$)|images(?:/|$)|css(?:/|$)|js(?:/|$)|fonts(?:/|$)|scss(?:/|$)|livewire(?:/|$))(?!.*\.[a-zA-Z0-9]{1,6}$).*$')->name('locale.redirect');

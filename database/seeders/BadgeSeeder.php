@@ -62,17 +62,37 @@ class BadgeSeeder extends Seeder
         ];
 
         foreach ($principales as $i => $item) {
-            Badge::updateOrCreate(
-                ['name' => $item['name'], 'group' => 'principal'],
-                ['color_variant' => $item['color_variant'], 'sort_order' => $i]
-            );
+            $this->updateOrCreateByTranslatedName('principal', $item['name'], ['color_variant' => $item['color_variant'], 'sort_order' => $i]);
         }
 
         foreach ($secundarios as $i => $name) {
-            Badge::updateOrCreate(
-                ['name' => $name, 'group' => 'secundario'],
-                ['color_variant' => 'info', 'sort_order' => $i]
-            );
+            $this->updateOrCreateByTranslatedName('secundario', $name, ['color_variant' => 'info', 'sort_order' => $i]);
         }
+    }
+
+    /**
+     * "name" es JSON traducible ({"es": "..."}) -- Badge::updateOrCreate(['name'
+     * => $name, ...], ...) compara la condición de match contra el texto crudo
+     * del JSON y nunca matchea nada, así que cada corrida de este seeder creaba
+     * un set DUPLICADO completo de badges en vez de actualizar el existente
+     * (bug real, encontrado al notar que los productos del catálogo quedaban
+     * con 3x/6x los badges esperados). Se busca en PHP filtrando por el
+     * accessor traducible (mismo criterio que ya usa la migración
+     * 2026_08_08_001710_remove_ultimas_unidades_badge_from_manual_catalog),
+     * y se actualiza esa fila si existe en vez de comparar el JSON crudo.
+     */
+    private function updateOrCreateByTranslatedName(string $group, string $name, array $values): void
+    {
+        $badge = Badge::where('group', $group)
+            ->get()
+            ->first(fn (Badge $b) => $b->getTranslation('name', 'es') === $name);
+
+        if ($badge) {
+            $badge->update($values);
+
+            return;
+        }
+
+        Badge::create(['name' => $name, 'group' => $group, ...$values]);
     }
 }

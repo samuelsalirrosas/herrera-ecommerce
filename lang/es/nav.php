@@ -42,6 +42,7 @@ return [
 
     'my_profile' => 'Perfil',
     'my_orders' => 'Mis Pedidos',
+    'bottom_nav_orders' => 'Pedidos',
     'logout' => 'Cerrar sesión',
     'login' => 'Iniciar sesión',
 

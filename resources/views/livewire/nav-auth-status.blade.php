@@ -23,13 +23,13 @@
         @endif
     </a>
     <ul class="dropdown-menu dropdown-menu-end locale-dropdown-menu user-dropdown-menu" aria-labelledby="userDropdown">
-        <li><a class="dropdown-item locale-dropdown-item" href="{{ route('profile.show') }}"><i class="fas fa-user"></i>{{ __('nav.my_profile') }}</a></li>
-        <li><a class="dropdown-item locale-dropdown-item" href="{{ route('orders.index') }}"><i class="fas fa-box"></i>{{ __('nav.my_orders') }}</a></li>
+        <li><a class="dropdown-item locale-dropdown-item" href="{{ route('profile.show') }}"><span class="material-symbols-rounded material-symbols-filled">person</span>{{ __('nav.my_profile') }}</a></li>
+        <li><a class="dropdown-item locale-dropdown-item" href="{{ route('orders.index') }}"><span class="material-symbols-rounded material-symbols-filled">inventory_2</span>{{ __('nav.my_orders') }}</a></li>
         <li><hr class="dropdown-divider"></li>
         <li>
             <form action="{{ route('logout') }}" method="POST">
                 @csrf
-                <button type="submit" class="dropdown-item locale-dropdown-item logout-dropdown-item"><i class="fas fa-right-from-bracket"></i>{{ __('nav.logout') }}</button>
+                <button type="submit" class="dropdown-item locale-dropdown-item logout-dropdown-item"><span class="material-symbols-rounded material-symbols-filled">logout</span>{{ __('nav.logout') }}</button>
             </form>
         </li>
     </ul>

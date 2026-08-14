@@ -960,7 +960,12 @@
                         <button type="button"
                             @click.prevent="window.cartAnimarEliminarFila($el.closest('.cart-item'), 'cart-item-row-collapsing', () => $wire.removeItem('{{ $item['cart_id'] }}'))"
                             class="btn-remove {{ $isOutOfStock ? 'btn-remove--attention' : '' }}" title="{{ __('carrito.remove_item') }}">
-                            <x-icon-trash />
+                            {{-- style="font-size: 18px;" pisa el "inherit" default del componente
+                                 (ver icon-trash.blade.php, mismo mecanismo ya usado en
+                                 product-add-circle.blade.php) -- sin esto hereda el font-size
+                                 ambiente de .btn-remove (35x35px el botón, pero SIN font-size
+                                 propio declarado), que en este contexto queda chico. --}}
+                            <x-icon-trash style="font-size: 18px;" />
                         </button>
 
                         <div class="text-end cart-item-price-block">
